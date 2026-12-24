@@ -411,6 +411,61 @@ const SKY: Sources = {
 `
 };
 
+const NEON: Sources = {
+    wgsl: `var cam : texture_2d<f32>;    // webcam
+var<uniform> strength : f32;  // 1.5, [0.0, 4.0]
+
+// The camera as a mirror, without stretching it
+fn look(uv : vec2f) -> vec3f {
+    let size   = vec2f(textureDimensions(cam));
+    let screen = iResolution.x / iResolution.y;
+    let camera = size.x / size.y;
+    let p      = (uv - 0.5) * min(vec2f(screen / camera, camera / screen), vec2f(1.0)) + 0.5;
+    return textureSample(cam, bilinearSampler, vec2f(1.0 - p.x, p.y)).rgb;
+}
+
+fn light(uv : vec2f) -> f32 { return dot(look(uv), vec3f(0.3, 0.59, 0.11)); }
+
+fn mainImage(fragUV : vec2f, fragCoord : vec2f) -> vec4f {
+    // An edge is where the light changes from one side to the other
+    let d    = 2.0 / iResolution;
+    let x    = light(fragUV + vec2f(d.x, 0.0)) - light(fragUV - vec2f(d.x, 0.0));
+    let y    = light(fragUV + vec2f(0.0, d.y)) - light(fragUV - vec2f(0.0, d.y));
+    let glow = smoothstep(0.02, 0.25, length(vec2f(x, y)) * strength);
+
+    let hue   = fragUV.x + fragUV.y * 0.5 - iTime * 0.2;
+    let color = 0.5 + 0.5 * cos(6.283 * (hue + vec3f(0.0, 0.33, 0.67)));
+    return vec4f(look(fragUV) * 0.15 + color * glow * 1.6, 1.0);
+}
+`,
+    glsl: `uniform sampler2D cam;   // webcam
+uniform float strength;  // 1.5, [0.0, 4.0]
+
+// The camera as a mirror, without stretching it
+vec3 look(vec2 uv) {
+    vec2  size   = vec2(textureSize(cam, 0));
+    float screen = iResolution.x / iResolution.y;
+    float camera = size.x / size.y;
+    vec2  p      = (uv - 0.5) * min(vec2(screen / camera, camera / screen), vec2(1.0)) + 0.5;
+    return texture(cam, vec2(1.0 - p.x, p.y)).rgb;
+}
+
+float light(vec2 uv) { return dot(look(uv), vec3(0.3, 0.59, 0.11)); }
+
+vec4 mainImage(vec2 fragUV, vec2 fragCoord) {
+    // An edge is where the light changes from one side to the other
+    vec2  d    = 2.0 / iResolution;
+    float x    = light(fragUV + vec2(d.x, 0.0)) - light(fragUV - vec2(d.x, 0.0));
+    float y    = light(fragUV + vec2(0.0, d.y)) - light(fragUV - vec2(0.0, d.y));
+    float glow = smoothstep(0.02, 0.25, length(vec2(x, y)) * strength);
+
+    float hue   = fragUV.x + fragUV.y * 0.5 - iTime * 0.2;
+    vec3  color = 0.5 + 0.5 * cos(6.283 * (hue + vec3(0.0, 0.33, 0.67)));
+    return vec4(look(fragUV) * 0.15 + color * glow * 1.6, 1.0);
+}
+`
+};
+
 const STARTERS: Record<PassType, Sources> = { common: COMMON, buffer: BUFFER, compute: COMPUTE, mesh: MESH, image: IMAGE };
 
 export function createPass(type: PassType, name: string, language: Language, options: { code?: Sources; channels?: Channel[]; model?: ModelName } = {}): Pass {
@@ -435,7 +490,7 @@ export interface Template {
     build: (language: Language) => Pass[];
 }
 
-export type TemplateId = 'fullscreen' | 'mesh' | 'post' | 'feedback' | 'compute' | 'sound' | 'keyboard' | 'cubemap';
+export type TemplateId = 'fullscreen' | 'mesh' | 'post' | 'feedback' | 'compute' | 'sound' | 'webcam' | 'keyboard' | 'cubemap';
 
 export const TEMPLATES: Record<TemplateId, Template> = {
     fullscreen: {
@@ -480,6 +535,11 @@ export const TEMPLATES: Record<TemplateId, Template> = {
         title: 'Sound',
         description: 'A picture that moves with a song',
         build: (language) => [createPass('image', 'Image', language, { code: SPECTRUM, channels: [SONG] })]
+    },
+    webcam: {
+        title: 'Webcam',
+        description: 'You, drawn with neon lights',
+        build: (language) => [createPass('image', 'Image', language, { code: NEON })]
     },
     keyboard: {
         title: 'Keyboard',

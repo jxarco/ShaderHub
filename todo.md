@@ -1,6 +1,6 @@
 # ShaderHub v2: plan
 
-> Decisiones de base cerradas y prototipo en marcha.
+> Los 51 shaders públicos de la v1 ya se ejecutan en la v2. Lo siguiente: modelos 3D propios.
 > La app actual está intacta en `legacy/`.
 > Mockups: en `design/mockups/` (solo en local, fuera de git), y en un lienzo privado: https://claude.ai/artifact/4N9wccMVSaFgdt8yGwNN9C
 
@@ -55,6 +55,8 @@ src/
   components/ Componentes de shadcn/ui y propios.
   pages/     Home, explorar, editor, perfil, lecciones, embed.
   lessons/   Contenido de las lecciones, como datos.
+  docs/      Guía y changelog.
+  unity/     Diálogo para importar de Unity, y sus ejemplos.
 ```
 
 - **El motor no depende de la UI.** Editor, previews, embeds y lecciones usan el mismo. Hoy el embed duplica su propio bucle.
@@ -71,23 +73,25 @@ src/
 - [x] Pase Compute (solo WGSL: WebGL no tiene)
 - [x] Uniforms por defecto: `iTime`, `iTimeDelta`, `iFrame`, `iRefreshRate`, `iResolution`, `iDate`, `iMouse`
 - [x] Uniforms propios: números, enteros con opciones, interruptores, vectores y color, con rango. Se declaran en el código, con su valor en el comentario, y el control sale en la propia línea
-- [x] Preprocesador: `#define` (también multilínea), `#if / #elseif / #else / #endif`
+- [x] Preprocesador: `#define` (también multilínea), `#undef`, `#if / #ifdef / #ifndef / #elif / #elseif / #else / #endif`
 - [x] Directivas de compute: `#workgroup_count`, `#dispatch_once`, `#storage`
 - [x] Storage buffers, que los demás pases pueden leer, y textura de salida en compute
 - [x] Samplers con nombre en WGSL, como en la v1
 - [x] Tangentes en `VertexInput`, hasta 12 canales y 64 uniforms por pase, y texturas leídas como luz (sRGB)
 - [x] Mipmaps, y filtro y wrap por canal en GLSL (en WGSL se elige el sampler en el código)
 - [ ] Probar el modo de compatibilidad de WebGPU en un equipo sin `core` (escrito, sin probar)
-- [x] Backend WebGL2, con el mismo resultado que WebGPU en las cuatro plantillas
+- [x] Backend WebGL2, con el mismo resultado que WebGPU en todas las plantillas, menos la de compute
 - [ ] Antialiasing en los pases Mesh
 - [x] Aviso claro cuando algo no está disponible en WebGL
+- [ ] Probar en Safari, en Firefox y en un móvil de verdad: hasta ahora solo en Chrome
 
 ### Canales
 - [x] Texturas de la v1, y unas básicas propias: colores planos, rejilla, ruido, degradado y normal plana
 - [ ] Imágenes propias. Ya se guardan en el navegador (IndexedDB) al importar de Unity; falta el botón para subirlas en *Channels*
 - [x] Cubemaps, con mipmaps
 - [ ] Cubemaps a partir de una panorámica o de una URL
-- [x] Sonido y vídeo, con play, rebobinar y silenciar. También micrófono, webcam y URLs
+- [x] Sonido y vídeo, con play, rebobinar y silenciar. También micrófono, webcam y URLs, con un aviso claro si el navegador los bloquea
+- [ ] Probar el micrófono con uno de verdad (la webcam ya está probada)
 - [x] Teclado y sus utilidades, en WGSL y GLSL
 - [x] Otros pases como entrada, o el fotograma anterior del propio pase
 
@@ -96,8 +100,8 @@ src/
 - [ ] Lista completa de errores (ahora se ve el primero y cuántos más hay)
 - [x] Autocompletado básico
 - [ ] Biblioteca de snippets (WGSL y GLSL) y valores al pasar el ratón
-- [ ] Plantillas: Main, Texture, Mouse, Animated, Keyboard, Font
-- [x] Plantillas de compute, sonido, teclado y cubemap
+- [ ] Plantillas de la v1 que faltan: Texture, Mouse, Animated y Font
+- [x] Plantillas de compute, sonido, webcam, teclado y cubemap
 - [x] Sitio reservado en New shader, bloqueado: modelos 3D e imágenes propias
 - [x] Pausa, reinicio, pantalla completa y FPS
 - [x] Ver un pase concreto
@@ -161,6 +165,7 @@ Hecho:
 - [ ] Más adelante: avisar de NaN e infinito
 - [ ] Más adelante: coste por pase
 - [ ] Más adelante: elegir la vuelta de un bucle (ahora se ve la última)
+- [ ] Más adelante: inspeccionar los pases Compute y su storage
 
 Idea técnica: compilar una copia del shader que guarda la expresión en una variable aparte y la dibuja en otra textura. El shader original sigue igual, así que el feedback no se corrompe. Vale para WGSL y GLSL.
 
@@ -175,8 +180,10 @@ Hecho desde cero en `src/format/unity/`, sin reutilizar el código de `unity-to-
 - [x] Cuatro ejemplos en el diálogo (holograma, vértices, postprocesado y *Ripple*), de repos con licencia MIT y con su autor
 - [x] Los postprocesados leen la escena de prueba en `_MainTex`, como la cámara en Unity
 - [x] Probado con 2.355 grafos públicos distintos: todos compilan en Chrome, en WebGPU y en WebGL
+- [ ] Repetir esa prueba: después cambiaron la lectura de `_MainTex` y el motor
 - [ ] Comparar algunos con Unity delante: solo se han revisado a ojo, sin captura de referencia
 - [ ] Texturas 3D y arrays de verdad (ahora ruido, y la primera capa)
+- [ ] Cubemaps de verdad: el motor ya los tiene, pero el importador sigue pintando un cielo
 - [ ] Imágenes TGA, PSD y EXR: el navegador no las abre
 - [ ] Sombras y varias luces
 - [ ] Decidir qué hacer con el repo `unity-to-glsl`: archivarlo, o que apunte aquí
@@ -192,7 +199,7 @@ Hecho desde cero en `src/format/unity/`, sin reutilizar el código de `unity-to-
 ### Por explorar
 - [ ] Historial de versiones de un shader
 - [ ] Paquetes con `#include`
-- [x] Texturas por URL, declaradas en el código como los uniforms
+- [x] Texturas, sonidos y vídeos por URL, declarados en el código como los uniforms
 - [ ] Un proxy para las webs que no dejan leer sus imágenes (CORS)
 - [ ] Clic en cualquier número del código para moverlo con un slider
 
@@ -209,7 +216,7 @@ Hecho desde cero en `src/format/unity/`, sin reutilizar el código de `unity-to-
 5. ~~**Pantalla de inicio y primeras lecciones**, para comprobar que motor y editor se pueden incrustar.~~
 6. ~~**Paridad** al ejecutar shaders~~: los 51 públicos de la v1 funcionan.
 7. **Comunidad.** Hecho: explorar, perfiles, comentarios (solo lectura) y previews en vivo. También entrar con las cuentas de la v1. También docs y changelog. Falta: crear cuentas y guardar.
-8. **Unity** y modelos propios. Hecho: importar Shader Graph. Falta: modelos.
+8. **Unity** y modelos propios. Hecho: importar Shader Graph. Falta: modelos. **Es lo siguiente.**
 9. **Cambio:** v2 sustituye a v1 y se retira `legacy/`.
 
-Lo nuevo va antes que la paridad a propósito: es lo que ilusiona y lo que más condiciona el diseño del motor.
+Lo que ilusiona va primero, y además es lo que más condiciona el diseño del motor.

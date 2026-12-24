@@ -1,4 +1,4 @@
-import { AudioLines, Blocks, Box, Boxes, Cpu, Globe, Image, Keyboard, Layers, Lock, Monitor, RefreshCw, type LucideIcon } from 'lucide-react';
+import { AudioLines, Blocks, Box, Boxes, Cpu, Globe, Image, Keyboard, Layers, Lock, Monitor, RefreshCw, Webcam, type LucideIcon } from 'lucide-react';
 import { lazy, Suspense, useState, type DragEvent, type ReactNode } from 'react';
 import { LanguageToggle } from '@/components/language-toggle';
 import { Soon } from '@/components/soon';
@@ -9,7 +9,7 @@ import type { UnityFile } from '@/format/unity/accepted';
 import { useOpenProject } from '@/hooks/use-open-project';
 import { droppedFiles } from '@/unity/dropped-files';
 
-const ICONS: Record<TemplateId, LucideIcon> = { fullscreen: Monitor, mesh: Box, post: Layers, feedback: RefreshCw, compute: Cpu, sound: AudioLines, keyboard: Keyboard, cubemap: Globe };
+const ICONS: Record<TemplateId, LucideIcon> = { fullscreen: Monitor, mesh: Box, post: Layers, feedback: RefreshCw, compute: Cpu, sound: AudioLines, webcam: Webcam, keyboard: Keyboard, cubemap: Globe };
 
 interface Planned {
     title: string;

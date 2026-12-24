@@ -233,7 +233,7 @@ float wave = texelFetch(iChannel0, ivec2(int(fragUV.x * 511.0), 1), 0).x;`
                     The library has some of each, and in the code you can use any address: {wgsl ? <C>{'var song : texture_2d<f32>; // https://example.com/song.mp3'}</C> : <C>uniform sampler2D song; // https://example.com/song.mp3</C>}. The end of the address says what it is.
                 </li>
                 <li>
-                    Your microphone and your webcam are there as well, or as <C>microphone</C> and <C>webcam</C> in the code. The browser asks first, and nothing leaves it.
+                    Your microphone and your webcam are there as well, or as <C>microphone</C> and <C>webcam</C> in the code. The browser asks first, and nothing leaves it. The Webcam template draws you with neon lights.
                 </li>
             </List>
             <Note>Browsers do not play sounds in a page until you click it. When that happens, the picture has a button to start.</Note>

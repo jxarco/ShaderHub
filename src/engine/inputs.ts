@@ -23,8 +23,21 @@ const KEYS = 256;
 const KEY_ROWS = 3;
 const BINS = 512;
 
-function openMicrophone(): Promise<MediaStream> {
-    return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+/** Why a camera or a microphone does not open, by the name of the error. */
+const DEVICE_PROBLEMS: Record<string, string> = {
+    NotAllowedError: 'it is blocked for this page. Allow it in the settings of the browser and reload',
+    NotFoundError: 'there is none in this device',
+    NotReadableError: 'another application may be using it'
+};
+
+async function openDevice(device: string): Promise<MediaStream> {
+    // Browsers only offer them to pages with https
+    if (!navigator.mediaDevices) throw new Error('this browser does not offer it here');
+    try {
+        return await navigator.mediaDevices.getUserMedia(device === WEBCAM ? { video: true } : { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    } catch (error) {
+        throw new Error(DEVICE_PROBLEMS[(error as DOMException).name] ?? 'the browser could not open it');
+    }
 }
 
 /** A sound or a video, with what people do to it. */
@@ -79,10 +92,7 @@ export class Player {
 
     private async open() {
         if (this.live) {
-            const device = this.asset;
-            const stream = await (device === WEBCAM ? navigator.mediaDevices.getUserMedia({ video: true }) : openMicrophone()).catch(() => {
-                throw new Error(`the browser is not letting it use the ${device}`);
-            });
+            const stream = await openDevice(this.asset);
             if (this.closed) return stream.getTracks().forEach((track) => track.stop());
             this.stream = stream;
             if (this.kind === 'sound') this.listen(this.context().createMediaStreamSource(stream));
@@ -221,11 +231,12 @@ export class Inputs {
             })
         );
         this.changed();
-        return uses.flatMap(({ pass, i }, use) => {
+        return uses.flatMap(({ pass, channel, i }, use) => {
             const problem = problems[use];
             if (!problem) return [];
             const { name, ...place } = channelName(pass, i);
-            return [{ ...place, message: `${name} could not be opened: ${problem}` }];
+            const what = channel.kind !== 'keyboard' && (channel.asset === WEBCAM || channel.asset === MICROPHONE) ? `The ${channel.asset} in ${name}` : name;
+            return [{ ...place, message: `${what} could not be opened: ${problem}` }];
         });
     }
 
