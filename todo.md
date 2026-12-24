@@ -103,9 +103,11 @@ src/
 - [ ] Guardar, actualizar, borrar, remix y visibilidad
 - [ ] Likes, visitas, comentarios y respuestas
 - [ ] Colecciones y tags
-- [ ] Home con previews en vivo; explorar con búsqueda, filtros, orden y paginación
+- [x] Home: portada, tus shaders de este navegador, destacados y primera lección
+- [ ] Destacados: hacer los shaders de *Warped ink*, *Julia, slowly* y *Five ridges* (ahora son solo imágenes)
+- [ ] Previews en vivo en Home; explorar con búsqueda, filtros, orden y paginación
 - [ ] Compartir por enlace e iframe (embed nuevo, sobre el motor común)
-- [ ] Docs y changelog
+- [ ] Docs y changelog (hay enlace, pero la página está vacía)
 - [ ] Uso en móvil
 
 ### Diferencias con la v1 al importar shaders
@@ -144,10 +146,11 @@ Idea técnica: compilar una copia del shader que guarda la expresión en una var
 - [ ] Decidir si `unity-to-glsl` sigue como repo aparte o pasa a ser un módulo
 
 ### Lecciones
-- [ ] Bloques: teoría, shader editable, comparación y reto
-- [ ] Retos de "haz que se parezca a esto", con medida de parecido
-- [ ] Usar el debug visual dentro de las lecciones
-- [ ] Primera lección: de la normal a la luz
+- [x] Bloques: teoría, shader editable, comparación y reto
+- [x] Retos de "haz que se parezca a esto", con medida de parecido
+- [x] Usar el debug visual dentro de las lecciones
+- [x] Primera lección: de la normal a la luz
+- [ ] Segunda lección, y con ella una página que las liste (ahora *Learn* abre la primera)
 
 ### Por explorar
 - [ ] Historial de versiones de un shader
@@ -164,7 +167,7 @@ Idea técnica: compilar una copia del shader que guarda la expresión en una var
    *Listo cuando:* editas el shader de un toro, lo giras y lo postprocesas en Image, en WGSL y en GLSL.
 4. ~~**Debug visual** sobre ese prototipo.~~
    *Listo cuando:* pones el cursor en `normal` y la ves sobre el modelo.
-5. **Primera lección**, para comprobar que motor y editor se pueden incrustar.
+5. ~~**Pantalla de inicio y primera lección**, para comprobar que motor y editor se pueden incrustar.~~
 6. **Paridad:** compute, canales, uniforms propios, preprocesador y lectura de shaders v1.
 7. **Comunidad:** cuentas, guardar, explorar y perfiles.
 8. **Unity** y modelos propios.

@@ -19,6 +19,9 @@ export interface Pixel {
 }
 
 export interface Probe extends Pixel {
+    /** Size of the canvas it was read from. */
+    width: number;
+    height: number;
     /** Null where the inspected code did not run. */
     values: number[] | null;
 }
@@ -26,9 +29,16 @@ export interface Probe extends Pixel {
 export type InspectionOutcome = { status: 'shown'; expression: string; type: ValueType } | { status: 'broken' | 'unsupported'; expression: string };
 
 export interface EngineEvents {
+    /** After drawing a frame. Paused engines only draw when something changes. */
+    onFrame?: () => void;
     onStats?: (stats: EngineStats) => void;
     onProbe?: (probe: Probe | null) => void;
     onLost?: (reason: string) => void;
+}
+
+export interface EngineOptions {
+    /** Leave the wheel to the page, for a canvas in the middle of a text. */
+    ignoreWheel?: boolean;
 }
 
 const MAX_PIXEL_RATIO = 2;
@@ -39,10 +49,10 @@ const MAX_DELTA = 0.25;
 
 /** Runs a project on a canvas: time, input, camera and the frame loop. Knows nothing about the UI. */
 export class Engine {
-    static async create(canvas: HTMLCanvasElement, language: Language, events: EngineEvents = {}): Promise<Engine> {
+    static async create(canvas: HTMLCanvasElement, language: Language, events: EngineEvents = {}, options: EngineOptions = {}): Promise<Engine> {
         const lost = (reason: string) => events.onLost?.(reason);
         const backend = language === 'wgsl' ? await WebGPUBackend.create(canvas, lost) : WebGLBackend.create(canvas, lost);
-        return new Engine(canvas, backend, events);
+        return new Engine(canvas, backend, events, options);
     }
 
     private readonly camera = new OrbitCamera();
@@ -75,7 +85,8 @@ export class Engine {
     private constructor(
         private readonly canvas: HTMLCanvasElement,
         private readonly backend: Backend,
-        private readonly events: EngineEvents
+        private readonly events: EngineEvents,
+        private readonly options: EngineOptions
     ) {
         this.observer = new ResizeObserver(() => this.resize());
         this.observer.observe(canvas);
@@ -149,7 +160,7 @@ export class Engine {
         this.backend
             .readInspection(x, canvas.height - 1 - y)
             .then((values) => {
-                if (this.probe && this.inspecting && !this.abort.signal.aborted) this.events.onProbe?.({ x, y, values });
+                if (this.probe && this.inspecting && !this.abort.signal.aborted) this.events.onProbe?.({ x, y, width: canvas.width, height: canvas.height, values });
             })
             .catch(() => {
                 // The texture was replaced while reading: the next read gets the new one
@@ -166,6 +177,14 @@ export class Engine {
         this.time = 0;
         this.frame = 0;
         this.backend.reset();
+        this.dirty = 'all';
+    }
+
+    /** Turns the camera as if the pointer had moved this far, in CSS pixels. */
+    orbit(dx: number, dy: number) {
+        if (!this.project || !hasMesh(this.project)) return;
+        const speed = Math.PI / this.canvas.clientHeight;
+        this.camera.rotate(dx * speed, dy * speed);
         this.dirty = 'all';
     }
 
@@ -233,6 +252,7 @@ export class Engine {
                 this.time += delta;
                 this.frame++;
             }
+            this.events.onFrame?.();
         }
 
         this.readProbe(now);
@@ -278,10 +298,7 @@ export class Engine {
         canvas.addEventListener('pointermove', (event) => {
             if (this.pointer?.id !== event.pointerId) return;
             mouse.pos = at(event);
-            if (this.project && hasMesh(this.project)) {
-                const speed = Math.PI / canvas.clientHeight;
-                camera.rotate((event.clientX - this.pointer.x) * speed, (event.clientY - this.pointer.y) * speed);
-            }
+            this.orbit(event.clientX - this.pointer.x, event.clientY - this.pointer.y);
             this.pointer.x = event.clientX;
             this.pointer.y = event.clientY;
             this.dirty = 'all';
@@ -296,6 +313,7 @@ export class Engine {
         canvas.addEventListener('pointerup', release, options);
         canvas.addEventListener('pointercancel', release, options);
 
+        if (this.options.ignoreWheel) return;
         canvas.addEventListener('wheel', (event) => {
             event.preventDefault();
             mouse.scroll -= event.deltaY * 0.001;

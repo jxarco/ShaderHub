@@ -42,10 +42,12 @@ interface Props {
     /** What to inspect, as the cursor and the code change. */
     onInspect: (target: InspectTarget | null) => void;
     onToggleInspecting: (on?: boolean) => void;
+    /** Selects this part of the code. Pass a new object to select it again. */
+    selection?: { from: number; to: number } | null;
 }
 
 /** One view for every pass. Each pass keeps its own cursor and undo history. */
-export function CodeEditor({ pass, language, diagnostics, inspecting, onChange, onCursor, onInspect, onToggleInspecting }: Props) {
+export function CodeEditor({ pass, language, diagnostics, inspecting, onChange, onCursor, onInspect, onToggleInspecting, selection }: Props) {
     const host = useRef<HTMLDivElement>(null);
     const view = useRef<EditorView>(null);
     const shown = useRef('');
@@ -121,8 +123,17 @@ export function CodeEditor({ pass, language, diagnostics, inspecting, onChange, 
     // After the swap above, so it also reaches the pass just shown
     useEffect(() => {
         const editor = view.current;
-        if (editor && editor.state.field(inspectField, false)?.on !== inspecting) editor.dispatch({ effects: setInspecting.of(inspecting) });
+        const field = editor?.state.field(inspectField, false);
+        if (!editor || !field) return;
+        if (field.on !== inspecting) editor.dispatch({ effects: setInspecting.of(inspecting) });
+        // Coming back to a pass that was already being inspected
+        else if (field.on && field.target) callbacks.current.onInspect({ passId: id, ...field.target });
     }, [inspecting, id]);
+
+    useEffect(() => {
+        const editor = view.current;
+        if (editor && selection && selection.to <= editor.state.doc.length) editor.dispatch({ selection: { anchor: selection.from, head: selection.to }, scrollIntoView: false });
+    }, [selection]);
 
     useEffect(() => {
         const editor = view.current;

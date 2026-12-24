@@ -12,13 +12,11 @@ interface Props {
     probe: Probe;
     type: ValueType;
     pinned: boolean;
-    /** Canvas size, in its own pixels. */
-    width: number;
-    height: number;
 }
 
 /** The numbers under the pointer, or at the pinned pixel. */
-export function ValueProbe({ probe, type, pinned, width, height }: Props) {
+export function ValueProbe({ probe, type, pinned }: Props) {
+    const { width, height } = probe;
     const left = ((probe.x + 0.5) / width) * 100;
     const top = ((probe.y + 0.5) / height) * 100;
     return (

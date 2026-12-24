@@ -24,7 +24,11 @@ const router = createBrowserRouter([
             { path: '/docs', element: <NoticePage title="The docs are not ready yet" text="The first lesson explains the basics while you write a shader." action={{ to: '/learn', label: 'Open the lesson' }} /> },
             // One lesson does not need a list
             { path: '/learn', loader: () => redirect('/learn/normals-to-light') },
-            { path: '/learn/:slug', element: <NoticePage title="This lesson is not ready yet" text="It is being written right now." action={newShader} /> },
+            {
+                path: '/learn/:slug',
+                lazy: async () => ({ Component: (await import('@/pages/lesson-page')).LessonPage }),
+                HydrateFallback: () => null
+            },
             { path: '*', element: <NoticePage title="Page not found" text="The address may be wrong, or the page may have moved." action={{ to: '/', label: 'Go to the home page' }} /> }
         ]
     },

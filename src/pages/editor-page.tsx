@@ -13,8 +13,8 @@ import { Channels } from '@/editor/channels';
 import { CodeEditor } from '@/editor/code-editor';
 import { PassTabs } from '@/editor/pass-tabs';
 import { Preview } from '@/editor/preview';
+import { useInspecting } from '@/editor/use-inspecting';
 import type { Engine } from '@/engine/engine';
-import type { InspectTarget } from '@/engine/inspect';
 import type { Diagnostic } from '@/engine/types';
 import { addPass, isDrawable, MODELS, nextPassName, outputPass, removePass, restorePass, updatePass, type ModelName, type Pass, type PassType, type Project } from '@/format/project';
 import { createPass } from '@/format/templates';
@@ -52,8 +52,7 @@ function Editor({ initial }: { initial: Project }) {
     const [diagnostics, setDiagnostics] = useState<Diagnostic[]>([]);
     const [engine, setEngine] = useState<Engine | null>(null);
     const [cursor, setCursor] = useState({ line: 1, column: 1 });
-    const [inspecting, setInspecting] = useState(false);
-    const [inspectTarget, setInspectTarget] = useState<InspectTarget | null>(null);
+    const { inspecting, toggle: toggleInspecting, target: inspectTarget, setTarget: setInspectTarget } = useInspecting();
     const wide = useMediaQuery('(min-width: 900px)');
     /** Narrow screens show the code or the channels, not both. */
     const [showChannels, setShowChannels] = useState(false);
@@ -73,22 +72,6 @@ function Editor({ initial }: { initial: Project }) {
         }, THUMBNAIL_DELAY);
         return () => clearTimeout(timer);
     }, [engine, project, diagnostics]);
-
-    const toggleInspecting = useCallback((on?: boolean) => setInspecting((current) => on ?? !current), []);
-
-    // The target belongs to one visit: starting again waits for a new one
-    useEffect(() => {
-        if (!inspecting) return;
-        const stop = (event: KeyboardEvent) => {
-            // The editor and the menus use Escape first
-            if (event.key === 'Escape' && !event.defaultPrevented) setInspecting(false);
-        };
-        window.addEventListener('keydown', stop);
-        return () => {
-            window.removeEventListener('keydown', stop);
-            setInspectTarget(null);
-        };
-    }, [inspecting]);
 
     const changeCode = useCallback((passId: string, code: string) => update((current) => updatePass(current, passId, { code })), [update]);
 
@@ -124,10 +107,11 @@ function Editor({ initial }: { initial: Project }) {
         <div className="flex h-full min-h-0 flex-col">
             <Preview
                 project={project}
+                engine={engine}
                 viewedPassId={viewPass && canViewPass ? selected.id : null}
                 inspecting={inspecting}
                 inspectTarget={inspectTarget && project.passes.some((pass) => pass.id === inspectTarget.passId) ? inspectTarget : null}
-                onStopInspecting={() => setInspecting(false)}
+                onStopInspecting={() => toggleInspecting(false)}
                 onDiagnostics={setDiagnostics}
                 onEngine={setEngine}
             />

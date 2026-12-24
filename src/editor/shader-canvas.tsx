@@ -1,0 +1,122 @@
+import { useEffect, useRef, useState, type Ref } from 'react';
+import { Engine, type EngineStats } from '@/engine/engine';
+import type { InspectMode, InspectTarget } from '@/engine/inspect';
+import type { Diagnostic } from '@/engine/types';
+import { hasMesh, type Project } from '@/format/project';
+import { cn } from '@/lib/utils';
+import { InspectBar } from './inspect-bar';
+import { useInspection } from './use-inspection';
+import { ValueProbe } from './value-probe';
+
+const COMPILE_DELAY = 200;
+
+interface Props {
+    ref?: Ref<HTMLDivElement>;
+    project: Project;
+    label: string;
+    className?: string;
+    /** Part of a page that scrolls: leaves it the wheel and vertical swipes, and stops while out of sight. */
+    inPage?: boolean;
+    inspecting: boolean;
+    inspectTarget: InspectTarget | null;
+    onStopInspecting: () => void;
+    onDiagnostics: (diagnostics: Diagnostic[]) => void;
+    onEngine?: (engine: Engine | null) => void;
+    onStats?: (stats: EngineStats) => void;
+    onFrame?: (engine: Engine) => void;
+}
+
+/** Runs a project, shows errors that stop it from running, and the value being inspected. */
+export function ShaderCanvas({ ref, project, label, className, inPage = false, inspecting, inspectTarget, onStopInspecting, onDiagnostics, onEngine, onStats, onFrame }: Props) {
+    const frame = useRef<HTMLDivElement>(null);
+    const [engine, setEngine] = useState<Engine | null>(null);
+    const [problem, setProblem] = useState<string | null>(null);
+    const [mode, setMode] = useState<InspectMode>('direct');
+    const { outcome, probe, pinned, setProbe, handlers } = useInspection(engine, project, inspecting ? inspectTarget : null, mode);
+    const { language } = project;
+
+    const events = useRef({ onEngine, onStats, onFrame });
+    useEffect(() => {
+        events.current = { onEngine, onStats, onFrame };
+    });
+
+    useEffect(() => {
+        let current: Engine | null = null;
+        let cancelled = false;
+        // A canvas is tied to its first graphics context, so each engine gets a new one
+        const canvas = document.createElement('canvas');
+        canvas.setAttribute('aria-label', label);
+        canvas.setAttribute('role', 'img');
+        canvas.className = cn('absolute inset-0 size-full', inPage ? 'touch-pan-y' : 'touch-none');
+        frame.current!.prepend(canvas);
+        Engine.create(
+            canvas,
+            language,
+            {
+                onStats: (stats) => events.current.onStats?.(stats),
+                onFrame: () => current && events.current.onFrame?.(current),
+                onLost: setProblem,
+                onProbe: setProbe
+            },
+            { ignoreWheel: inPage }
+        ).then(
+            (created) => {
+                if (cancelled) return created.dispose();
+                current = created;
+                setProblem(null);
+                setEngine(created);
+                events.current.onEngine?.(created);
+            },
+            (error: unknown) => {
+                if (!cancelled) setProblem(error instanceof Error ? error.message : String(error));
+            }
+        );
+        return () => {
+            cancelled = true;
+            current?.dispose();
+            canvas.remove();
+            setEngine(null);
+            events.current.onEngine?.(null);
+        };
+    }, [language, label, inPage, setProbe]);
+
+    // The first compile is immediate. Later ones wait for a pause in typing
+    const compiled = useRef<Engine | null>(null);
+    useEffect(() => {
+        if (!engine) return;
+        let stale = false;
+        const compile = async () => {
+            compiled.current = engine;
+            const diagnostics = await engine.setProject(project);
+            if (!stale) onDiagnostics(diagnostics);
+        };
+        const timer = setTimeout(() => void compile(), compiled.current === engine ? COMPILE_DELAY : 0);
+        return () => {
+            stale = true;
+            clearTimeout(timer);
+        };
+    }, [engine, project, onDiagnostics]);
+
+    useEffect(() => {
+        if (!engine || !inPage) return;
+        const observer = new IntersectionObserver(([entry]) => engine.setPaused(!entry.isIntersecting));
+        observer.observe(frame.current!);
+        return () => observer.disconnect();
+    }, [engine, inPage]);
+
+    return (
+        <div ref={ref} className={cn('@container relative overflow-hidden bg-black', inspecting ? 'cursor-crosshair' : hasMesh(project) && 'cursor-grab active:cursor-grabbing', className)} {...handlers}>
+            <div ref={frame} className="absolute inset-0" />
+            {inspecting && <InspectBar outcome={outcome} mode={mode} onMode={setMode} onStop={onStopInspecting} />}
+            {inspecting && probe && outcome?.status === 'shown' && <ValueProbe probe={probe} type={outcome.type} pinned={pinned} />}
+            {problem && (
+                <div role="alert" className="absolute inset-0 grid place-content-center gap-1 bg-card p-6 text-center">
+                    <p className="font-medium">{problem}</p>
+                    <p className="text-sm text-muted-foreground">
+                        {language === 'wgsl' ? 'Try another browser, or use GLSL instead.' : 'Try reloading the page or another browser.'}
+                    </p>
+                </div>
+            )}
+        </div>
+    );
+}

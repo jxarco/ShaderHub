@@ -1,6 +1,6 @@
 import { createId, emptyChannels, type Channel, type Language, type ModelName, type Pass, type PassType, type Project } from './project';
 
-type Sources = Record<Language, string>;
+export type Sources = Record<Language, string>;
 
 const IMAGE: Sources = {
     wgsl: `fn mainImage(fragUV : vec2f, fragCoord : vec2f) -> vec4f {
@@ -39,7 +39,8 @@ const BUFFER: Sources = {
 `
 };
 
-const MESH: Sources = {
+/** Places the model in the scene. Ends with a blank line, ready for the fragment code. */
+export const MESH_VERTEX: Sources = {
     wgsl: `fn mainVertex(v : VertexInput) -> Varyings {
     var out : Varyings;
     out.worldPos = (iScene.model * vec4f(v.position, 1.0)).xyz;
@@ -49,7 +50,21 @@ const MESH: Sources = {
     return out;
 }
 
-fn mainFragment(in : Varyings) -> vec4f {
+`,
+    glsl: `Varyings mainVertex(VertexInput v) {
+    Varyings o;
+    o.worldPos = (iScene.model * vec4(v.position, 1.0)).xyz;
+    o.position = iScene.viewProjection * vec4(o.worldPos, 1.0);
+    o.normal   = (iScene.model * vec4(v.normal, 0.0)).xyz;
+    o.texcoord = v.uv;
+    return o;
+}
+
+`
+};
+
+const MESH: Sources = {
+    wgsl: `${MESH_VERTEX.wgsl}fn mainFragment(in : Varyings) -> vec4f {
     let uv     = in.texcoord;
     let normal = normalize(in.normal);
     let light  = normalize(vec3f(0.6, 0.8, 0.5));
@@ -66,16 +81,7 @@ fn mainFragment(in : Varyings) -> vec4f {
     return vec4f(color, 1.0);
 }
 `,
-    glsl: `Varyings mainVertex(VertexInput v) {
-    Varyings o;
-    o.worldPos = (iScene.model * vec4(v.position, 1.0)).xyz;
-    o.position = iScene.viewProjection * vec4(o.worldPos, 1.0);
-    o.normal   = (iScene.model * vec4(v.normal, 0.0)).xyz;
-    o.texcoord = v.uv;
-    return o;
-}
-
-vec4 mainFragment(Varyings i) {
+    glsl: `${MESH_VERTEX.glsl}vec4 mainFragment(Varyings i) {
     vec2 uv     = i.texcoord;
     vec3 normal = normalize(i.normal);
     vec3 light  = normalize(vec3(0.6, 0.8, 0.5));
