@@ -2,7 +2,7 @@
 
 A workshop for seeing how a shader works: write it, take it apart, put it on a 3D model, and learn along the way.
 
-> This branch is the v2 rewrite, still a prototype. The current site, [shaderhub.dev](https://shaderhub.dev/), runs the code in [`legacy/`](legacy/).
+> This branch is the v2 rewrite, still a prototype. Try it at [shaderhub-next.pages.dev](https://shaderhub-next.pages.dev). The current site, [shaderhub.dev](https://shaderhub.dev/), runs the code in [`legacy/`](legacy/).
 
 ## What works today
 
@@ -16,7 +16,7 @@ A workshop for seeing how a shader works: write it, take it apart, put it on a 3
 
 ## Development
 
-Requires Node 22.12 or later.
+Requires Node 22.22 or later.
 
 ```bash
 npm install

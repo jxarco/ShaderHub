@@ -21,7 +21,7 @@ Cerradas el 24-12-2026.
 | D3 | Editor de código | CodeMirror 6 |
 | D4 | Backends | Paridad WebGPU (WGSL) y WebGL2 (GLSL) en todo lo posible. Lo que WebGL no pueda hacer se avisa en la interfaz |
 | D5 | Datos | Seguir en Appwrite, con un formato v2 que sepa leer el v1. Por ahora v2 **solo lee**; antes de escribir nada se habla |
-| D6 | Publicación | v2 en `next.shaderhub.dev`; `main` sigue sirviendo la v1 hasta el cambio |
+| D6 | Publicación | v2 en [shaderhub-next.pages.dev](https://shaderhub-next.pages.dev), un proyecto de Cloudflare Pages aparte que compila `refactor`; `main` sigue sirviendo la v1 hasta el cambio |
 | D7 | Idioma | Todo en inglés: web, lecciones, código, comentarios, README, docs y commits. Solo este documento va en castellano |
 | D8 | Tema | Claro y oscuro desde el primer componente |
 | D9 | Editor | Preview a la izquierda y código a la derecha; más adelante, un ajuste para invertirlo |
@@ -36,7 +36,8 @@ Cerradas el 24-12-2026.
 En un proyecto GLSL esas opciones aparecen desactivadas con el motivo. Image, Buffer, Common, Mesh, canales, uniforms propios y debug visual van en los dos.
 
 ### Por hacer
-- [ ] Crear `next.shaderhub.dev` y darlo de alta como plataforma en Appwrite
+- [x] Publicar la v2 en `shaderhub-next.pages.dev`
+- [ ] Dar de alta `shaderhub-next.pages.dev` como plataforma en Appwrite (hace falta cuando v2 empiece a leer de ahí)
 
 ---
 
@@ -159,7 +160,7 @@ Idea técnica: compilar una copia del shader que guarda la expresión en una var
 
 1. ~~**Cerrar decisiones** (sección 1).~~
 2. ~~**Mockups** de las vistas principales.~~
-3. **Prototipo** (hecho en local, falta publicarlo): motor con pases Image, Buffer, Common y Mesh, en WebGPU y WebGL2, editor mínimo y proyecto guardado en local. Sin cuentas. Publicado en `next.shaderhub.dev`.
+3. ~~**Prototipo**~~: motor con pases Image, Buffer, Common y Mesh, en WebGPU y WebGL2, editor mínimo y proyecto guardado en local. Sin cuentas. Publicado en `shaderhub-next.pages.dev`.
    *Listo cuando:* editas el shader de un toro, lo giras y lo postprocesas en Image, en WGSL y en GLSL.
 4. ~~**Debug visual** sobre ese prototipo.~~
    *Listo cuando:* pones el cursor en `normal` y la ves sobre el modelo.
