@@ -14,6 +14,7 @@ describe('readV1', () => {
     it('gives a project that this version can store', () => {
         const { project, missing } = read(pass('image', 'MainImage'), pass('common', 'Common'))!;
         expect(missing).toEqual([]);
+        expect(project.wide).toBe(true);
         expect(project.passes.map(({ type, name, code }) => [type, name, code])).toEqual([
             ['common', 'Common', '// a\n// b\n'],
             ['image', 'Image', '// a\n// b\n']
@@ -33,6 +34,33 @@ describe('readV1', () => {
         const compute = read(pass('compute', 'BufferA'), pass('image', 'MainImage', { channels: ['BufferA'] }))!;
         expect(compute.missing).toEqual(['compute']);
         expect(compute.project.passes[0].type).toBe('buffer');
+    });
+
+    it('reads uniforms and textures', () => {
+        const uniforms = [
+            { name: 'iSize', value: 2, min: 0, max: 5, step: 0.1 },
+            { name: 'iColor', type: 'vec3f', isColor: true, value: [1, 0.5, 0, 1], min: 0, max: 1 },
+            { name: 'not a name', type: 'f32', value: 1 }
+        ];
+        const { project, missing } = read(pass('image', 'MainImage', { uniforms, channels: ['London', { id: 'f1', filter: 'mipmap', wrap: 'repeat' }] }))!;
+        const [image] = project.passes;
+        expect(missing).toEqual([]);
+        expect(image.uniforms).toEqual([
+            { name: 'iSize', type: 'float', value: [2], min: 0, max: 5, step: 0.1 },
+            { name: 'iColor', type: 'color', value: [1, 0.5, 0], min: 0, max: 1 }
+        ]);
+        expect(image.channels.slice(0, 2)).toEqual([
+            { kind: 'texture', asset: 'f1', filter: 'linear', wrap: 'clamp' },
+            { kind: 'texture', asset: 'f1', filter: 'mipmap', wrap: 'repeat' }
+        ]);
+        expect(parseProject(JSON.parse(JSON.stringify(project)))).toEqual(project);
+    });
+
+    it('adapts its directives to GLSL, and leaves WGSL alone', () => {
+        const codeLines = ['#define NOISE', '#define OTHER', '#if NOISE  ', '#elseif 1', '#endif'];
+        const code = (language: 'wgsl' | 'glsl') => readV1({ passes: [pass('image', 'MainImage', { codeLines })] }, { ...info, language }, assets)!.project.passes[0].code;
+        expect(code('glsl').split('\n')).toEqual(['#define NOISE 0', '#define OTHER', '#if NOISE  ', '#elif 1', '#endif', '']);
+        expect(code('wgsl')).toContain('#define NOISE\n');
     });
 
     it('rejects files that are not shaders', () => {

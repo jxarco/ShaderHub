@@ -50,6 +50,8 @@ export interface FrameState {
 export interface Backend {
     /** Compiles what changed. A pass that fails keeps drawing its last working version. */
     setProject(project: Project): Promise<Diagnostic[]>;
+    /** Takes the uniforms of a project without compiling anything. */
+    setValues(project: Project): void;
     resize(width: number, height: number): void;
     /** Clears every pass texture. */
     reset(): void;

@@ -1,22 +1,24 @@
-import { emptyChannels, type Channel, type Language, type Pass, type Project } from './project';
+import { emptyChannels, isUniformName, MAX_UNIFORMS, UNIFORM_SIZES, type Channel, type Language, type Pass, type Project, type Uniform, type UniformType } from './project';
 
 /** Reads the shader files of the first version of ShaderHub. */
 
 /** What this version cannot run yet. */
-export type MissingFeature = 'compute' | 'cubemap' | 'keyboard' | 'preprocessor' | 'sound' | 'texture' | 'uniforms' | 'video';
+export type MissingFeature = 'compute' | 'cubemap' | 'keyboard' | 'sound' | 'video';
 
 export interface V1Asset {
     fileId: string;
     name: string;
     category: string;
+    /** File id of a small version of it. */
+    preview?: string;
 }
 
 interface V1Pass {
     type: 'image' | 'buffer' | 'common' | 'compute';
     name: string;
     lines: string[];
-    /** Pass names, asset ids or asset names. */
-    channels: (string | null)[];
+    /** The id is the name of a pass, or the id or the name of an asset. */
+    channels: ({ id: string; filter?: unknown; wrap?: unknown } | null)[];
     uniforms: Record<string, unknown>[];
 }
 
@@ -33,15 +35,38 @@ function readPass(raw: unknown): V1Pass | null {
         lines: list(raw.codeLines).map(String),
         // Older files keep the id alone
         channels: list(raw.channels).map((channel) => {
-            const id = isRecord(channel) ? channel.id : channel;
-            return typeof id === 'string' && id ? id : null;
+            const { id, filter, wrap } = isRecord(channel) ? channel : { id: channel };
+            return typeof id === 'string' && id ? { id, filter, wrap } : null;
         }),
         uniforms: list(raw.uniforms).filter(isRecord)
     };
 }
 
+const UNIFORM_TYPES: Record<string, UniformType> = { f32: 'float', vec2f: 'vec2', vec3f: 'vec3', vec4f: 'vec4' };
+
+function readUniform({ name, type, value, min, max, step, isColor }: Record<string, unknown>): Uniform | null {
+    if (typeof name !== 'string' || !isUniformName(name)) return null;
+    const known = UNIFORM_TYPES[String(type ?? 'f32')];
+    if (!known) return null;
+    const kind = isColor && known === 'vec3' ? 'color' : known;
+    const values = Array.isArray(value) ? value : [value];
+    const uniform: Uniform = { name, type: kind, value: Array.from({ length: UNIFORM_SIZES[kind] }, (_, i) => Number(values[i]) || 0), min: Number(min ?? 0) || 0, max: Number(max ?? 1) || 0 };
+    if (Number(step) > 0) uniform.step = Number(step);
+    return uniform;
+}
+
+/** The first version had its own preprocessor in both languages. Two of its habits are errors in GLSL. */
+function toGlslDirectives(lines: string[]): string[] {
+    const tested = new Set(lines.map((line) => /^\s*#if\s+(\w+)\s*$/.exec(line)?.[1]));
+    return lines.map((line) => {
+        const empty = /^\s*#define\s+(\w+)\s*$/.exec(line)?.[1];
+        // It counted an empty define as 0
+        return empty && tested.has(empty) ? `#define ${empty} 0` : line.replace(/^(\s*)#elseif\b/, '$1#elif');
+    });
+}
+
 const PASS_NAMES: Record<string, string> = { MainImage: 'Image', BufferA: 'Buffer A', BufferB: 'Buffer B', BufferC: 'Buffer C', BufferD: 'Buffer D' };
-const ASSET_FEATURES: Record<string, MissingFeature> = { texture: 'texture', cubemap: 'cubemap', sound: 'sound', video: 'video' };
+const ASSET_FEATURES: Record<string, MissingFeature> = { cubemap: 'cubemap', sound: 'sound', video: 'video' };
 const RANK = { common: 0, compute: 1, buffer: 1, image: 2 };
 
 /**
@@ -57,8 +82,9 @@ export function readV1(file: unknown, info: { id: string; name: string; language
     // Fixed ids, so the same file always gives the same project
     const passId = (pass: V1Pass) => `v1-${old.indexOf(pass)}`;
 
-    const readChannel = (id: string | null | undefined): Channel => {
-        if (!id) return null;
+    const readChannel = (channel: V1Pass['channels'][number] | undefined): Channel => {
+        if (!channel) return null;
+        const { id, filter, wrap } = channel;
         const source = old.find((pass) => pass.type !== 'common' && pass.name === id);
         if (source) return { kind: 'pass', passId: passId(source) };
         if (id === 'Keyboard') {
@@ -66,6 +92,9 @@ export function readV1(file: unknown, info: { id: string; name: string; language
             return null;
         }
         const asset = assets.find(({ fileId }) => fileId === id) ?? assets.find(({ name }) => name === id);
+        if (asset?.category === 'texture') {
+            return { kind: 'texture', asset: asset.fileId, filter: filter === 'nearest' || filter === 'mipmap' ? filter : 'linear', wrap: wrap === 'repeat' ? 'repeat' : 'clamp' };
+        }
         const feature = asset && ASSET_FEATURES[asset.category];
         if (feature) missing.add(feature);
         return null;
@@ -73,18 +102,18 @@ export function readV1(file: unknown, info: { id: string; name: string; language
 
     const passes = old.map((pass): Pass => {
         if (pass.type === 'compute') missing.add('compute');
-        if (pass.uniforms.length) missing.add('uniforms');
-        if (info.language === 'wgsl' && pass.lines.some((line) => /^\s*#(define|if)/.test(line))) missing.add('preprocessor');
+        const uniforms = pass.uniforms.map(readUniform).filter((uniform) => uniform !== null);
         return {
             id: passId(pass),
             type: pass.type === 'compute' ? 'buffer' : pass.type,
             name: PASS_NAMES[pass.name] ?? pass.name,
-            code: `${pass.lines.join('\n')}\n`,
-            channels: emptyChannels().map((_, i) => readChannel(pass.channels[i]))
+            code: `${(info.language === 'glsl' ? toGlslDirectives(pass.lines) : pass.lines).join('\n')}\n`,
+            channels: emptyChannels().map((_, i) => readChannel(pass.channels[i])),
+            ...(uniforms.length && { uniforms: uniforms.slice(0, MAX_UNIFORMS) })
         };
     });
 
-    return { project: { version: 2, id: info.id, name: info.name, language: info.language, passes, updatedAt: 0 }, missing: [...missing].sort() };
+    return { project: { version: 2, id: info.id, name: info.name, language: info.language, passes, updatedAt: 0, wide: true }, missing: [...missing].sort() };
 }
 
 const BASE62 = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';

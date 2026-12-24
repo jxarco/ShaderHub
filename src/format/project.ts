@@ -16,7 +16,39 @@ export interface PassChannel {
     kind: 'pass';
     passId: string;
 }
-export type Channel = PassChannel | null;
+
+export const FILTERS = ['linear', 'nearest', 'mipmap'] as const;
+export const WRAPS = ['clamp', 'repeat'] as const;
+
+/** An image from the library. In WGSL the code chooses a sampler, so filter and wrap only apply to GLSL. */
+export interface TextureChannel {
+    kind: 'texture';
+    asset: string;
+    filter: (typeof FILTERS)[number];
+    wrap: (typeof WRAPS)[number];
+}
+export type Channel = PassChannel | TextureChannel | null;
+
+/** The pass that a channel reads, if it reads one. */
+export const channelPass = (channel: Channel | undefined): string | null => (channel?.kind === 'pass' ? channel.passId : null);
+
+/** How many numbers each type of uniform has. A color is a vec3 with another control. */
+export const UNIFORM_SIZES = { float: 1, vec2: 2, vec3: 3, vec4: 4, color: 3 } as const;
+export type UniformType = keyof typeof UNIFORM_SIZES;
+export const MAX_UNIFORMS = 16;
+
+/** A value of the pass that has its own control in the editor. */
+export interface Uniform {
+    name: string;
+    type: UniformType;
+    /** As many numbers as its type has. */
+    value: number[];
+    min: number;
+    max: number;
+    step?: number;
+}
+
+export const isUniformName = (name: string) => /^[A-Za-z]\w{0,63}$/.test(name) && !name.endsWith('_');
 
 export interface Pass {
     id: string;
@@ -27,6 +59,7 @@ export interface Pass {
     channels: Channel[];
     /** Mesh passes only. */
     model?: ModelName;
+    uniforms?: Uniform[];
 }
 
 export interface Project {
@@ -37,6 +70,8 @@ export interface Project {
     /** In execution order. The last pass that draws is the final result. */
     passes: Pass[];
     updatedAt: number;
+    /** Always 16:9, which is what shaders of the first version were written for. */
+    wide?: true;
     /** The shader this one is a copy of. */
     origin?: Origin;
 }
@@ -85,7 +120,7 @@ export function addPass(project: Project, pass: Pass): Project {
 export function removePass(project: Project, passId: string): Project {
     const passes = project.passes
         .filter((pass) => pass.id !== passId)
-        .map((pass) => ({ ...pass, channels: pass.channels.map((channel) => (channel?.passId === passId ? null : channel)) }));
+        .map((pass) => ({ ...pass, channels: pass.channels.map((channel) => (channelPass(channel) === passId ? null : channel)) }));
     return { ...project, passes };
 }
 
@@ -96,11 +131,11 @@ export function restorePass(project: Project, before: Project, passId: string): 
 
     const removed = before.passes[index];
     const exists = (id: string) => id === passId || project.passes.some((pass) => pass.id === id);
-    const restored = { ...removed, channels: removed.channels.map((channel) => (channel && exists(channel.passId) ? channel : null)) };
+    const restored = { ...removed, channels: removed.channels.map((channel) => (channel?.kind === 'pass' && !exists(channel.passId) ? null : channel)) };
 
     const passes = project.passes.map((pass) => {
         const old = before.passes.find(({ id }) => id === pass.id);
-        return { ...pass, channels: pass.channels.map((channel, i) => channel ?? (old?.channels[i]?.passId === passId ? old.channels[i] : null)) };
+        return { ...pass, channels: pass.channels.map((channel, i) => channel ?? (channelPass(old?.channels[i]) === passId ? old!.channels[i] : null)) };
     });
     const previous = before.passes.slice(0, index).findLast(({ id }) => exists(id));
     passes.splice(previous ? passes.findIndex(({ id }) => id === previous.id) + 1 : 0, 0, restored);
@@ -118,7 +153,7 @@ export function sameContent(a: Project, b: Project): boolean {
         return JSON.stringify([
             name,
             language,
-            passes.map(({ type, name, code, model, channels }) => [type, name, code, model, channels.map((channel) => channel && [channel.kind, index(channel.passId)])])
+            passes.map(({ type, name, code, model, channels, uniforms = [] }) => [type, name, code, model, uniforms, channels.map((channel) => (channel?.kind === 'pass' ? index(channel.passId) : channel))])
         ]);
     };
     return content(a) === content(b);
@@ -126,6 +161,25 @@ export function sameContent(a: Project, b: Project): boolean {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 const isOneOf = <T extends string>(options: readonly T[], value: unknown): value is T => options.includes(value as T);
+
+function parseChannel(value: unknown): Channel {
+    if (!isRecord(value)) return null;
+    if (value.kind === 'pass' && typeof value.passId === 'string') return { kind: 'pass', passId: value.passId };
+    if (value.kind !== 'texture' || typeof value.asset !== 'string') return null;
+    return { kind: 'texture', asset: value.asset, filter: isOneOf(FILTERS, value.filter) ? value.filter : 'linear', wrap: isOneOf(WRAPS, value.wrap) ? value.wrap : 'clamp' };
+}
+
+function parseUniform(value: unknown): Uniform | null {
+    if (!isRecord(value) || typeof value.name !== 'string' || !isUniformName(value.name)) return null;
+    if (typeof value.type !== 'string' || !Object.hasOwn(UNIFORM_SIZES, value.type)) return null;
+    const type = value.type as UniformType;
+    const number = (value: unknown, fallback: number) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback);
+    const values = Array.isArray(value.value) ? value.value : [];
+    const uniform: Uniform = { name: value.name, type, value: Array.from({ length: UNIFORM_SIZES[type] }, (_, i) => number(values[i], 0)), min: number(value.min, 0), max: number(value.max, 1) };
+    const step = number(value.step, 0);
+    if (step > 0) uniform.step = step;
+    return uniform;
+}
 
 /** Reads untrusted JSON. Returns null when it is not a usable v2 project. */
 export function parseProject(value: unknown): Project | null {
@@ -138,13 +192,13 @@ export function parseProject(value: unknown): Project | null {
         const channels = emptyChannels();
         if (Array.isArray(raw.channels)) {
             raw.channels.slice(0, CHANNEL_COUNT).forEach((channel, i) => {
-                if (isRecord(channel) && channel.kind === 'pass' && typeof channel.passId === 'string') {
-                    channels[i] = { kind: 'pass', passId: channel.passId };
-                }
+                channels[i] = parseChannel(channel);
             });
         }
         const pass: Pass = { id: raw.id, type: raw.type, name: typeof raw.name === 'string' ? raw.name : PASS_LABELS[raw.type], code: raw.code, channels };
         if (pass.type === 'mesh') pass.model = isOneOf(MODELS, raw.model) ? raw.model : 'torus';
+        const uniforms = Array.isArray(raw.uniforms) ? raw.uniforms.map(parseUniform).filter((uniform) => uniform !== null) : [];
+        if (uniforms.length) pass.uniforms = uniforms.slice(0, MAX_UNIFORMS);
         passes.push(pass);
     }
     if (!passes.some(isDrawable)) return null;
@@ -158,6 +212,7 @@ export function parseProject(value: unknown): Project | null {
         language: value.language,
         passes,
         updatedAt: typeof value.updatedAt === 'number' ? value.updatedAt : 0,
+        ...(value.wide === true && { wide: true }),
         ...(copied && { origin: { id: origin.id as string, name: origin.name as string, author: origin.author as string } })
     };
 }

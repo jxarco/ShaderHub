@@ -116,7 +116,8 @@ export const listCommunityShaders = once(loadShaders);
 /** Textures, sounds and videos that shaders can use. */
 export const listAssets = once(async (): Promise<V1Asset[]> => {
     const rows = await getAll(documents('assets'), 'documents', []);
-    return rows.map((row) => ({ fileId: text(row.file_id), name: text(row.name), category: text(row.category) }));
+    // Some previews are files of the old site, not of the storage
+    return rows.map((row) => ({ fileId: text(row.file_id), name: text(row.name), category: text(row.category), preview: /^\w+$/.test(text(row.preview)) ? text(row.preview) : undefined }));
 });
 
 export interface OpenedShader {

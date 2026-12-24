@@ -16,6 +16,7 @@ import { PassTabs } from '@/editor/pass-tabs';
 import { SavedPicture } from '@/editor/saved-picture';
 import { ShaderDetails } from '@/editor/shader-details';
 import { Preview } from '@/editor/preview';
+import { Uniforms } from '@/editor/uniforms';
 import { useInspecting } from '@/editor/use-inspecting';
 import type { Engine } from '@/engine/engine';
 import type { Diagnostic } from '@/engine/types';
@@ -98,8 +99,8 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
     const [cursor, setCursor] = useState({ line: 1, column: 1 });
     const { inspecting, toggle: toggleInspecting, target: inspectTarget, setTarget: setInspectTarget } = useInspecting();
     const wide = useMediaQuery('(min-width: 900px)');
-    /** Narrow screens show the code or the channels, not both. */
-    const [showChannels, setShowChannels] = useState(false);
+    /** Narrow screens show the code or its inputs, not both. */
+    const [showInputs, setShowInputs] = useState(false);
 
     const selected = project.passes.find((pass) => pass.id === selectedId) ?? project.passes[0];
     const canViewPass = !blocked && isDrawable(selected) && selected.id !== outputPass(project)?.id;
@@ -150,8 +151,15 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
     const errors = diagnostics.length;
     const firstError = diagnostics[0];
 
-    const channels = !blocked && isDrawable(selected) && (
-        <Channels project={project} pass={selected} onChange={(channels) => update((current) => updatePass(current, selected.id, { channels }))} />
+    const inputs = !blocked && isDrawable(selected) && (
+        <div className="min-h-0 overflow-y-auto">
+            <Channels project={project} pass={selected} onChange={(channels) => update((current) => updatePass(current, selected.id, { channels }))} />
+            <Uniforms
+                key={selected.id}
+                pass={selected}
+                onChange={(change) => update((current) => updatePass(current, selected.id, { uniforms: change(current.passes.find(({ id }) => id === selected.id)?.uniforms ?? []) }))}
+            />
+        </div>
     );
 
     const preview = (
@@ -170,7 +178,7 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
                     onEngine={setEngine}
                 />
             )}
-            {wide && channels}
+            {wide && inputs && <div className="flex max-h-[45%] min-h-0 shrink-0 flex-col">{inputs}</div>}
         </div>
     );
 
@@ -178,18 +186,18 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
         <section aria-label="Code" className="flex h-full min-h-0 flex-col bg-card">
             <PassTabs project={project} selectedId={selected.id} diagnostics={diagnostics} engine={engine} readOnly={blocked} onSelect={setSelectedId} onAdd={add} onRemove={remove} />
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b px-3.5 py-2 text-sm text-muted-foreground empty:hidden">
-                {!wide && channels && (
+                {!wide && inputs && (
                     <ToggleGroup
                         type="single"
                         variant="outline"
                         size="sm"
                         spacing={0}
                         aria-label="Panel"
-                        value={showChannels ? 'channels' : 'code'}
-                        onValueChange={(value) => value && setShowChannels(value === 'channels')}
+                        value={showInputs ? 'inputs' : 'code'}
+                        onValueChange={(value) => value && setShowInputs(value === 'inputs')}
                     >
                         <ToggleGroupItem value="code">Code</ToggleGroupItem>
-                        <ToggleGroupItem value="channels">Channels</ToggleGroupItem>
+                        <ToggleGroupItem value="inputs">Inputs</ToggleGroupItem>
                     </ToggleGroup>
                 )}
                 {selected.type === 'mesh' && (
@@ -232,20 +240,22 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
                     </Toggle>
                 )}
             </div>
-            {!wide && showChannels && channels}
-            {/* Hidden, not removed: the editor keeps its cursor and undo history */}
-            <div className={cn('min-h-0 flex-1', !wide && showChannels && channels && 'invisible')}>
-                <CodeEditor
-                    pass={selected}
-                    language={project.language}
-                    diagnostics={diagnostics}
-                    inspecting={inspecting}
-                    readOnly={blocked}
-                    onChange={changeCode}
-                    onCursor={setCursor}
-                    onInspect={setInspectTarget}
-                    onToggleInspecting={toggleInspecting}
-                />
+                        {/* Hidden, not removed: the editor keeps its cursor and undo history */}
+            <div className="relative min-h-0 flex-1">
+                {!wide && showInputs && inputs && <div className="absolute inset-0 z-10 overflow-y-auto bg-card">{inputs}</div>}
+                <div className={cn('h-full', !wide && showInputs && inputs && 'invisible')}>
+                    <CodeEditor
+                        pass={selected}
+                        language={project.language}
+                        diagnostics={diagnostics}
+                        inspecting={inspecting}
+                        readOnly={blocked}
+                        onChange={changeCode}
+                        onCursor={setCursor}
+                        onInspect={setInspectTarget}
+                        onToggleInspecting={toggleInspecting}
+                    />
+                </div>
             </div>
             <footer className="flex items-center gap-4 border-t px-3.5 py-2 text-xs text-muted-foreground">
                 <p role="status" className="min-w-0 flex-1 truncate">

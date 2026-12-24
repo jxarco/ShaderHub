@@ -5,10 +5,7 @@ const NAMES: Record<MissingFeature, string> = {
     compute: 'compute passes',
     cubemap: 'cubemaps',
     keyboard: 'the keyboard',
-    preprocessor: 'preprocessor directives',
     sound: 'sound',
-    texture: 'textures',
-    uniforms: 'its own uniforms',
     video: 'video'
 };
 const names = new Intl.ListFormat('en', { type: 'conjunction' });

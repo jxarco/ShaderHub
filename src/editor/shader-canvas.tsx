@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
+import { fileUrl } from '@/data/community';
 import { Engine, type EngineStats } from '@/engine/engine';
 import type { InspectMode, InspectTarget } from '@/engine/inspect';
 import type { Diagnostic } from '@/engine/types';
@@ -58,7 +59,7 @@ export function ShaderCanvas({ ref, project, label, className, inPage = false, i
                 onLost: setProblem,
                 onProbe: setProbe
             },
-            { ignoreWheel: inPage }
+            { ignoreWheel: inPage, textureUrl: fileUrl }
         ).then(
             (created) => {
                 if (cancelled) return created.dispose();
@@ -97,6 +98,9 @@ export function ShaderCanvas({ ref, project, label, className, inPage = false, i
         };
     }, [engine, project, onDiagnostics]);
 
+    // Moving a control should not wait for the compiler
+    useEffect(() => engine?.setValues(project), [engine, project]);
+
     useEffect(() => {
         if (!engine || !inPage) return;
         const observer = new IntersectionObserver(([entry]) => engine.setPaused(!entry.isIntersecting));
@@ -106,9 +110,12 @@ export function ShaderCanvas({ ref, project, label, className, inPage = false, i
 
     return (
         <div ref={ref} className={cn('@container relative overflow-hidden bg-black', inspecting ? 'cursor-crosshair' : hasMesh(project) && 'cursor-grab active:cursor-grabbing', className)} {...handlers}>
-            <div ref={frame} className="absolute inset-0" />
+            <div className="absolute inset-0 grid place-items-center [container-type:size]">
+                <div ref={frame} className={cn('relative', project.wide ? 'aspect-video w-[min(100cqw,177.78cqh)]' : 'size-full')}>
+                    {inspecting && probe && outcome?.status === 'shown' && <ValueProbe probe={probe} type={outcome.type} pinned={pinned} />}
+                </div>
+            </div>
             {inspecting && <InspectBar outcome={outcome} mode={mode} onMode={setMode} onStop={onStopInspecting} />}
-            {inspecting && probe && outcome?.status === 'shown' && <ValueProbe probe={probe} type={outcome.type} pinned={pinned} />}
             {problem && (
                 <div role="alert" className="absolute inset-0 grid place-content-center gap-1 bg-card p-6 text-center">
                     <p className="font-medium">{problem}</p>

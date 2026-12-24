@@ -9,11 +9,13 @@ A workshop for seeing how a shader works: write it, take it apart, put it on a 3
 - **WGSL on WebGPU** and **GLSL on WebGL 2**, with the same features and the same results.
 - **Passes:** Image, Buffer (with feedback), Mesh and Common.
 - **Mesh passes** with editable vertex and fragment code, four models and an orbit camera.
-- **Channels** that read any pass, or the previous frame of the pass itself.
+- **Channels** that read any pass, the previous frame of the pass itself, or a texture from the library.
+- **Uniforms** of your own, with sliders and color pickers.
+- **Explore** the shaders of the first version, with search, filters and sorting. 41 of the 51 public ones run here. The rest need compute, sound, video, cubemaps or the keyboard, and show the picture their author saved.
 - **Inspecting:** see any variable or expression on the canvas, and read its real value at any pixel.
 - **Lessons** with live code, a list at `/learn`, and a challenge in each one that measures how close you are.
 - **Errors** marked on the exact line, including the ones that come from Common.
-- Shaders are saved in the browser. Nothing is sent to a server.
+- Your shaders are saved in the browser. Appwrite is only read, never written: opening someone else’s shader and changing it makes a copy of your own.
 
 ## Development
 
@@ -67,6 +69,18 @@ fn mainFragment(in : Varyings) -> vec4f
 ```
 
 Every pass can read `iTime`, `iTimeDelta`, `iFrame`, `iRefreshRate`, `iResolution`, `iDate`, `iMouse`, `iScene` and `iChannel0` to `iChannel3`. The origin is the bottom left corner, in both languages.
+
+### Uniforms
+
+Add them under the preview and use their names in the code of that pass. A pass can have 16.
+
+### Textures
+
+In GLSL, the filter and the wrap are options of the channel. In WGSL, choose a sampler in the code: `nearestSampler`, `bilinearSampler` or `trilinearSampler`, or the same with `Repeat`, such as `bilinearRepeatSampler`.
+
+### Preprocessor
+
+WGSL has none of its own, so ShaderHub adds `#define` without parameters, `#undef`, `#if`, `#ifdef`, `#ifndef`, `#elif`, `#else` and `#endif`. What Common defines reaches every pass.
 
 ## Inspecting
 

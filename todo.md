@@ -37,7 +37,7 @@ En un proyecto GLSL esas opciones aparecen desactivadas con el motivo. Image, Bu
 
 ### Por hacer
 - [x] Publicar la v2 en `shaderhub-next.pages.dev`
-- [ ] Dar de alta `shaderhub-next.pages.dev` como plataforma en Appwrite (hace falta cuando v2 empiece a leer de ahí)
+- [ ] Dar de alta `shaderhub-next.pages.dev` como plataforma en Appwrite (**ya hace falta**: sin eso, Explore no carga en la web publicada)
 
 ---
 
@@ -69,19 +69,20 @@ src/
 - [x] Pases Image, Buffer (con feedback) y Common
 - [ ] Pase Compute
 - [x] Uniforms por defecto: `iTime`, `iTimeDelta`, `iFrame`, `iRefreshRate`, `iResolution`, `iDate`, `iMouse`
-- [ ] Uniforms propios: números, vectores y color, con rango
-- [ ] Preprocesador: `#define` (también multilínea), `#if / #elseif / #else / #endif`
+- [x] Uniforms propios: números, vectores y color, con rango
+- [x] Preprocesador: `#define` (también multilínea), `#if / #elseif / #else / #endif`
 - [ ] Directivas de compute: `#workgroup_count`, `#dispatch_once`, `#storage`
 - [ ] Storage buffers y texturas de salida en compute
 - [x] Samplers con nombre en WGSL, como en la v1
-- [ ] Mipmaps, filtro y wrap por canal
+- [x] Mipmaps, y filtro y wrap por canal en GLSL (en WGSL se elige el sampler en el código)
 - [ ] Probar el modo de compatibilidad de WebGPU en un equipo sin `core` (escrito, sin probar)
 - [x] Backend WebGL2, con el mismo resultado que WebGPU en las cuatro plantillas
 - [ ] Antialiasing en los pases Mesh
 - [ ] Aviso claro cuando algo no está disponible en WebGL
 
 ### Canales
-- [ ] Texturas y cubemaps
+- [x] Texturas de la v1
+- [ ] Cubemaps
 - [ ] Sonido y vídeo, con play, rebobinar y silenciar
 - [ ] Teclado y sus utilidades, en WGSL y GLSL
 - [x] Otros pases como entrada, o el fotograma anterior del propio pase
@@ -104,13 +105,17 @@ src/
 - [ ] Likes, visitas, comentarios y respuestas
 - [ ] Colecciones y tags
 - [x] Home: portada, tus shaders de este navegador, destacados y primera lección
-- [ ] Destacados: hacer los shaders de *Warped ink*, *Julia, slowly* y *Five ridges* (ahora son solo imágenes)
-- [ ] Previews en vivo en Home; explorar con búsqueda, filtros, orden y paginación
+- [x] Destacados con shaders reales de la comunidad
+- [x] Explorar con búsqueda, filtros y orden, leyendo de Appwrite
+- [x] Abrir shaders de la v1: se copian al editarlos, y funcionan los enlaces antiguos `/view/:id`
+- [ ] Los 10 de 51 que faltan: compute (4), sonido (3), teclado, vídeo y cubemap
+- [ ] Previews en vivo en Home
 - [ ] Compartir por enlace e iframe (embed nuevo, sobre el motor común)
 - [ ] Docs y changelog (hay enlace, pero la página está vacía)
 - [ ] Uso en móvil
 
 ### Diferencias con la v1 al importar shaders
+- Se ven siempre en 16:9, como en la v1; los shaders nuevos llenan el hueco.
 - `fragCoord` ya no lleva medio píxel de más. En la v1 el primer píxel era 1.0; ahora es 0.5, como en Shadertoy.
 - `iMouse` va en píxeles reales del canvas. La v1 mezclaba píxeles de CSS y del canvas, así que en pantallas retina no coincidían.
 
@@ -169,8 +174,8 @@ Idea técnica: compilar una copia del shader que guarda la expresión en una var
 4. ~~**Debug visual** sobre ese prototipo.~~
    *Listo cuando:* pones el cursor en `normal` y la ves sobre el modelo.
 5. ~~**Pantalla de inicio y primeras lecciones**, para comprobar que motor y editor se pueden incrustar.~~
-6. **Paridad:** compute, canales, uniforms propios, preprocesador y lectura de shaders v1.
-7. **Comunidad:** cuentas, guardar, explorar y perfiles.
+6. **Paridad.** Hecho: lectura de shaders v1, texturas, uniforms propios y preprocesador (41 de 51 funcionan). Falta: compute, sonido, vídeo, teclado y cubemaps.
+7. **Comunidad.** Hecho: explorar. Falta: cuentas, guardar y perfiles.
 8. **Unity** y modelos propios.
 9. **Cambio:** v2 sustituye a v1 y se retira `legacy/`.
 

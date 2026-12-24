@@ -1,4 +1,4 @@
-import type { Pass } from '@/format/project';
+import type { Pass, UniformType } from '@/format/project';
 import { compose, declaresVaryings, type ComposedSource, type SourcePart } from '../compose';
 import { EMPTY_VALUE, recorder, valueTypes, type InspectionCode, type InspectionRequest } from '../inspect';
 
@@ -34,6 +34,9 @@ uniform sampler2D iChannel0;
 uniform sampler2D iChannel1;
 uniform sampler2D iChannel2;
 uniform sampler2D iChannel3;`;
+
+const UNIFORM_TYPES: Record<UniformType, string> = { float: 'float', vec2: 'vec2', vec3: 'vec3', vec4: 'vec4', color: 'vec3' };
+const customUniforms = ({ uniforms = [] }: Pass) => uniforms.map(({ name, type }) => `uniform ${UNIFORM_TYPES[type]} ${name};`).join('\n');
 
 const VERTEX_INPUT = `struct VertexInput {
     vec3 position;
@@ -145,9 +148,9 @@ const userParts = ({ pass, common }: InspectionCode): SourcePart[] => [
     { text: pass.code, passId: pass.id }
 ];
 
-function engineParts(mesh: boolean, user: SourcePart[]): SourcePart[] {
-    const parts = [HEADER, PRELUDE];
-    if (mesh) {
+function engineParts(pass: Pass, user: SourcePart[]): SourcePart[] {
+    const parts = [HEADER, PRELUDE, customUniforms(pass)];
+    if (pass.type === 'mesh') {
         parts.push(VERTEX_INPUT);
         if (!user.some(({ text }) => declaresVaryings(text))) parts.push(VARYINGS);
     }
@@ -157,7 +160,7 @@ function engineParts(mesh: boolean, user: SourcePart[]): SourcePart[] {
 export function composeGlsl(pass: Pass, common: Pass | undefined): GlslSources {
     const mesh = pass.type === 'mesh';
     const user = userParts({ pass, common });
-    const engine = engineParts(mesh, user);
+    const engine = engineParts(pass, user);
     return {
         vertex: mesh ? compose([...engine, { text: VERTEX_STAND_INS }, ...user, { text: MESH_VERTEX }]) : compose([{ text: FULLSCREEN_VERTEX }]),
         fragment: compose([...engine, ...user, { text: mesh ? MESH_FRAGMENT : FULLSCREEN_FRAGMENT }])
@@ -168,7 +171,7 @@ export function composeGlsl(pass: Pass, common: Pass | undefined): GlslSources {
 export function composeInspection(code: InspectionCode, stage: InspectionRequest['stage']): { vertex: string; fragment: string } {
     const mesh = code.pass.type === 'mesh';
     const user = userParts(code);
-    const build = (main: string, standIns = '') => compose([...engineParts(mesh, user), { text: standIns }, { text: RECORDERS }, ...user, { text: main }]).code;
+    const build = (main: string, standIns = '') => compose([...engineParts(code.pass, user), { text: standIns }, { text: RECORDERS }, ...user, { text: main }]).code;
     if (!mesh) return { vertex: FULLSCREEN_VERTEX, fragment: build(INSPECT_FULLSCREEN) };
     return stage === 'vertex'
         ? { vertex: build(INSPECT_VERTEX, VERTEX_STAND_INS), fragment: SHOW_VERTEX_VALUE }

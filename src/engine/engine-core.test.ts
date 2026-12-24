@@ -91,3 +91,27 @@ describe.each(MODELS)('%s geometry', (model) => {
         expect(wrong).toBe(0);
     });
 });
+
+describe('uniforms of a pass', () => {
+    const uniforms = [
+        { name: 'iSize', type: 'float' as const, value: [1], min: 0, max: 1 },
+        { name: 'iTint', type: 'color' as const, value: [1, 0, 0], min: 0, max: 1 }
+    ];
+
+    it('are declared with plain names in both languages, without moving the code', () => {
+        const wgsl = { ...createPass('image', 'Image', 'wgsl'), uniforms };
+        const inWgsl = composeWgsl(wgsl, undefined);
+        expect(inWgsl.code).toContain('var<private> iTint : vec3f;');
+        expect(inWgsl.code).toContain('iSize = uniforms_[0].x; iTint = uniforms_[1].xyz;');
+        expect(locate(inWgsl, '', lineOf(inWgsl.code, 'fn mainImage'), 1, '')).toMatchObject({ passId: wgsl.id, line: 1 });
+
+        const glsl = { ...createPass('image', 'Image', 'glsl'), uniforms };
+        const { fragment } = composeGlsl(glsl, undefined);
+        expect(fragment.code).toContain('uniform float iSize;\nuniform vec3 iTint;');
+        expect(locate(fragment, '', lineOf(fragment.code, 'vec4 mainImage'), 1, '')).toMatchObject({ passId: glsl.id, line: 1 });
+    });
+
+    it('only relax the uniformity check when there are some', () => {
+        expect(composeWgsl(createPass('image', 'Image', 'wgsl'), undefined).code).not.toContain('diagnostic(');
+    });
+});

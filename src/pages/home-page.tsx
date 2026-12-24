@@ -1,27 +1,20 @@
-import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import candyTorus from '@/assets/home/candy-torus.jpg';
-import fiveRidges from '@/assets/home/five-ridges.jpg';
 import hero from '@/assets/home/hero.avif';
-import julia from '@/assets/home/julia.jpg';
-import warpedInk from '@/assets/home/warped-ink.jpg';
+import { CommunityCard } from '@/components/community-card';
 import { LessonRow } from '@/components/lesson-row';
 import { LocalShaders } from '@/components/local-shaders';
 import { Button } from '@/components/ui/button';
-import { createProject, type TemplateId } from '@/format/templates';
+import { createProject } from '@/format/templates';
+import { useCommunity } from '@/hooks/use-community';
 import { preferredLanguage } from '@/hooks/use-language';
 import { useOpenProject } from '@/hooks/use-open-project';
 import { LESSONS, lessonPath } from '@/lessons';
 
 const [FIRST_LESSON] = LESSONS;
 
-/** The ones without a template are pictures until their shader exists. */
-const FEATURED: { name: string; image: string; template?: TemplateId }[] = [
-    { name: 'Candy torus', image: candyTorus, template: 'post' },
-    { name: 'Warped ink', image: warpedInk },
-    { name: 'Julia, slowly', image: julia },
-    { name: 'Five ridges', image: fiveRidges }
-];
+/** The most liked ones of the community that run here. */
+const FEATURED = ['68e8fe051bad6fe6b68f', '69989cdf43b33a8977e7', '69442f35840c4389dd53'];
 
 const WIDTH = 'mx-auto w-full max-w-7xl px-4 lg:px-10';
 
@@ -61,11 +54,7 @@ export function HomePage() {
                         Explore all shaders
                     </Link>
                 </div>
-                <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(260px,100%),1fr))] gap-x-6 gap-y-8">
-                    {FEATURED.map((shader) => (
-                        <FeaturedCard key={shader.name} {...shader} />
-                    ))}
-                </ul>
+                <Featured />
             </section>
             <section className="border-t bg-card">
                 <div className={`${WIDTH} py-12`}>
@@ -85,30 +74,40 @@ export function HomePage() {
     );
 }
 
-function FeaturedCard({ name, image, template }: { name: string; image: string; template?: TemplateId }) {
-    const open = useOpenProject();
-    const card = (tag: ReactNode) => (
-        <>
-            <img src={image} alt="" loading="lazy" className="aspect-video w-full rounded-xl object-cover" />
-            <span className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
-                {tag}
-            </span>
-        </>
+function Featured() {
+    const { shaders, failed } = useCommunity();
+    return (
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(260px,100%),1fr))] gap-x-6 gap-y-8">
+            <CandyTorus />
+            {FEATURED.map((id) => {
+                const shader = shaders?.find((shader) => shader.id === id);
+                if (shader) return <CommunityCard key={id} shader={shader} />;
+                // Without a connection, the rest of the page is still useful
+                return shaders || failed ? null : <li key={id} aria-hidden className="aspect-video rounded-xl bg-secondary motion-safe:animate-pulse" />;
+            })}
+        </ul>
     );
+}
+
+/** Made from a template, so it opens in either language and without a connection. */
+function CandyTorus() {
+    const open = useOpenProject();
     return (
         <li>
-            {template ? (
-                <button
-                    type="button"
-                    onClick={() => open(createProject(template, preferredLanguage(), name), { reuse: true })}
-                    className="flex w-full flex-col gap-2.5 rounded-xl text-left outline-none hover:underline hover:underline-offset-4 focus-visible:ring-3 focus-visible:ring-ring/50"
-                >
-                    {card(<span className="rounded-md border px-1.5 py-0.5 font-mono text-xs text-muted-foreground">Mesh</span>)}
-                </button>
-            ) : (
-                <div className="flex flex-col gap-2.5">{card(<span className="text-sm text-muted-foreground">Coming soon</span>)}</div>
-            )}
+            <button
+                type="button"
+                onClick={() => open(createProject('post', preferredLanguage(), 'Candy torus'), { reuse: true })}
+                className="group flex w-full flex-col gap-2.5 rounded-xl text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+                <img src={candyTorus} alt="" loading="lazy" className="aspect-video w-full rounded-xl object-cover" />
+                <span className="flex w-full items-center gap-2">
+                    <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium group-hover:underline group-hover:underline-offset-4">Candy torus</span>
+                        <span className="text-sm text-muted-foreground">ShaderHub</span>
+                    </span>
+                    <span className="rounded-md border px-1.5 py-0.5 font-mono text-xs text-muted-foreground">Mesh</span>
+                </span>
+            </button>
         </li>
     );
 }

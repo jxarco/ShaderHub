@@ -1,7 +1,8 @@
-import { isDrawable, type ModelName, type Pass, type Project } from '@/format/project';
+import { isDrawable, type Channel, type ModelName, type Pass, type Project, type TextureChannel } from '@/format/project';
 import { dedupe, locate } from '../compose';
 import { createGeometry, VERTEX_FLOATS } from '../geometry';
 import { CHECKER_CELL, EMPTY_VALUE, INSPECT_MODES, isEmptyValue, recorder, valueTypes, type InspectionRequest, type InspectMode, type ValueType } from '../inspect';
+import { TextureLibrary } from '../textures';
 import { UnsupportedError, type Backend, type Diagnostic, type FrameState, type InspectionResult } from '../types';
 import { ANY_RECORDER, composeGlsl, composeInspection, parseInfoLog, PRESENT_FRAGMENT, PRESENT_INSPECTION, PRESENT_VERTEX, type GlslSources } from './source';
 
@@ -40,10 +41,10 @@ interface Inspection {
 const VALUE_TYPES = valueTypes('glsl');
 
 export class WebGLBackend implements Backend {
-    static create(canvas: HTMLCanvasElement, onLost: (reason: string) => void): WebGLBackend {
+    static create(canvas: HTMLCanvasElement, onLost: (reason: string) => void, textureUrl: (asset: string) => string): WebGLBackend {
         const gl = canvas.getContext('webgl2', { alpha: false, antialias: false });
         if (!gl) throw new UnsupportedError('This browser cannot run WebGL 2.');
-        return new WebGLBackend(gl, onLost);
+        return new WebGLBackend(gl, onLost, textureUrl);
     }
 
     /** Half floats where the browser can draw to them, so values are not clamped between passes. */
@@ -52,6 +53,9 @@ export class WebGLBackend implements Backend {
     private readonly inspectionFormat: GLenum | null;
     private readonly presentProgram: Program;
     private readonly empty: WebGLTexture;
+    private readonly textures: TextureLibrary<WebGLTexture>;
+    /** By filter and wrap. */
+    private readonly samplers = new Map<string, WebGLSampler>();
     private readonly fullscreen: WebGLVertexArrayObject;
     private readonly meshes = new Map<ModelName, Mesh>();
     private readonly states = new Map<string, PassState>();
@@ -66,7 +70,8 @@ export class WebGLBackend implements Backend {
 
     private constructor(
         private readonly gl: WebGL2RenderingContext,
-        onLost: (reason: string) => void
+        onLost: (reason: string) => void,
+        textureUrl: (asset: string) => string
     ) {
         const lost = () => onLost('The browser stopped this WebGL context.');
         gl.canvas.addEventListener('webglcontextlost', lost);
@@ -79,6 +84,8 @@ export class WebGLBackend implements Backend {
         this.empty = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D, this.empty);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+
+        this.textures = new TextureLibrary(textureUrl, (bitmap) => this.uploadImage(bitmap));
 
         const present = this.link(PRESENT_VERTEX, PRESENT_FRAGMENT);
         if (!('program' in present)) throw new UnsupportedError(present.linkLog || 'WebGL could not start.');
@@ -118,7 +125,41 @@ export class WebGLBackend implements Backend {
                 state.program = result.program;
             }
         }
-        return dedupe(this.order.flatMap((state) => state.diagnostics));
+        const compiled = this.order.flatMap((state) => state.diagnostics);
+        return dedupe([...compiled, ...(await this.textures.load(passes))]);
+    }
+
+    setValues(project: Project) {
+        for (const { id, uniforms } of project.passes) {
+            const state = this.states.get(id);
+            if (state) state.pass = { ...state.pass, uniforms };
+        }
+    }
+
+    private uploadImage(bitmap: ImageBitmap): WebGLTexture {
+        const { gl } = this;
+        const texture = gl.createTexture();
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        return texture;
+    }
+
+    private sampler({ filter, wrap }: TextureChannel): WebGLSampler {
+        const key = `${filter} ${wrap}`;
+        let sampler = this.samplers.get(key);
+        if (!sampler) {
+            const { gl } = this;
+            sampler = gl.createSampler();
+            const edge = wrap === 'repeat' ? gl.REPEAT : gl.CLAMP_TO_EDGE;
+            gl.samplerParameteri(sampler, gl.TEXTURE_MAG_FILTER, filter === 'nearest' ? gl.NEAREST : gl.LINEAR);
+            gl.samplerParameteri(sampler, gl.TEXTURE_MIN_FILTER, { nearest: gl.NEAREST, linear: gl.LINEAR, mipmap: gl.LINEAR_MIPMAP_LINEAR }[filter]);
+            gl.samplerParameteri(sampler, gl.TEXTURE_WRAP_S, edge);
+            gl.samplerParameteri(sampler, gl.TEXTURE_WRAP_T, edge);
+            this.samplers.set(key, sampler);
+        }
+        return sampler;
     }
 
     private compile(pass: Pass, sources: GlslSources): { program: Program | null; diagnostics: Diagnostic[] } {
@@ -323,9 +364,18 @@ export class WebGLBackend implements Backend {
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.useProgram(program.program);
         this.setUniforms(program, frame);
+        for (const { name, value } of pass.uniforms ?? []) {
+            const location = program.location(name);
+            if (value.length === 1) gl.uniform1fv(location, value);
+            else if (value.length === 2) gl.uniform2fv(location, value);
+            else if (value.length === 3) gl.uniform3fv(location, value);
+            else gl.uniform4fv(location, value);
+        }
         for (let i = 0; i < pass.channels.length; i++) {
+            const channel = pass.channels[i];
             gl.activeTexture(gl.TEXTURE0 + i);
-            gl.bindTexture(gl.TEXTURE_2D, this.finished(pass.channels[i]?.passId) ?? this.empty);
+            gl.bindTexture(gl.TEXTURE_2D, this.source(channel) ?? this.empty);
+            gl.bindSampler(i, channel?.kind === 'texture' ? this.sampler(channel) : null);
             gl.uniform1i(program.location(`iChannel${i}`), i);
         }
         if (pass.type === 'mesh') {
@@ -361,8 +411,14 @@ export class WebGLBackend implements Backend {
         gl.uniform3fv(location('iScene.cameraPos'), scene.cameraPos);
     }
 
-    private finished(passId: string | undefined): WebGLTexture | undefined {
-        const state = passId ? this.states.get(passId) : undefined;
+    /** What a channel reads right now. */
+    private source(channel: Channel): WebGLTexture | undefined {
+        if (!channel) return undefined;
+        return channel.kind === 'texture' ? this.textures.get(channel.asset) : this.finished(channel.passId);
+    }
+
+    private finished(passId: string): WebGLTexture | undefined {
+        const state = this.states.get(passId);
         return state?.targets?.[state.front].texture;
     }
 
@@ -393,6 +449,7 @@ export class WebGLBackend implements Backend {
         gl.useProgram(program);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.bindSampler(0, null);
         gl.uniform1i(location('source'), 0);
         gl.bindVertexArray(this.fullscreen);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -413,5 +470,6 @@ export class WebGLBackend implements Backend {
         this.gl.getExtension('WEBGL_lose_context')?.loseContext();
         this.order = [];
         this.states.clear();
+        this.textures.close();
     }
 }

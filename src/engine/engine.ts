@@ -39,6 +39,8 @@ export interface EngineEvents {
 export interface EngineOptions {
     /** Leave the wheel to the page, for a canvas in the middle of a text. */
     ignoreWheel?: boolean;
+    /** Where to find the image of a texture channel. */
+    textureUrl?: (asset: string) => string;
 }
 
 const MAX_PIXEL_RATIO = 2;
@@ -51,7 +53,8 @@ const MAX_DELTA = 0.25;
 export class Engine {
     static async create(canvas: HTMLCanvasElement, language: Language, events: EngineEvents = {}, options: EngineOptions = {}): Promise<Engine> {
         const lost = (reason: string) => events.onLost?.(reason);
-        const backend = language === 'wgsl' ? await WebGPUBackend.create(canvas, lost) : WebGLBackend.create(canvas, lost);
+        const textureUrl = options.textureUrl ?? ((asset: string) => asset);
+        const backend = language === 'wgsl' ? await WebGPUBackend.create(canvas, lost, textureUrl) : WebGLBackend.create(canvas, lost, textureUrl);
         return new Engine(canvas, backend, events, options);
     }
 
@@ -69,6 +72,7 @@ export class Engine {
     private inspecting = false;
     private inspectMode: InspectMode = 'direct';
     private inspectRequest = 0;
+    private projectRequest = 0;
     private probe: Pixel | null = null;
     private probeAt = 0;
     private probeStale = false;
@@ -80,6 +84,7 @@ export class Engine {
     private fps = 0;
     private frames = 0;
     private statsAt = performance.now();
+    private touched = false;
     private pointer: { id: number; x: number; y: number } | null = null;
 
     private constructor(
@@ -96,6 +101,7 @@ export class Engine {
     }
 
     async setProject(project: Project): Promise<Diagnostic[]> {
+        const request = ++this.projectRequest;
         let diagnostics: Diagnostic[];
         try {
             diagnostics = await this.backend.setProject(project);
@@ -104,10 +110,17 @@ export class Engine {
             if (this.abort.signal.aborted) return [];
             throw error;
         }
-        if (this.abort.signal.aborted) return [];
+        // A slow image can make an old project finish after a newer one
+        if (this.abort.signal.aborted || request !== this.projectRequest) return [];
         this.project = project;
         this.dirty = 'all';
         return diagnostics;
+    }
+
+    /** Shows new values for the uniforms right away. The code still needs setProject. */
+    setValues(project: Project) {
+        this.backend.setValues(project);
+        this.dirty = 'all';
     }
 
     /** Shows the value of an expression instead of the result. The project can be newer than the one running. */
@@ -176,6 +189,7 @@ export class Engine {
     restart() {
         this.time = 0;
         this.frame = 0;
+        this.centerMouse();
         this.backend.reset();
         this.dirty = 'all';
     }
@@ -275,7 +289,15 @@ export class Engine {
         this.canvas.width = width;
         this.canvas.height = height;
         this.backend.resize(width, height);
+        if (!this.touched) this.centerMouse();
         this.dirty = 'all';
+    }
+
+    /** Until someone presses the canvas, the mouse rests in the middle. */
+    private centerMouse() {
+        this.touched = false;
+        this.mouse.pos = [this.canvas.width / 2, this.canvas.height / 2];
+        this.mouse.start = [...this.mouse.pos];
     }
 
     private listen() {
@@ -289,6 +311,7 @@ export class Engine {
         canvas.addEventListener('pointerdown', (event) => {
             canvas.setPointerCapture(event.pointerId);
             this.pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+            this.touched = true;
             mouse.pos = at(event);
             mouse.start = [...mouse.pos];
             mouse.press = mouse.click = event.button;

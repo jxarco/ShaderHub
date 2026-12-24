@@ -1,6 +1,8 @@
-import type { Pass } from '@/format/project';
+import { MAX_UNIFORMS, UNIFORM_SIZES, type Pass, type UniformType } from '@/format/project';
 import { compose, declaresVaryings, type ComposedSource, type SourcePart } from '../compose';
 import { EMPTY_VALUE, recorder, valueTypes, type InspectionCode, type InspectionRequest } from '../inspect';
+import type { Diagnostic } from '../types';
+import { preprocess } from './preprocess';
 
 /** Every uniform gets its own slot in one buffer, so user code can use plain names such as iTime. */
 export const UNIFORM_SLOT = 256;
@@ -20,6 +22,8 @@ export const FIRST_CHANNEL = UNIFORMS.length;
 export const CHANNELS = ['iChannel0', 'iChannel1', 'iChannel2', 'iChannel3'] as const;
 export const FIRST_SAMPLER = FIRST_CHANNEL + CHANNELS.length;
 export const SAMPLERS = ['nearestSampler', 'bilinearSampler', 'trilinearSampler', 'nearestRepeatSampler', 'bilinearRepeatSampler', 'trilinearRepeatSampler'] as const;
+/** The uniforms of the pass share one binding: there are not enough for one each. */
+export const CUSTOM_UNIFORMS = FIRST_SAMPLER + SAMPLERS.length;
 
 const PRELUDE = `struct MouseData {
     pos : vec2f,
@@ -39,6 +43,25 @@ struct SceneData {
 ${UNIFORMS.map(({ name, type }, i) => `@group(0) @binding(${i}) var<uniform> ${name} : ${type};`).join('\n')}
 ${CHANNELS.map((name, i) => `@group(0) @binding(${FIRST_CHANNEL + i}) var ${name} : texture_2d<f32>;`).join('\n')}
 ${SAMPLERS.map((name, i) => `@group(0) @binding(${FIRST_SAMPLER + i}) var ${name} : sampler;`).join('\n')}`;
+
+const UNIFORM_TYPES: Record<UniformType, string> = { float: 'f32', vec2: 'vec2f', vec3: 'vec3f', vec4: 'vec4f', color: 'vec3f' };
+
+/**
+ * Every entry point starts by copying the uniforms of the pass to variables with plain names.
+ * The compiler can no longer tell that they are the same for every pixel, so that check is turned off.
+ */
+function customUniforms({ uniforms = [] }: Pass): { directives: string; code: string } {
+    if (!uniforms.length) return { directives: '', code: 'fn readUniforms_() {}' };
+    const fields = ['x', 'xy', 'xyz', 'xyzw'];
+    return {
+        directives: 'diagnostic(off, derivative_uniformity);',
+        code: [
+            `@group(0) @binding(${CUSTOM_UNIFORMS}) var<uniform> uniforms_ : array<vec4f, ${MAX_UNIFORMS}>;`,
+            ...uniforms.map(({ name, type }) => `var<private> ${name} : ${UNIFORM_TYPES[type]};`),
+            `fn readUniforms_() { ${uniforms.map(({ name, type }, i) => `${name} = uniforms_[${i}].${fields[UNIFORM_SIZES[type] - 1]};`).join(' ')} }`
+        ].join('\n')
+    };
+}
 
 const VERTEX_INPUT = `struct VertexInput {
     @location(0) position : vec3f,
@@ -63,15 +86,18 @@ const FULLSCREEN_MAIN = `struct FullscreenVaryings_ {
     return FullscreenVaryings_(vec4f(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0, 0.0, 1.0), p);
 }
 @fragment fn fragmentMain_(v : FullscreenVaryings_) -> @location(0) vec4f {
+    readUniforms_();
     return mainImage(v.uv, v.uv * iResolution);
 }`;
 
 const MESH_MAIN = `@vertex fn vertexMain_(v : VertexInput) -> Varyings {
+    readUniforms_();
     var o = mainVertex(v);
     o.position.y = -o.position.y;
     return o;
 }
 @fragment fn fragmentMain_(v : Varyings) -> @location(0) vec4f {
+    readUniforms_();
     return mainFragment(v);
 }`;
 
@@ -91,12 +117,14 @@ ${
 }`;
 
 const INSPECT_FULLSCREEN = `${FULLSCREEN_VERTEX}@fragment fn fragmentMain_(v : FullscreenVaryings_) -> @location(0) vec4f {
+    readUniforms_();
     _ = mainImage(v.uv, v.uv * iResolution);
     if (!recorded_) { discard; }
     return inspected_;
 }`;
 
 const INSPECT_FRAGMENT = `${MESH_MAIN.slice(0, MESH_MAIN.indexOf('@fragment'))}@fragment fn fragmentMain_(v : Varyings) -> @location(0) vec4f {
+    readUniforms_();
     _ = mainFragment(v);
     if (!recorded_) { discard; }
     return inspected_;
@@ -105,6 +133,7 @@ const INSPECT_FRAGMENT = `${MESH_MAIN.slice(0, MESH_MAIN.indexOf('@fragment'))}@
 // Values from the vertex stage travel in two extra varyings
 const VERTEX_VARYINGS = 'struct Varyings { @location(14) recorded_ : f32, @location(15) inspected_ : vec4f,';
 const INSPECT_VERTEX = `@vertex fn vertexMain_(v : VertexInput) -> Varyings {
+    readUniforms_();
     var o = mainVertex(v);
     o.position.y = -o.position.y;
     o.recorded_ = select(0.0, 1.0, recorded_);
@@ -116,34 +145,52 @@ const INSPECT_VERTEX = `@vertex fn vertexMain_(v : VertexInput) -> Varyings {
     return v.inspected_;
 }`;
 
-const userParts = ({ pass, common }: InspectionCode): SourcePart[] => [
-    ...(common ? [{ text: common.code, passId: common.id }] : []),
-    { text: pass.code, passId: pass.id }
-];
+const userParts = ({ pass, common }: InspectionCode) =>
+    preprocess([...(common ? [{ text: common.code, passId: common.id }] : []), { text: pass.code, passId: pass.id }]);
 
-function engineCode(mesh: boolean, user: SourcePart[]): string {
-    const parts = [PRELUDE];
-    if (mesh) {
+function engineCode(pass: Pass, user: SourcePart[]): string {
+    const { directives, code } = customUniforms(pass);
+    const parts = [directives, PRELUDE, code];
+    if (pass.type === 'mesh') {
         parts.push(VERTEX_INPUT);
         if (!user.some(({ text }) => declaresVaryings(text))) parts.push(VARYINGS);
     }
     return parts.join('\n');
 }
 
-export function composeWgsl(pass: Pass, common: Pass | undefined): ComposedSource {
-    const mesh = pass.type === 'mesh';
-    const user = userParts({ pass, common });
-    return compose([{ text: engineCode(mesh, user) }, ...user, { text: mesh ? MESH_MAIN : FULLSCREEN_MAIN }]);
+export interface WgslSource extends ComposedSource {
+    /** Mistakes in the directives. The code is not worth compiling until they are gone. */
+    diagnostics: Diagnostic[];
+}
+
+export function composeWgsl(pass: Pass, common: Pass | undefined): WgslSource {
+    const { parts, diagnostics } = userParts({ pass, common });
+    return { ...compose([{ text: engineCode(pass, parts) }, ...parts, { text: pass.type === 'mesh' ? MESH_MAIN : FULLSCREEN_MAIN }]), diagnostics };
 }
 
 /** The same pass, but it outputs the recorded value instead of its color. */
 export function composeInspection(code: InspectionCode, stage: InspectionRequest['stage']): string {
     const mesh = code.pass.type === 'mesh';
-    const user = userParts(code);
+    const { parts } = userParts(code);
     const main = !mesh ? INSPECT_FULLSCREEN : stage === 'vertex' ? INSPECT_VERTEX : INSPECT_FRAGMENT;
-    const source = [engineCode(mesh, user), RECORDERS, ...user.map(({ text }) => text), main].join('\n');
+    const source = [engineCode(code.pass, parts), RECORDERS, ...parts.map(({ text }) => text), main].join('\n');
     return mesh && stage === 'vertex' ? source.replace(/\bstruct\s+Varyings\s*\{/, VERTEX_VARYINGS) : source;
 }
+
+/** Draws each mip level of an image from the one before. */
+export const DOWNSAMPLE = `@group(0) @binding(0) var source : texture_2d<f32>;
+@group(0) @binding(1) var linear : sampler;
+struct Varyings {
+    @builtin(position) position : vec4f,
+    @location(0) uv : vec2f,
+}
+@vertex fn vertexMain(@builtin(vertex_index) index : u32) -> Varyings {
+    let p = vec2f(f32((index << 1u) & 2u), f32(index & 2u));
+    return Varyings(vec4f(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0, 0.0, 1.0), p);
+}
+@fragment fn fragmentMain(v : Varyings) -> @location(0) vec4f {
+    return textureSampleLevel(source, linear, v.uv, 0.0);
+}`;
 
 export const PRESENT = `@group(0) @binding(0) var source : texture_2d<f32>;
 @group(0) @binding(1) var linear : sampler;
