@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="color-scheme" content="light dark" />
+        <title>ShaderHub</title>
+        <meta name="description" content="Write WGSL or GLSL, run it on a 3D model or the whole screen, and see what your shader is doing." />
+        <link rel="icon" href="/favicon.png" />
+        <script>
+            // Set the theme before the first paint
+            try {
+                const theme = localStorage.getItem('shaderhub:theme') ?? 'system';
+                const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+                document.documentElement.classList.toggle('dark', dark);
+            } catch {}
+        </script>
+    </head>
+    <body>
+        <div id="root"></div>
+        <script type="module" src="/src/main.tsx"></script>
+    </body>
+</html>

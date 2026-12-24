@@ -1,0 +1,169 @@
+# ShaderHub v2: plan
+
+> Decisiones de base cerradas y prototipo en marcha.
+> La app actual está intacta en `legacy/`.
+> Mockups: en `design/mockups/` (solo en local, fuera de git), y en un lienzo privado: https://claude.ai/artifact/4N9wccMVSaFgdt8yGwNN9C
+
+## La idea
+
+Un taller para ver cómo funciona un shader por dentro: escribirlo, inspeccionarlo, aplicarlo a un modelo y aprender por el camino. No competimos con nadie; una idea entra si mola.
+
+---
+
+## 1. Decisiones
+
+Cerradas el 24-12-2026.
+
+| # | Tema | Decisión |
+|---|---|---|
+| D1 | Lenguaje y build | TypeScript + Vite |
+| D2 | UI | React + shadcn/ui (con Tailwind) siempre que se pueda. Sin LexGUI |
+| D3 | Editor de código | CodeMirror 6 |
+| D4 | Backends | Paridad WebGPU (WGSL) y WebGL2 (GLSL) en todo lo posible. Lo que WebGL no pueda hacer se avisa en la interfaz |
+| D5 | Datos | Seguir en Appwrite, con un formato v2 que sepa leer el v1. Por ahora v2 **solo lee**; antes de escribir nada se habla |
+| D6 | Publicación | v2 en `next.shaderhub.dev`; `main` sigue sirviendo la v1 hasta el cambio |
+| D7 | Idioma | Todo en inglés: web, lecciones, código, comentarios, README, docs y commits. Solo este documento va en castellano |
+| D8 | Tema | Claro y oscuro desde el primer componente |
+| D9 | Editor | Preview a la izquierda y código a la derecha; más adelante, un ajuste para invertirlo |
+| D10 | Shader ajeno | Se abre en el mismo editor, con detalles y comentarios en pestañas |
+
+**Por qué CodeMirror y no Monaco** (el que usa `unity-to-glsl`): las lecciones llevan varios editores en la misma página, pesa bastante menos, va mejor en móvil y permite incrustar marcas y valores entre las líneas, justo lo que pide el debug visual. A cambio hay que buscar o escribir el resaltado de WGSL.
+
+### Lo que WebGL2 no puede hacer
+- Pases Compute, y con ellos `#workgroup_count`, `#dispatch_once` y `#storage`
+- Storage buffers y texturas de escritura
+
+En un proyecto GLSL esas opciones aparecen desactivadas con el motivo. Image, Buffer, Common, Mesh, canales, uniforms propios y debug visual van en los dos.
+
+### Por hacer
+- [ ] Crear `next.shaderhub.dev` y darlo de alta como plataforma en Appwrite
+
+---
+
+## 2. Arquitectura
+
+```
+src/
+  engine/    Pases, recursos, compilación y debug. No sabe nada de React.
+    webgpu/  Backend WGSL
+    webgl/   Backend GLSL
+  format/    Formato de proyecto v2, lectura del v1 e importador de Unity.
+  data/      Appwrite: cuentas, shaders, interacciones, archivos.
+  editor/    Editor de código, uniforms, canales, inspector.
+  components/ Componentes de shadcn/ui y propios.
+  pages/     Home, explorar, editor, perfil, lecciones, embed.
+  lessons/   Contenido de las lecciones, como datos.
+```
+
+- **El motor no depende de la UI.** Editor, previews, embeds y lecciones usan el mismo. Hoy el embed duplica su propio bucle.
+- **Una interfaz común para los dos backends.** Cada uno declara lo que soporta, y la UI lo consulta para activar o desactivar opciones.
+- **Todos los pases escriben en una textura**, y la pantalla solo muestra una de ellas. Así ver un buffer, inspeccionar un píxel o depurar una variable es el mismo mecanismo.
+- **Los errores guardan su origen** (pase y línea), también los que vienen de Common.
+
+---
+
+## 3. Lo que ya existe y hay que rehacer
+
+### Motor
+- [x] Pases Image, Buffer (con feedback) y Common
+- [ ] Pase Compute
+- [x] Uniforms por defecto: `iTime`, `iTimeDelta`, `iFrame`, `iRefreshRate`, `iResolution`, `iDate`, `iMouse`
+- [ ] Uniforms propios: números, vectores y color, con rango
+- [ ] Preprocesador: `#define` (también multilínea), `#if / #elseif / #else / #endif`
+- [ ] Directivas de compute: `#workgroup_count`, `#dispatch_once`, `#storage`
+- [ ] Storage buffers y texturas de salida en compute
+- [x] Samplers con nombre en WGSL, como en la v1
+- [ ] Mipmaps, filtro y wrap por canal
+- [ ] Probar el modo de compatibilidad de WebGPU en un equipo sin `core` (escrito, sin probar)
+- [x] Backend WebGL2, con el mismo resultado que WebGPU en las cuatro plantillas
+- [ ] Antialiasing en los pases Mesh
+- [ ] Aviso claro cuando algo no está disponible en WebGL
+
+### Canales
+- [ ] Texturas y cubemaps
+- [ ] Sonido y vídeo, con play, rebobinar y silenciar
+- [ ] Teclado y sus utilidades, en WGSL y GLSL
+- [x] Otros pases como entrada, o el fotograma anterior del propio pase
+
+### Editor
+- [x] Pestañas por pase, compilar al escribir y errores marcados en su línea
+- [ ] Lista completa de errores (ahora se ve el primero y cuántos más hay)
+- [x] Autocompletado básico
+- [ ] Biblioteca de snippets (WGSL y GLSL) y valores al pasar el ratón
+- [ ] Plantillas: Main, Texture, Mouse, Animated, Keyboard, Font
+- [x] Pausa, reinicio, pantalla completa y FPS
+- [x] Ver un pase concreto
+- [ ] Exportar a GIF, PNG y WebM
+- [ ] Explicar líneas con IA: hoy la clave de la API vive en `localStorage`; repensarlo o quitarlo
+
+### Comunidad
+- [ ] Registro, login y recuperar contraseña
+- [ ] Perfiles públicos y privados, avatar
+- [ ] Guardar, actualizar, borrar, remix y visibilidad
+- [ ] Likes, visitas, comentarios y respuestas
+- [ ] Colecciones y tags
+- [ ] Home con previews en vivo; explorar con búsqueda, filtros, orden y paginación
+- [ ] Compartir por enlace e iframe (embed nuevo, sobre el motor común)
+- [ ] Docs y changelog
+- [ ] Uso en móvil
+
+### Diferencias con la v1 al importar shaders
+- `fragCoord` ya no lleva medio píxel de más. En la v1 el primer píxel era 1.0; ahora es 0.5, como en Shadertoy.
+- `iMouse` va en píxeles reales del canvas. La v1 mezclaba píxeles de CSS y del canvas, así que en pantallas retina no coincidían.
+
+---
+
+## 4. Lo nuevo
+
+### Modelos 3D: pase Mesh
+- [x] Formas básicas: esfera, cubo, toro, plano
+- [x] Cámara orbital y profundidad
+- [x] Vertex shader editable, con `Varyings` propios
+- [x] Usar el resultado como canal de otro pase (postproceso)
+- [ ] Cargar modelos propios (glTF primero)
+
+### Debug visual
+- [ ] Ver en pantalla la variable bajo el cursor o la expresión seleccionada
+- [ ] Leer los valores numéricos de un píxel
+- [ ] Modos de visualización: directo, con signo, `fract`, longitud
+- [ ] Atajos de teclado
+- [ ] Más adelante: comparar dos expresiones, avisos de NaN e infinito, coste por pase
+
+Idea técnica: compilar una copia del shader que guarda la expresión en una variable aparte y la dibuja en otra textura. El shader original sigue igual, así que el feedback no se corrompe. Vale para WGSL y GLSL.
+
+### Unity → ShaderHub
+- [ ] Soltar un `.shadergraph` y abrirlo como proyecto
+- [ ] Reutilizar el parser y el generador de `unity-to-glsl`
+- [ ] Abrirlo como proyecto GLSL, que es lo que ya genera
+- [ ] Más adelante: salida WGSL
+- [ ] Mapear propiedades a uniforms y texturas a canales
+- [ ] Decidir si `unity-to-glsl` sigue como repo aparte o pasa a ser un módulo
+
+### Lecciones
+- [ ] Bloques: teoría, shader editable, comparación y reto
+- [ ] Retos de "haz que se parezca a esto", con medida de parecido
+- [ ] Usar el debug visual dentro de las lecciones
+- [ ] Primera lección: de la normal a la luz
+
+### Por explorar
+- [ ] Historial de versiones de un shader
+- [ ] Paquetes con `#include`
+- [ ] Texturas por URL
+
+---
+
+## 5. Orden de trabajo
+
+1. ~~**Cerrar decisiones** (sección 1).~~
+2. ~~**Mockups** de las vistas principales.~~
+3. **Prototipo** (hecho en local, falta publicarlo): motor con pases Image, Buffer, Common y Mesh, en WebGPU y WebGL2, editor mínimo y proyecto guardado en local. Sin cuentas. Publicado en `next.shaderhub.dev`.
+   *Listo cuando:* editas el shader de un toro, lo giras y lo postprocesas en Image, en WGSL y en GLSL.
+4. **Debug visual** sobre ese prototipo.
+   *Listo cuando:* pones el cursor en `normal` y la ves sobre el modelo.
+5. **Primera lección**, para comprobar que motor y editor se pueden incrustar.
+6. **Paridad:** compute, canales, uniforms propios, preprocesador y lectura de shaders v1.
+7. **Comunidad:** cuentas, guardar, explorar y perfiles.
+8. **Unity** y modelos propios.
+9. **Cambio:** v2 sustituye a v1 y se retira `legacy/`.
+
+Lo nuevo va antes que la paridad a propósito: es lo que ilusiona y lo que más condiciona el diseño del motor.

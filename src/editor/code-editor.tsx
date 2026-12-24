@@ -1,0 +1,126 @@
+import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete';
+import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { bracketMatching, indentOnInput, indentUnit } from '@codemirror/language';
+import { lintGutter, setDiagnostics } from '@codemirror/lint';
+import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
+import { EditorState } from '@codemirror/state';
+import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view';
+import { useEffect, useRef } from 'react';
+import type { Diagnostic } from '@/engine/types';
+import type { Language, Pass } from '@/format/project';
+import { shaderLanguage } from './shader-language';
+
+const theme = EditorView.theme({
+    '&': { height: '100%', fontSize: '13px', color: 'var(--foreground)', backgroundColor: 'transparent' },
+    '&.cm-focused': { outline: 'none' },
+    '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '1.7' },
+    '.cm-content': { padding: '10px 0', caretColor: 'var(--foreground)' },
+    '.cm-cursor': { borderLeftColor: 'var(--foreground)' },
+    '.cm-gutters': { backgroundColor: 'transparent', color: 'var(--muted-foreground)', border: 'none' },
+    '.cm-lineNumbers .cm-gutterElement': { minWidth: '36px', paddingRight: '12px' },
+    '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'color-mix(in srgb, var(--foreground) 5%, transparent)' },
+    '.cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': { backgroundColor: 'color-mix(in srgb, var(--ring) 30%, transparent)' },
+    '.cm-selectionMatch': { backgroundColor: 'color-mix(in srgb, var(--ring) 16%, transparent)' },
+    '&.cm-focused .cm-matchingBracket': { backgroundColor: 'color-mix(in srgb, var(--ring) 30%, transparent)' },
+    '.cm-tooltip, .cm-panels': { backgroundColor: 'var(--popover)', color: 'var(--popover-foreground)', borderColor: 'var(--border)' },
+    '.cm-tooltip-autocomplete > ul': { fontFamily: 'var(--font-mono)' },
+    '.cm-tooltip-autocomplete > ul > li[aria-selected]': { backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)' },
+    '.cm-diagnostic': { fontFamily: 'var(--font-sans)', padding: '6px 10px', borderLeft: 'none' },
+    '.cm-textfield': { backgroundColor: 'var(--background)', borderColor: 'var(--input)' },
+    '.cm-button': { backgroundImage: 'none', backgroundColor: 'var(--secondary)', borderColor: 'var(--border)' }
+});
+
+interface Props {
+    pass: Pass;
+    language: Language;
+    diagnostics: Diagnostic[];
+    onChange: (passId: string, code: string) => void;
+    onCursor?: (position: { line: number; column: number }) => void;
+}
+
+/** One view for every pass. Each pass keeps its own cursor and undo history. */
+export function CodeEditor({ pass, language, diagnostics, onChange, onCursor }: Props) {
+    const host = useRef<HTMLDivElement>(null);
+    const view = useRef<EditorView>(null);
+    const shown = useRef('');
+    const states = useRef(new Map<string, EditorState>());
+    const callbacks = useRef({ onChange, onCursor });
+    useEffect(() => {
+        callbacks.current = { onChange, onCursor };
+    });
+
+    useEffect(() => {
+        const editor = new EditorView({ parent: host.current! });
+        const saved = states.current;
+        view.current = editor;
+        return () => {
+            editor.destroy();
+            saved.clear();
+            view.current = null;
+            shown.current = '';
+        };
+    }, []);
+
+    // Swap the document when another pass is selected
+    const { id, code, name } = pass;
+    useEffect(() => {
+        const editor = view.current;
+        if (!editor || shown.current === id) return;
+        if (shown.current) states.current.set(shown.current, editor.state);
+        shown.current = id;
+        editor.setState(
+            states.current.get(id) ??
+                EditorState.create({
+                    doc: code,
+                    extensions: [
+                        lineNumbers(),
+                        lintGutter(),
+                        history(),
+                        drawSelection(),
+                        indentUnit.of('    '),
+                        EditorState.tabSize.of(4),
+                        indentOnInput(),
+                        bracketMatching(),
+                        closeBrackets(),
+                        autocompletion(),
+                        highlightActiveLine(),
+                        highlightActiveLineGutter(),
+                        highlightSelectionMatches(),
+                        keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...completionKeymap, indentWithTab]),
+                        shaderLanguage(language),
+                        theme,
+                        EditorView.contentAttributes.of({ 'aria-label': `${name} pass code` }),
+                        EditorView.updateListener.of((update) => {
+                            if (update.docChanged) callbacks.current.onChange(id, update.state.doc.toString());
+                            if (update.docChanged || update.selectionSet) report(update.state);
+                        })
+                    ]
+                })
+        );
+        report(editor.state);
+
+        function report(state: EditorState) {
+            const head = state.selection.main.head;
+            const line = state.doc.lineAt(head);
+            callbacks.current.onCursor?.({ line: line.number, column: head - line.from + 1 });
+        }
+    }, [id, code, name, language]);
+
+    useEffect(() => {
+        const editor = view.current;
+        if (!editor) return;
+        const { doc } = editor.state;
+        const marks = diagnostics
+            .filter(({ passId }) => passId === id)
+            .map(({ line: number, column, message }) => {
+                const line = doc.line(Math.min(number, doc.lines));
+                const from = Math.min(line.from + column - 1, line.to);
+                const word = /^\w+/.exec(doc.sliceString(from, line.to));
+                // WebGL only reports the line, so mark all of it
+                return column > 1 ? { from, to: from + (word?.[0].length ?? 0), severity: 'error' as const, message } : { from: line.from, to: line.to, severity: 'error' as const, message };
+            });
+        editor.dispatch(setDiagnostics(editor.state, marks));
+    }, [diagnostics, id]);
+
+    return <div ref={host} className="h-full min-h-0 overflow-hidden" />;
+}
