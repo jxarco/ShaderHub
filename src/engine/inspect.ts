@@ -142,7 +142,8 @@ export function createInspection(project: Project, target: InspectTarget): Inspe
     const common = project.passes.find((pass) => pass.type === 'common');
     const calls = new RegExp(`\\b${fn.name}\\s*\\(`);
     const host = isDrawable(owner) ? owner : (project.passes.findLast((pass) => isDrawable(pass) && calls.test(maskComments(pass.code))) ?? outputPass(project));
-    if (!host) return null;
+    // A compute pass has no pixels to look at
+    if (!host || host.type === 'compute') return null;
 
     return {
         passId: host.id,

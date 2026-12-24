@@ -1,4 +1,4 @@
-import { C, Code, List, NotYet, Note, Table, Term, useDocsLanguage } from './blocks';
+import { C, Code, List, Note, Table, Term, useDocsLanguage } from './blocks';
 import type { Section } from './contents';
 
 export const INPUTS: Section = {
@@ -18,7 +18,7 @@ export const INPUTS: Section = {
             Body: () => (
                 <>
                     <p>
-                        A pass has four channels, from <C>iChannel0</C> to <C>iChannel3</C>. Each one can read another pass or a texture. Imported shaders can have more, up to 12.
+                        A pass has four channels, from <C>iChannel0</C> to <C>iChannel3</C>. Each one can read another pass, a texture, a cubemap, a sound, a video or the keyboard. Imported shaders can have more, up to 12.
                     </p>
                     <Code>
                         {{
@@ -55,26 +55,9 @@ export const INPUTS: Section = {
         },
         { id: 'textures', title: 'Textures', Body: Textures },
         { id: 'images-by-address', title: 'Images from an address', Body: Images },
-        {
-            id: 'keyboard',
-            title: 'Keyboard',
-            soon: true,
-            Body: () => (
-                <NotYet>A channel with the state of every key: held down, just pressed, and switched on or off with each press.</NotYet>
-            )
-        },
-        {
-            id: 'sound-and-video',
-            title: 'Sound and video',
-            soon: true,
-            Body: () => <NotYet>A channel with the spectrum and the wave of a sound, and another with the current frame of a video. Both with play, rewind and mute.</NotYet>
-        },
-        {
-            id: 'cubemaps',
-            title: 'Cubemaps',
-            soon: true,
-            Body: () => <NotYet>A channel with a picture in every direction, for skies and reflections.</NotYet>
-        }
+        { id: 'keyboard', title: 'Keyboard', Body: Keys },
+        { id: 'sound-and-video', title: 'Sound and video', Body: SoundAndVideo },
+        { id: 'cubemaps', title: 'Cubemaps', Body: Cubemaps }
     ]
 };
 
@@ -190,6 +173,90 @@ vec4 mainImage(vec2 fragUV, vec2 fragCoord) {
                 <li>A pass can read 12 images and channels in total.</li>
             </List>
             <Note>Whoever opens the shader downloads the image from that address, so the shader needs it to stay there.</Note>
+        </>
+    );
+}
+
+function Keys() {
+    const wgsl = useDocsLanguage() === 'wgsl';
+    return (
+        <>
+            <p>
+                Choose Keyboard in a channel, and ask for any key by its code. The answer is 1 or 0. Click the picture first: while you write code, the keys belong to the code.
+            </p>
+            <Table
+                head={['Function', 'When it is 1']}
+                rows={[
+                    [<C>keyDown(iChannel0, 32)</C>, 'While the key is held down'],
+                    [<C>keyPressed(iChannel0, 32)</C>, 'Only in the frame of each press'],
+                    [<C>keyState(iChannel0, 32)</C>, 'It switches between 0 and 1 with each press']
+                ]}
+            />
+            <List>
+                <li>
+                    Letters and digits have the code of their capital: A is 65, Z is 90, 0 is 48. Space is 32, Enter 13 and Shift 16. The arrows are 37 left, 38 up, 39 right and 40 down.
+                </li>
+                <li>
+                    It is a texture with 256 columns, one for each key, and three rows, in the order of the table. <C>{wgsl ? 'textureLoad' : 'texelFetch'}</C> reads it too.
+                </li>
+                <li>
+                    In the code, <C>{wgsl ? 'var keys : texture_2d<f32>; // keyboard' : 'uniform sampler2D keys; // keyboard'}</C> does the same without a channel.
+                </li>
+            </List>
+            <p>The Keyboard template is a ball that moves with the arrows. A Buffer remembers where it is.</p>
+        </>
+    );
+}
+
+function SoundAndVideo() {
+    const wgsl = useDocsLanguage() === 'wgsl';
+    return (
+        <>
+            <p>
+                <Term>A sound</Term> is a texture of 512 by 2. The first row is its spectrum, from low to high, and the second one its wave, which rests at 0.5.
+            </p>
+            <Code>
+                {{
+                    wgsl: `let bass = textureLoad(iChannel0, vec2i(4, 0), 0).x;
+let wave = textureLoad(iChannel0, vec2i(i32(fragUV.x * 511.0), 1), 0).x;`,
+                    glsl: `float bass = texelFetch(iChannel0, ivec2(4, 0), 0).x;
+float wave = texelFetch(iChannel0, ivec2(int(fragUV.x * 511.0), 1), 0).x;`
+                }}
+            </Code>
+            <p>
+                <Term>A video</Term> is read like any other image. It starts without sound.
+            </p>
+            <List>
+                <li>Under the channel you can play it, start it again and mute it. Muting does not change what the shader gets.</li>
+                <li>Pausing the shader pauses its sounds and its videos, and Restart takes them back to the start.</li>
+                <li>
+                    The library has some of each, and in the code you can use any address: {wgsl ? <C>{'var song : texture_2d<f32>; // https://example.com/song.mp3'}</C> : <C>uniform sampler2D song; // https://example.com/song.mp3</C>}. The end of the address says what it is.
+                </li>
+                <li>
+                    Your microphone and your webcam are there as well, or as <C>microphone</C> and <C>webcam</C> in the code. The browser asks first, and nothing leaves it.
+                </li>
+            </List>
+            <Note>Browsers do not play sounds in a page until you click it. When that happens, the picture has a button to start.</Note>
+        </>
+    );
+}
+
+function Cubemaps() {
+    return (
+        <>
+            <p>A cubemap is a picture in every direction. Read it with a direction instead of a position: the view ray for the sky, or its reflection for something that shines.</p>
+            <Code>
+                {{
+                    wgsl: `let sky     = textureSample(iChannel0, trilinearSampler, ray).rgb;
+let shine   = textureSample(iChannel0, trilinearSampler, reflect(ray, normal)).rgb;
+let blurred = textureSampleLevel(iChannel0, trilinearSampler, reflect(ray, normal), 5.0).rgb;`,
+                    glsl: `vec3 sky     = texture(iChannel0, ray).rgb;
+vec3 shine   = texture(iChannel0, reflect(ray, normal)).rgb;
+vec3 blurred = textureLod(iChannel0, reflect(ray, normal), 5.0).rgb;`
+                }}
+            </Code>
+            <p>Its small mipmaps are blurred, which is an easy way to get a rough surface. The Cubemap template has a sky and a model that reflects it.</p>
+            <Note>Shaders from the first version see their cubemaps upside down, because that is how they were written.</Note>
         </>
     );
 }

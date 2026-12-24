@@ -23,7 +23,7 @@ const COLORS: Record<TokenKind, string> = {
 };
 
 /** Code in one language, or in both with a switch that changes the whole page. */
-export function Code({ children, run }: { children: Partial<Sources>; run?: { pass: 'image' | 'mesh'; name: string } }) {
+export function Code({ children, run }: { children: Partial<Sources>; run?: { pass: 'image' | 'mesh' | 'compute'; name: string } }) {
     const { language: preferred, setLanguage } = useContext(DocsLanguage);
     const open = useOpenProject();
     const languages = LANGUAGES.filter((language) => children[language] !== undefined);

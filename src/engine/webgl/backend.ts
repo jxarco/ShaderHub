@@ -1,7 +1,8 @@
-import { isDrawable, type Channel, type ModelName, type Pass, type Project, type TextureChannel } from '@/format/project';
+import { isDrawable, MAX_CHANNELS, type Channel, type ModelName, type Pass, type Project, type TextureChannel, type VideoChannel } from '@/format/project';
 import { dedupe, locate } from '../compose';
 import { createGeometry, VERTEX_FLOATS } from '../geometry';
 import { CHECKER_CELL, EMPTY_VALUE, INSPECT_MODES, isEmptyValue, recorder, valueTypes, type InspectionRequest, type InspectMode, type ValueType } from '../inspect';
+import { inputKey, type InputFrame } from '../inputs';
 import { TextureLibrary, type TextureUrl } from '../textures';
 import { UnsupportedError, type Backend, type Diagnostic, type FrameState, type InspectionResult } from '../types';
 import { ANY_RECORDER, composeGlsl, composeInspection, parseInfoLog, PRESENT_FRAGMENT, PRESENT_INSPECTION, PRESENT_VERTEX, type GlslSources } from './source';
@@ -54,6 +55,7 @@ export class WebGLBackend implements Backend {
     private readonly presentProgram: Program;
     private readonly empty: WebGLTexture;
     private readonly textures: TextureLibrary<WebGLTexture>;
+    private readonly inputs = new Map<string, WebGLTexture>();
     /** By filter and wrap. */
     private readonly samplers = new Map<string, WebGLSampler>();
     private readonly fullscreen: WebGLVertexArrayObject;
@@ -85,7 +87,7 @@ export class WebGLBackend implements Backend {
         gl.bindTexture(gl.TEXTURE_2D, this.empty);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
 
-        this.textures = new TextureLibrary(textureUrl, (bitmap, linear) => this.uploadImage(bitmap, linear));
+        this.textures = new TextureLibrary(textureUrl, { image: (bitmap, linear) => this.uploadImage(bitmap, linear), cubemap: (faces) => this.uploadCubemap(faces) });
 
         const present = this.link(PRESENT_VERTEX, PRESENT_FRAGMENT);
         if (!('program' in present)) throw new UnsupportedError(present.linkLog || 'WebGL could not start.');
@@ -94,7 +96,8 @@ export class WebGLBackend implements Backend {
 
     async setProject(project: Project, onCompiled: () => void): Promise<Diagnostic[]> {
         const common = project.passes.find((pass) => pass.type === 'common');
-        const passes = project.passes.filter(isDrawable);
+        const passes = project.passes.filter((pass) => isDrawable(pass) && pass.type !== 'compute');
+        const impossible = project.passes.filter(({ type }) => type === 'compute').map(({ id }) => ({ passId: id, line: 1, column: 1, message: 'Compute passes only run in WGSL: WebGL does not have them' }));
 
         for (const [id, state] of this.states) {
             if (passes.some((pass) => pass.id === id)) continue;
@@ -127,7 +130,7 @@ export class WebGLBackend implements Backend {
         }
         const compiled = this.order.flatMap((state) => state.diagnostics);
         onCompiled();
-        return dedupe([...compiled, ...(await this.textures.load(passes))]);
+        return dedupe([...impossible, ...compiled, ...(await this.textures.load(passes))]);
     }
 
     setValues(project: Project) {
@@ -147,7 +150,38 @@ export class WebGLBackend implements Backend {
         return texture;
     }
 
-    private sampler({ filter, wrap }: TextureChannel): WebGLSampler {
+    private uploadCubemap(faces: ImageBitmap[]): WebGLTexture {
+        const { gl } = this;
+        const texture = gl.createTexture();
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_CUBE_MAP, texture);
+        faces.forEach((face, i) => gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, face));
+        gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
+        gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.bindTexture(gl.TEXTURE_CUBE_MAP, null);
+        return texture;
+    }
+
+    setInput(key: string, { width, height, source }: InputFrame) {
+        const { gl } = this;
+        const texture = this.inputs.get(key) ?? gl.createTexture();
+        this.inputs.set(key, texture);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        if (source instanceof HTMLVideoElement) {
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, source);
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        } else {
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
+        }
+        for (const edge of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, edge, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    }
+
+    private sampler({ kind, filter: wanted, wrap }: TextureChannel | VideoChannel): WebGLSampler {
+        // There is no time to make the mipmaps of a video
+        const filter = kind === 'video' && wanted === 'mipmap' ? 'linear' : wanted;
         const key = `${filter} ${wrap}`;
         let sampler = this.samplers.get(key);
         if (!sampler) {
@@ -373,11 +407,12 @@ export class WebGLBackend implements Backend {
             else if (value.length === 3) gl.uniform3fv(location, value);
             else gl.uniform4fv(location, value);
         }
-        for (let i = 0; i < pass.channels.length; i++) {
-            const channel = pass.channels[i];
+        for (let i = 0; i < MAX_CHANNELS; i++) {
+            const channel = pass.channels[i] ?? null;
             gl.activeTexture(gl.TEXTURE0 + i);
             gl.bindTexture(gl.TEXTURE_2D, this.source(channel) ?? this.empty);
-            gl.bindSampler(i, channel?.kind === 'texture' ? this.sampler(channel) : null);
+            gl.bindTexture(gl.TEXTURE_CUBE_MAP, channel?.kind === 'cubemap' ? (this.textures.get(channel) ?? null) : null);
+            gl.bindSampler(i, channel?.kind === 'texture' || channel?.kind === 'video' ? this.sampler(channel) : null);
             gl.uniform1i(program.location(`iChannel${i}`), i);
         }
         if (pass.type === 'mesh') {
@@ -415,8 +450,9 @@ export class WebGLBackend implements Backend {
 
     /** What a channel reads right now. */
     private source(channel: Channel): WebGLTexture | undefined {
-        if (!channel) return undefined;
-        return channel.kind === 'texture' ? this.textures.get(channel) : this.finished(channel.passId);
+        if (!channel || channel.kind === 'cubemap') return undefined;
+        if (channel.kind === 'texture') return this.textures.get(channel);
+        return channel.kind === 'pass' ? this.finished(channel.passId) : this.inputs.get(inputKey(channel));
     }
 
     private finished(passId: string): WebGLTexture | undefined {

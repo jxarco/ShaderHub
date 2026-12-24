@@ -1,4 +1,4 @@
-import { C, Code, List, NotYet, Note, Table, Term, useDocsLanguage } from './blocks';
+import { C, Code, List, Note, Table, Term, useDocsLanguage } from './blocks';
 import type { Section } from './contents';
 
 export const PASSES: Section = {
@@ -17,6 +17,7 @@ export const PASSES: Section = {
                             ['Image', 'One', 'The final result, over the whole canvas'],
                             ['Buffer', 'Any', 'A picture for other passes, or for its own next frame'],
                             ['Mesh', 'Any', 'A 3D model with its own vertex and fragment code'],
+                            ['Compute', 'Any', 'Code that writes wherever it wants. Only in WGSL'],
                             ['Common', 'One', 'Code that every other pass can use']
                         ]}
                     />
@@ -75,21 +76,52 @@ vec2 rotate(vec2 p, float angle) {
                 </>
             )
         },
-        {
-            id: 'compute',
-            title: 'Compute',
-            soon: true,
-            Body: () => (
-                <>
-                    <p>A compute pass runs code that is not tied to a pixel: particles, simulations, or anything that needs to write where it wants.</p>
-                    <NotYet>
-                        Compute passes do not run yet. They will keep the names they had before 1.0: <C>mainCompute</C>, <C>#workgroup_count</C>, <C>#dispatch_once</C> and <C>#storage</C>. They will need WGSL.
-                    </NotYet>
-                </>
-            )
-        }
+        { id: 'compute', title: 'Compute', Body: Compute }
     ]
 };
+
+function Compute() {
+    return (
+        <>
+            <p>
+                A compute pass runs code that is not tied to a pixel: particles, simulations, or anything that has to remember more than a picture. It only works in WGSL, because WebGL does not have it.
+            </p>
+            <p>
+                <C>mainCompute</C> runs once for every pixel, and <C>textureStore</C> writes in <C>screen</C>, the picture of the pass. Other passes read it in a channel. Row 0 is the bottom, and what nobody writes stays empty.
+            </p>
+            <Code run={{ pass: 'compute', name: 'A compute pass' }}>
+                {{
+                    wgsl: `fn mainCompute(id : vec3u) {
+    let size = textureDimensions(screen);
+    if (id.x >= size.x || id.y >= size.y) { return; }
+
+    let uv = (vec2f(id.xy) + 0.5) / vec2f(size);
+    textureStore(screen, id.xy, vec4f(uv, 0.5 + 0.5 * sin(iTime), 1.0));
+}`
+                }}
+            </Code>
+            <p>A pass can also have functions of its own with <C>@compute</C>, which run in the order they are written. These directives say how:</p>
+            <Table
+                head={['Directive', 'What it does']}
+                rows={[
+                    [<C>{'#storage dots array<vec4f, 1024>'}</C>, 'Memory that stays from one frame to the next, and starts at 0. Any type works, also your own structs'],
+                    [<C>#workgroup_count update 16 1 1</C>, 'How many groups of that function to run. Without it, enough to cover the canvas'],
+                    [<C>#dispatch_once start</C>, 'Runs that function only in the first frame']
+                ]}
+            />
+            <List>
+                <li>
+                    <Term>Other passes can use the same storage.</Term> Write the same <C>#storage</C> line in them. Compute passes can change it, and the rest can only read it.
+                </li>
+                <li>
+                    <C>SCREEN_WIDTH</C> and <C>SCREEN_HEIGHT</C> have the size of the canvas where WGSL needs a constant, such as the size of an array. When the canvas changes, the pass starts again.
+                </li>
+                <li>Restart, and any change in the code of the pass, run the functions with <C>#dispatch_once</C> again.</li>
+            </List>
+            <p>The Compute template moves 32,768 particles this way. Press the picture to pull them.</p>
+        </>
+    );
+}
 
 function Mesh() {
     const wgsl = useDocsLanguage() === 'wgsl';

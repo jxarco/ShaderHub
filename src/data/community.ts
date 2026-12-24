@@ -1,5 +1,5 @@
 import type { Language, Project } from '@/format/project';
-import { readV1, type MissingFeature, type V1Asset } from '@/format/v1';
+import { readV1, type V1Asset } from '@/format/v1';
 import { readThreads, type Thread } from './comments';
 import { readProfile, type Profile } from './profiles';
 
@@ -148,17 +148,16 @@ export async function listComments(shaderId: string): Promise<Thread[]> {
     return readThreads(rows, profiles);
 }
 
-/** Textures, sounds and videos that shaders can use. */
+/** Textures, sounds, videos and cubemaps that shaders can use. */
 export const listAssets = once(async (): Promise<V1Asset[]> => {
     const rows = await getAll(documents('assets'), 'documents', []);
     // Some previews are files of the old site, not of the storage
-    return rows.map((row) => ({ fileId: text(row.file_id), name: text(row.name), category: text(row.category), preview: /^\w+$/.test(text(row.preview)) ? text(row.preview) : undefined }));
+    return rows.map((row) => ({ fileId: text(row.file_id), url: text(row.resource_url) || undefined, name: text(row.name), category: text(row.category), preview: /^\w+$/.test(text(row.preview)) ? text(row.preview) : undefined }));
 });
 
 export interface OpenedShader {
     shader: CommunityShader;
     project: Project;
-    missing: MissingFeature[];
 }
 
 /** Null when there is no public shader with this id. */
@@ -167,6 +166,6 @@ export async function openCommunityShader(id: string): Promise<OpenedShader | nu
     if (!shader) return null;
     const [response, assets] = await Promise.all([fetch(fileDataUrl(shader.fileId)), listAssets()]);
     if (!response.ok) throw new Error(`Appwrite answered ${response.status}`);
-    const read = readV1(await response.json(), shader, assets);
-    return read && { shader, ...read };
+    const project = readV1(await response.json(), shader, assets);
+    return project && { shader, project };
 }

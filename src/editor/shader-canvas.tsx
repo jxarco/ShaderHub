@@ -1,10 +1,13 @@
+import { Play } from 'lucide-react';
 import { useEffect, useRef, useState, type Ref } from 'react';
+import { Button } from '@/components/ui/button';
 import { imageUrl } from '@/data/images';
 import { Engine, type EngineStats } from '@/engine/engine';
 import type { InspectMode, InspectTarget } from '@/engine/inspect';
 import type { Diagnostic } from '@/engine/types';
 import { hasMesh, type Project } from '@/format/project';
 import { cn } from '@/lib/utils';
+import { useBlocked } from '@/hooks/use-player';
 import { InspectBar } from './inspect-bar';
 import { useInspection } from './use-inspection';
 import { ValueProbe } from './value-probe';
@@ -35,6 +38,7 @@ export function ShaderCanvas({ ref, project, label, className, inPage = false, i
     const [mode, setMode] = useState<InspectMode>('direct');
     const { outcome, probe, pinned, setProbe, handlers } = useInspection(engine, project, inspecting ? inspectTarget : null, mode);
     const { language } = project;
+    const blocked = useBlocked(engine);
 
     const events = useRef({ onEngine, onStats, onFrame });
     useEffect(() => {
@@ -116,6 +120,13 @@ export function ShaderCanvas({ ref, project, label, className, inPage = false, i
                 </div>
             </div>
             {inspecting && <InspectBar outcome={outcome} mode={mode} onMode={setMode} onStop={onStopInspecting} />}
+            {blocked && !problem && (
+                <div className="absolute inset-0 grid place-items-center">
+                    <Button size="lg" onClick={() => engine?.inputs.unblock()}>
+                        <Play /> Play with sound
+                    </Button>
+                </div>
+            )}
             {problem && (
                 <div role="alert" className="absolute inset-0 grid place-content-center gap-1 bg-card p-6 text-center">
                     <p className="font-medium">{problem}</p>

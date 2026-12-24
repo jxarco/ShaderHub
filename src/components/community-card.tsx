@@ -4,18 +4,13 @@ import { LivePicture } from '@/components/live-picture';
 import { openCommunityShader, type CommunityShader } from '@/data/community';
 import { useLivePreview } from '@/hooks/use-live-preview';
 
-async function loadRunnable(id: string) {
-    const opened = await openCommunityShader(id);
-    return opened && !opened.missing.length ? opened.project : null;
-}
-
 /** A shader from the community: opens in the editor, and its author leads to their page. */
 export function CommunityCard({ shader }: { shader: CommunityShader }) {
     const { id, name, author, language, picture } = shader;
     const { active, handlers } = useLivePreview();
     return (
         <li className="relative flex min-w-0 flex-col gap-2.5" {...handlers}>
-            <LivePicture picture={picture} active={active} load={() => loadRunnable(id)} />
+            <LivePicture picture={picture} active={active} load={async () => (await openCommunityShader(id))?.project ?? null} />
             <div className="flex items-center gap-2">
                 <div className="min-w-0 flex-1">
                     {/* The link covers the whole card, and the author stays above it */}

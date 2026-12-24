@@ -1,4 +1,4 @@
-import { BUILTIN_IMAGES, builtinAsset, isUniformName, UNIFORM_SIZES, type Language, type TextureChannel, type Uniform, type UniformType } from './project';
+import { BUILTIN_IMAGES, builtinAsset, isUniformName, MICROPHONE, UNIFORM_SIZES, WEBCAM, type Channel, type Language, type Uniform, type UniformType } from './project';
 
 /**
  * Uniforms and images that the code declares by itself. What a declaration cannot say goes in its comment:
@@ -40,7 +40,7 @@ export interface ValueDeclaration extends Place {
 
 export interface ImageDeclaration extends Place {
     kind: 'image';
-    channel: TextureChannel;
+    channel: NonNullable<Channel>;
 }
 
 export interface BrokenDeclaration extends Place {
@@ -82,15 +82,23 @@ function rangeFor(type: UniformType, value: number[], labels?: string[]): [numbe
     return [value.some((number) => number < 0) ? -limit : 0, limit];
 }
 
-/** Says which image to read: an address, or the name of a basic one. The options can go in any order. */
-function readImage(source: string): TextureChannel | string {
+const VIDEO = /\.(mp4|webm|ogv|mov)$/i;
+const SOUND = /\.(mp3|ogg|oga|wav|m4a|aac|flac|opus)$/i;
+
+/** Says what to read: an address, or the name of something that has none. The options can go in any order. */
+function readImage(source: string): NonNullable<Channel> | string {
     const [, address = '', options = ''] = /^\s*(\S*)(?:\s*\[([^\]]*)\])?/.exec(source) ?? [];
     const words = options.toLowerCase().split(/[\s,]+/);
+    if (address === 'keyboard') return { kind: 'keyboard' };
+    if (address === MICROPHONE) return { kind: 'sound', asset: MICROPHONE };
+    if (address === WEBCAM) return { kind: 'video', asset: WEBCAM, filter: 'linear', wrap: 'clamp' };
     const asset = Object.hasOwn(BUILTIN_IMAGES, address) ? builtinAsset(address as keyof typeof BUILTIN_IMAGES) : address;
     if (!asset) return 'Write where the image is after the declaration, such as // https://example.com/photo.png';
     if (asset === address && !/^(https?:\/\/[^\s/]+|data:image\/)/i.test(address)) return `"${address}" is not an address. It has to start with https://`;
+    const path = address.replace(/[?#].*$/, '');
+    if (SOUND.test(path)) return { kind: 'sound', asset };
     return {
-        kind: 'texture',
+        kind: VIDEO.test(path) ? 'video' : 'texture',
         asset,
         // Images get smaller than they are all the time, so mipmaps unless something else is asked for
         filter: words.includes('nearest') ? 'nearest' : words.includes('linear') && !words.includes('mipmap') ? 'linear' : 'mipmap',

@@ -3,6 +3,7 @@ import { compose, declaresVaryings, type ComposedSource, type SourcePart } from 
 import type { ResolvedPass } from '../declared';
 import { EMPTY_VALUE, recorder, valueTypes, type InspectionCode, type InspectionRequest } from '../inspect';
 import type { Diagnostic } from '../types';
+import { MAIN, readDirectives, readEntryPoints, type EntryPoint, type Storage } from './compute';
 import { preprocess } from './preprocess';
 
 /** Every uniform gets its own slot in one buffer, so user code can use plain names such as iTime. */
@@ -20,11 +21,12 @@ export const UNIFORMS = [
 ] as const;
 
 export const FIRST_CHANNEL = UNIFORMS.length;
-export const CHANNELS = Array.from({ length: MAX_CHANNELS }, (_, i) => `iChannel${i}`);
-export const FIRST_SAMPLER = FIRST_CHANNEL + CHANNELS.length;
+export const FIRST_SAMPLER = FIRST_CHANNEL + MAX_CHANNELS;
 export const SAMPLERS = ['nearestSampler', 'bilinearSampler', 'trilinearSampler', 'nearestRepeatSampler', 'bilinearRepeatSampler', 'trilinearRepeatSampler'] as const;
 /** The uniforms of the pass share one binding: there are not enough for one each. */
 export const CUSTOM_UNIFORMS = FIRST_SAMPLER + SAMPLERS.length;
+/** Where a compute pass writes its picture. */
+export const SCREEN = CUSTOM_UNIFORMS + 1;
 
 const PRELUDE = `struct MouseData {
     pos : vec2f,
@@ -42,8 +44,20 @@ struct SceneData {
     cameraPos : vec3f,
 }
 ${UNIFORMS.map(({ name, type }, i) => `@group(0) @binding(${i}) var<uniform> ${name} : ${type};`).join('\n')}
-${CHANNELS.map((name, i) => `@group(0) @binding(${FIRST_CHANNEL + i}) var ${name} : texture_2d<f32>;`).join('\n')}
 ${SAMPLERS.map((name, i) => `@group(0) @binding(${FIRST_SAMPLER + i}) var ${name} : sampler;`).join('\n')}`;
+
+/** Which channels of a pass are cubemaps: their type is another one. */
+const cubesOf = (pass: Pass) => Array.from({ length: MAX_CHANNELS }, (_, i) => pass.channels[i]?.kind === 'cubemap');
+const channels = (cubes: boolean[]) => cubes.map((cube, i) => `@group(0) @binding(${FIRST_CHANNEL + i}) var iChannel${i} : texture_${cube ? 'cube' : '2d'}<f32>;`).join('\n');
+
+const KEYBOARD: Record<string, string> = {
+    keyDown: 'fn keyDown(keys : texture_2d<f32>, code : i32) -> f32 { return textureLoad(keys, vec2i(code, 0), 0).x; }',
+    keyPressed: 'fn keyPressed(keys : texture_2d<f32>, code : i32) -> f32 { return textureLoad(keys, vec2i(code, 1), 0).x; }',
+    keyState: 'fn keyState(keys : texture_2d<f32>, code : i32) -> f32 { return textureLoad(keys, vec2i(code, 2), 0).x; }'
+};
+/** Unless the code already has its own. */
+const keyboard = (pass: Pass, user: SourcePart[]) =>
+    pass.channels.some((channel) => channel?.kind === 'keyboard') ? Object.keys(KEYBOARD).filter((name) => !user.some(({ text }) => new RegExp(`\\bfn\\s+${name}\\b`).test(text))).map((name) => KEYBOARD[name]).join('\n') : '';
 
 const UNIFORM_TYPES: Record<UniformType, string> = { float: 'f32', int: 'i32', bool: 'bool', vec2: 'vec2f', vec3: 'vec3f', vec4: 'vec4f', color: 'vec3f' };
 
@@ -103,6 +117,11 @@ const MESH_MAIN = `@vertex fn vertexMain_(v : VertexInput) -> Varyings {
     return mainFragment(v);
 }`;
 
+const COMPUTE_MAIN = `@compute @workgroup_size(16, 16) fn ${MAIN}(@builtin(global_invocation_id) id : vec3u) {
+    readUniforms_();
+    mainCompute(id);
+}`;
+
 const FULLSCREEN_VERTEX = FULLSCREEN_MAIN.slice(0, FULLSCREEN_MAIN.indexOf('@fragment'));
 
 // Recording functions. The value goes in the first components and the rest stay at 0
@@ -147,12 +166,51 @@ const INSPECT_VERTEX = `@vertex fn vertexMain_(v : VertexInput) -> Varyings {
     return v.inspected_;
 }`;
 
-const userParts = ({ pass, common }: { pass: ResolvedPass; common?: Pass }) =>
-    preprocess([{ text: pass.aliases ?? '' }, ...(common ? [{ text: common.code, passId: common.id }] : []), { text: pass.code, passId: pass.id }]);
+export interface Size {
+    width: number;
+    height: number;
+}
 
-function engineCode(pass: Pass, user: SourcePart[]): string {
+/** Everything that a pipeline needs to know about its code. */
+export interface WgslModule {
+    code: string;
+    /** By channel. */
+    cubes: boolean[];
+    storages: Storage[];
+    /** What a compute pass runs. */
+    entries: EntryPoint[];
+}
+
+export interface WgslSource extends ComposedSource, WgslModule {
+    /** Mistakes in the directives. The code is not worth compiling until they are gone. */
+    diagnostics: Diagnostic[];
+}
+
+/** Names that the code can use for the size of the canvas where WGSL needs a constant. */
+export const SCREEN_SIZE = /\bSCREEN_(WIDTH|HEIGHT)\b/;
+
+function readParts({ pass, common }: { pass: ResolvedPass; common?: Pass }, { width, height }: Size) {
+    const { parts, diagnostics } = preprocess(
+        [{ text: pass.aliases ?? '' }, ...(common ? [{ text: common.code, passId: common.id }] : []), { text: pass.code, passId: pass.id }],
+        { SCREEN_WIDTH: width, SCREEN_HEIGHT: height }
+    );
+    const read = readDirectives(parts);
+    return { ...read, diagnostics: [...diagnostics, ...read.diagnostics] };
+}
+
+function engineCode(pass: Pass, user: SourcePart[], storages: Storage[]): string {
     const { directives, code } = customUniforms(pass);
-    const parts = [directives, PRELUDE, code];
+    const compute = pass.type === 'compute';
+    const parts = [
+        compute ? '' : directives,
+        PRELUDE,
+        channels(cubesOf(pass)),
+        code,
+        keyboard(pass, user),
+        // Only compute passes can write in it
+        ...storages.map(({ name, type }, i) => `@group(1) @binding(${i}) var<storage, ${compute ? 'read_write' : 'read'}> ${name} : ${type};`)
+    ];
+    if (compute) parts.push(`@group(0) @binding(${SCREEN}) var screen : texture_storage_2d<rgba16float, write>;`);
     if (pass.type === 'mesh') {
         parts.push(VERTEX_INPUT);
         if (!user.some(({ text }) => declaresVaryings(text))) parts.push(VARYINGS);
@@ -160,23 +218,31 @@ function engineCode(pass: Pass, user: SourcePart[]): string {
     return parts.join('\n');
 }
 
-export interface WgslSource extends ComposedSource {
-    /** Mistakes in the directives. The code is not worth compiling until they are gone. */
-    diagnostics: Diagnostic[];
-}
-
-export function composeWgsl(pass: Pass, common: Pass | undefined): WgslSource {
-    const { parts, diagnostics } = userParts({ pass, common });
-    return { ...compose([{ text: engineCode(pass, parts) }, ...parts, { text: pass.type === 'mesh' ? MESH_MAIN : FULLSCREEN_MAIN }]), diagnostics };
+export function composeWgsl(pass: Pass, common: Pass | undefined, size: Size = { width: 1, height: 1 }): WgslSource {
+    const read = readParts({ pass, common }, size);
+    const { storages, diagnostics } = read;
+    let { parts } = read;
+    let entries: EntryPoint[] = [];
+    let main = pass.type === 'mesh' ? MESH_MAIN : FULLSCREEN_MAIN;
+    if (pass.type === 'compute') {
+        const own = parts.at(-1)!;
+        const functions = readEntryPoints(own.text, read);
+        parts = [...parts.slice(0, -1), { ...own, text: functions.code }];
+        entries = functions.entries;
+        main = functions.main ? COMPUTE_MAIN : '';
+        if (!entries.length) diagnostics.push({ passId: pass.id, line: 1, column: 1, message: 'A compute pass needs a function called mainCompute, or one with @compute' });
+    }
+    return { ...compose([{ text: engineCode(pass, parts, storages) }, ...parts, { text: main }]), cubes: cubesOf(pass), storages, entries, diagnostics };
 }
 
 /** The same pass, but it outputs the recorded value instead of its color. */
-export function composeInspection(code: InspectionCode, stage: InspectionRequest['stage']): string {
-    const mesh = code.pass.type === 'mesh';
-    const { parts } = userParts(code);
+export function composeInspection(code: InspectionCode, stage: InspectionRequest['stage'], size: Size): WgslModule {
+    const { pass } = code;
+    const mesh = pass.type === 'mesh';
+    const { parts, storages } = readParts(code, size);
     const main = !mesh ? INSPECT_FULLSCREEN : stage === 'vertex' ? INSPECT_VERTEX : INSPECT_FRAGMENT;
-    const source = [engineCode(code.pass, parts), RECORDERS, ...parts.map(({ text }) => text), main].join('\n');
-    return mesh && stage === 'vertex' ? source.replace(/\bstruct\s+Varyings\s*\{/, VERTEX_VARYINGS) : source;
+    const source = [engineCode(pass, parts, storages), RECORDERS, ...parts.map(({ text }) => text), main].join('\n');
+    return { code: mesh && stage === 'vertex' ? source.replace(/\bstruct\s+Varyings\s*\{/, VERTEX_VARYINGS) : source, cubes: cubesOf(pass), storages, entries: [] };
 }
 
 /** Draws each mip level of an image from the one before. */

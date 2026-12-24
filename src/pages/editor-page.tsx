@@ -14,7 +14,6 @@ import { loadProject, saveThumbnail } from '@/data/local-projects';
 import { Channels } from '@/editor/channels';
 import { CodeEditor, type CodeEditorHandle } from '@/editor/code-editor';
 import { PassTabs } from '@/editor/pass-tabs';
-import { SavedPicture } from '@/editor/saved-picture';
 import { ShaderDetails } from '@/editor/shader-details';
 import { Preview } from '@/editor/preview';
 import { Uniforms } from '@/editor/uniforms';
@@ -92,8 +91,6 @@ function CommunityEditor({ id }: { id: string }) {
 function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }) {
     const origin = useMemo<Origin | undefined>(() => opened && { id: initial.id, name: opened.shader.name, author: opened.shader.author.name }, [initial, opened]);
     const { project, update, saved, own } = useLocalProject(initial, origin);
-    // Without everything it needs, its result would be wrong: better to show the picture its author saved
-    const blocked = Boolean(opened?.missing.length);
     const [selectedId, setSelectedId] = useState(() => (project.passes.find(isDrawable) ?? project.passes[0]).id);
     const [viewPass, setViewPass] = useState(false);
     const [diagnostics, setDiagnostics] = useState<Diagnostic[]>([]);
@@ -105,7 +102,7 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
     const [showInputs, setShowInputs] = useState(false);
 
     const selected = project.passes.find((pass) => pass.id === selectedId) ?? project.passes[0];
-    const canViewPass = !blocked && isDrawable(selected) && selected.id !== outputPass(project)?.id;
+    const canViewPass = isDrawable(selected) && selected.id !== outputPass(project)?.id;
 
     // The copy gets its own address. The router would start the editor again, and lose the cursor and the undo history
     useEffect(() => {
@@ -169,14 +166,15 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
     const errors = diagnostics.length;
     const firstError = diagnostics[0];
 
-    const inputs = !blocked && isDrawable(selected) && (
+    const inputs = isDrawable(selected) && (
         <div className="min-h-0 overflow-y-auto">
-            <Channels project={project} pass={selected} onChange={(channels) => update((current) => updatePass(current, selected.id, { channels }))} />
+            <Channels project={project} pass={selected} engine={engine} onChange={(channels) => update((current) => updatePass(current, selected.id, { channels }))} />
             <Uniforms
                 key={selected.id}
                 pass={selected}
                 common={project.passes.find(({ type }) => type === 'common')}
                 language={project.language}
+                engine={engine}
                 onEdit={editCode}
                 onReveal={reveal}
                 onChange={(change) => update((current) => updatePass(current, selected.id, { uniforms: change(current.passes.find(({ id }) => id === selected.id)?.uniforms ?? []) }))}
@@ -186,27 +184,23 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
 
     const preview = (
         <div className="flex h-full min-h-0 flex-col">
-            {blocked && opened ? (
-                <SavedPicture opened={opened} />
-            ) : (
-                <Preview
-                    project={project}
-                    engine={engine}
-                    viewedPassId={viewPass && canViewPass ? selected.id : null}
-                    inspecting={inspecting}
-                    inspectTarget={inspectTarget && project.passes.some((pass) => pass.id === inspectTarget.passId) ? inspectTarget : null}
-                    onStopInspecting={() => toggleInspecting(false)}
-                    onDiagnostics={setDiagnostics}
-                    onEngine={setEngine}
-                />
-            )}
+            <Preview
+                project={project}
+                engine={engine}
+                viewedPassId={viewPass && canViewPass ? selected.id : null}
+                inspecting={inspecting}
+                inspectTarget={inspectTarget && project.passes.some((pass) => pass.id === inspectTarget.passId) ? inspectTarget : null}
+                onStopInspecting={() => toggleInspecting(false)}
+                onDiagnostics={setDiagnostics}
+                onEngine={setEngine}
+            />
             {wide && inputs && <div className="flex max-h-[45%] min-h-0 shrink-0 flex-col">{inputs}</div>}
         </div>
     );
 
     const code = (
         <section aria-label="Code" className="flex h-full min-h-0 flex-col bg-card">
-            <PassTabs project={project} selectedId={selected.id} diagnostics={diagnostics} engine={engine} readOnly={blocked} onSelect={setSelectedId} onAdd={add} onRemove={remove} />
+            <PassTabs project={project} selectedId={selected.id} diagnostics={diagnostics} engine={engine} onSelect={setSelectedId} onAdd={add} onRemove={remove} />
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b px-3.5 py-2 text-sm text-muted-foreground empty:hidden">
                 {!wide && inputs && (
                     <ToggleGroup
@@ -256,13 +250,11 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
                         </ToggleGroup>
                     </div>
                 )}
-                {!blocked && (
-                    <Toggle size="sm" variant="outline" className="ml-auto data-[state=on]:border-inspect data-[state=on]:text-inspect" pressed={inspecting} onPressedChange={toggleInspecting} title={`Inspect the name under the cursor (${INSPECT_SHORTCUT} or Alt + click)`}>
-                        <Eye /> Inspect
-                    </Toggle>
-                )}
+                <Toggle size="sm" variant="outline" className="ml-auto data-[state=on]:border-inspect data-[state=on]:text-inspect" pressed={inspecting} onPressedChange={toggleInspecting} title={`Inspect the name under the cursor (${INSPECT_SHORTCUT} or Alt + click)`}>
+                    <Eye /> Inspect
+                </Toggle>
             </div>
-                        {/* Hidden, not removed: the editor keeps its cursor and undo history */}
+            {/* Hidden, not removed: the editor keeps its cursor and undo history */}
             <div className="relative min-h-0 flex-1">
                 {!wide && showInputs && inputs && <div className="absolute inset-0 z-10 overflow-y-auto bg-card">{inputs}</div>}
                 <div className={cn('h-full', !wide && showInputs && inputs && 'invisible')}>
@@ -272,7 +264,6 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
                         language={project.language}
                         diagnostics={diagnostics}
                         inspecting={inspecting}
-                        readOnly={blocked}
                         onChange={changeCode}
                         onCursor={setCursor}
                         onInspect={setInspectTarget}
@@ -317,7 +308,6 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
                         aria-label="Shader name"
                         value={project.name}
                         maxLength={64}
-                        readOnly={blocked}
                         onChange={(event) => update((current) => ({ ...current, name: event.target.value }))}
                         className="field-sizing-content max-w-full min-w-24 rounded-md px-1.5 py-1 text-sm font-semibold outline-none hover:bg-secondary focus-visible:bg-secondary focus-visible:ring-2 focus-visible:ring-ring/50"
                     />
@@ -330,7 +320,7 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
                     </Link>
                 )}
                 <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
-                    {blocked ? 'Read only' : !own ? 'Edit it to make your own copy' : saved ? 'Saved on this device' : 'Could not be saved in this browser'}
+                    {!own ? 'Edit it to make your own copy' : saved ? 'Saved on this device' : 'Could not be saved in this browser'}
                 </span>
                 <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
                     <ThemeToggle />

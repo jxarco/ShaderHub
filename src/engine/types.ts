@@ -1,4 +1,5 @@
 import type { Project } from '@/format/project';
+import type { InputFrame } from './inputs';
 import type { InspectionRequest, InspectMode, ValueType } from './inspect';
 
 export interface Diagnostic {
@@ -53,7 +54,9 @@ export interface Backend {
     /** Takes the uniforms of a project without compiling anything. */
     setValues(project: Project): void;
     resize(width: number, height: number): void;
-    /** Clears every pass texture. */
+    /** What an input shows from now on: the keyboard, a sound or a video. */
+    setInput(key: string, frame: InputFrame): void;
+    /** Clears every pass texture, and the memory of the compute passes. */
     reset(): void;
     /** With `onlyInspection`, passes stay as they are. */
     render(frame: FrameState, onlyInspection: boolean): void;

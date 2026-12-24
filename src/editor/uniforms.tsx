@@ -9,8 +9,10 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Slider } from '@/components/ui/slider';
 import { editRange, editValue, insertDeclaration, readDeclarations, removeDeclaration, writeDeclaration, writeImage, type Declaration, type Edit, type ValueDeclaration } from '@/format/declarations';
-import { isUniformName, MAX_UNIFORMS, UNIFORM_SIZES, type Language, type Pass, type Uniform, type UniformType } from '@/format/project';
+import type { Engine } from '@/engine/engine';
+import { isUniformName, MAX_UNIFORMS, MICROPHONE, UNIFORM_SIZES, WEBCAM, type Channel, type Language, type Pass, type Uniform, type UniformType } from '@/format/project';
 import { fromHex, toHex } from '@/lib/color';
+import { MediaControls } from './media-controls';
 
 const TYPES: Record<UniformType, string> = { float: 'Number', int: 'Whole number', bool: 'Switch', color: 'Color', vec2: '2 numbers', vec3: '3 numbers', vec4: '4 numbers' };
 const COMPONENTS = ['x', 'y', 'z', 'w'];
@@ -32,6 +34,7 @@ interface Props {
     /** What it declares reaches this pass too. */
     common?: Pass;
     language: Language;
+    engine: Engine | null;
     /** For the uniforms that are not in the code. Receives a function, so moving two controls at once does not lose either. */
     onChange: (change: (uniforms: Uniform[]) => Uniform[]) => void;
     /** Changes the code of a pass. */
@@ -41,7 +44,7 @@ interface Props {
 }
 
 /** Values of the pass that you can change without touching the code. */
-export function Uniforms({ pass, common, language, onChange, onEdit, onReveal }: Props) {
+export function Uniforms({ pass, common, language, engine, onChange, onEdit, onReveal }: Props) {
     const { uniforms = [] } = pass;
     const declared = [common, pass].flatMap((owner) => (owner ? readDeclarations(owner.code, language).filter(({ kind }) => kind !== 'broken').map((declaration) => ({ owner, declaration })) : []));
     const names = uniforms.map(({ name }) => name);
@@ -102,7 +105,7 @@ export function Uniforms({ pass, common, language, onChange, onEdit, onReveal }:
             {uniforms.length + declared.length ? (
                 <ul className="flex flex-col gap-1.5">
                     {declared.map(({ owner, declaration }) => (
-                        <DeclaredRow key={`${owner.id} ${declaration.name}`} declaration={declaration} owner={owner} shared={owner === common} language={language} onEdit={onEdit} onReveal={onReveal} />
+                        <DeclaredRow key={`${owner.id} ${declaration.name}`} declaration={declaration} owner={owner} shared={owner === common} language={language} engine={engine} onEdit={onEdit} onReveal={onReveal} />
                     ))}
                     {uniforms.map((uniform) => (
                         <li key={uniform.name} className="flex items-start gap-2">
@@ -135,14 +138,14 @@ export function Uniforms({ pass, common, language, onChange, onEdit, onReveal }:
     );
 }
 
-interface RowProps extends Pick<Props, 'language' | 'onEdit' | 'onReveal'> {
+interface RowProps extends Pick<Props, 'language' | 'engine' | 'onEdit' | 'onReveal'> {
     declaration: Declaration;
     owner: Pass;
     shared: boolean;
 }
 
 /** What a line of the code declares. Its name only changes there, where everything that uses it is. */
-function DeclaredRow({ declaration, owner, shared, language, onEdit, onReveal }: RowProps) {
+function DeclaredRow({ declaration, owner, shared, language, engine, onEdit, onReveal }: RowProps) {
     const { name, kind } = declaration;
     const change = (edit: (current: ValueDeclaration) => Edit) =>
         onEdit(owner.id, (code) => {
@@ -162,7 +165,12 @@ function DeclaredRow({ declaration, owner, shared, language, onEdit, onReveal }:
 
     let control: ReactNode = null;
     if (declaration.kind === 'value') control = <ValueControl uniform={declaration.uniform} onChange={(value) => change((current) => editValue(current, value, language))} />;
-    if (declaration.kind === 'image') control = <p className="flex h-8 items-center truncate text-xs text-muted-foreground" title={declaration.channel.asset}>{placeOf(declaration.channel.asset)}</p>;
+    if (declaration.kind === 'image') control = (
+        <div className="flex h-8 min-w-0 items-center gap-2 text-xs text-muted-foreground">
+            <span className="truncate">{placeOf(declaration.channel)}</span>
+            <MediaControls engine={engine} channel={declaration.channel} />
+        </div>
+    );
     const limits = declaration.kind === 'value' && declaration.uniform.type !== 'color' && declaration.uniform.type !== 'bool' && !declaration.uniform.labels;
     return (
         <li className="flex items-start gap-2">
@@ -185,8 +193,11 @@ function DeclaredRow({ declaration, owner, shared, language, onEdit, onReveal }:
     );
 }
 
-/** The site that an image comes from. */
-function placeOf(asset: string): string {
+/** Where what a channel reads comes from. */
+function placeOf(channel: NonNullable<Channel>): string {
+    if (channel.kind === 'keyboard') return 'Keyboard';
+    const asset = channel.kind === 'pass' ? '' : channel.asset;
+    if (asset === MICROPHONE || asset === WEBCAM) return `Your ${asset}`;
     if (asset.startsWith('builtin:')) return 'Basic image';
     if (asset.startsWith('data:')) return 'Inside of the code';
     try {

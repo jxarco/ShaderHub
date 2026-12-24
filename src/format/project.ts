@@ -3,7 +3,7 @@
 export const LANGUAGES = ['wgsl', 'glsl'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
-export const PASS_TYPES = ['common', 'buffer', 'mesh', 'image'] as const;
+export const PASS_TYPES = ['common', 'buffer', 'compute', 'mesh', 'image'] as const;
 export type PassType = (typeof PASS_TYPES)[number];
 
 export const MODELS = ['torus', 'sphere', 'cube', 'plane'] as const;
@@ -36,7 +36,39 @@ export interface TextureChannel {
     /** Reads its colors as light, to calculate with them, instead of as they are stored. */
     linear?: true;
 }
-export type Channel = PassChannel | TextureChannel | null;
+
+/** The state of every key. */
+export interface KeyboardChannel {
+    kind: 'keyboard';
+}
+
+/** What a sound is made of right now: its spectrum, and its wave. */
+export interface SoundChannel {
+    kind: 'sound';
+    /** A sound of the library, an address, or MICROPHONE. */
+    asset: string;
+}
+
+export interface VideoChannel {
+    kind: 'video';
+    /** A video of the library, an address, or WEBCAM. */
+    asset: string;
+    filter: TextureChannel['filter'];
+    wrap: TextureChannel['wrap'];
+}
+
+/** A picture in every direction. */
+export interface CubemapChannel {
+    kind: 'cubemap';
+    asset: string;
+    /** The first version had the sky at the bottom, and its shaders count on it. */
+    flipped?: true;
+}
+
+export const MICROPHONE = 'microphone';
+export const WEBCAM = 'webcam';
+
+export type Channel = PassChannel | TextureChannel | KeyboardChannel | SoundChannel | VideoChannel | CubemapChannel | null;
 
 /** The pass that a channel reads, if it reads one. */
 export const channelPass = (channel: Channel | undefined): string | null => (channel?.kind === 'pass' ? channel.passId : null);
@@ -104,11 +136,13 @@ export const outputPass = (project: Project) => project.passes.findLast(isDrawab
 
 export const hasMesh = (project: Project) => project.passes.some((pass) => pass.type === 'mesh');
 
-/** Common and Image are unique; Buffer and Mesh can repeat. */
-export const canAddPass = (project: Project, type: PassType) =>
-    type === 'buffer' || type === 'mesh' || !project.passes.some((pass) => pass.type === type);
+/** Common and Image are unique, and the rest can repeat. WebGL has no compute. */
+export const canAddPass = (project: Project, type: PassType) => {
+    if (type === 'compute') return project.language === 'wgsl';
+    return type === 'buffer' || type === 'mesh' || !project.passes.some((pass) => pass.type === type);
+};
 
-const PASS_LABELS: Record<PassType, string> = { common: 'Common', buffer: 'Buffer', mesh: 'Mesh', image: 'Image' };
+const PASS_LABELS: Record<PassType, string> = { common: 'Common', buffer: 'Buffer', compute: 'Compute', mesh: 'Mesh', image: 'Image' };
 
 export function nextPassName(project: Project, type: PassType): string {
     const label = PASS_LABELS[type];
@@ -176,8 +210,14 @@ const isOneOf = <T extends string>(options: readonly T[], value: unknown): value
 function parseChannel(value: unknown): Channel {
     if (!isRecord(value)) return null;
     if (value.kind === 'pass' && typeof value.passId === 'string') return { kind: 'pass', passId: value.passId };
-    if (value.kind !== 'texture' || typeof value.asset !== 'string') return null;
-    return { kind: 'texture', asset: value.asset, filter: isOneOf(FILTERS, value.filter) ? value.filter : 'linear', wrap: isOneOf(WRAPS, value.wrap) ? value.wrap : 'clamp', ...(value.linear === true && { linear: true }) };
+    if (value.kind === 'keyboard') return { kind: 'keyboard' };
+    const { asset } = value;
+    if (typeof asset !== 'string') return null;
+    if (value.kind === 'sound') return { kind: 'sound', asset };
+    if (value.kind === 'cubemap') return { kind: 'cubemap', asset, ...(value.flipped === true && { flipped: true }) };
+    const options = { filter: isOneOf(FILTERS, value.filter) ? value.filter : 'linear', wrap: isOneOf(WRAPS, value.wrap) ? value.wrap : 'clamp' } as const;
+    if (value.kind === 'video') return { kind: 'video', asset, ...options };
+    return value.kind === 'texture' ? { kind: 'texture', asset, ...options, ...(value.linear === true && { linear: true }) } : null;
 }
 
 function parseUniform(value: unknown): Uniform | null {

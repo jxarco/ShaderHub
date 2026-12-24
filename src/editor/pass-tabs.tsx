@@ -1,4 +1,4 @@
-import { Box, FileCode, Layers, Plus, X } from 'lucide-react';
+import { Box, Cpu, FileCode, Layers, Plus, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { IconButton } from '@/components/icon-button';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,7 @@ const THUMBNAIL_INTERVAL = 1000;
 const ADDABLE: { type: PassType; label: string; hint: string; Icon: typeof Box }[] = [
     { type: 'common', label: 'Common', hint: 'Code shared by every pass', Icon: FileCode },
     { type: 'buffer', label: 'Buffer', hint: 'Draws to a texture other passes can read', Icon: Layers },
+    { type: 'compute', label: 'Compute', hint: 'Writes wherever it wants, and has memory', Icon: Cpu },
     { type: 'mesh', label: 'Mesh', hint: 'Draws a 3D model', Icon: Box },
     { type: 'image', label: 'Image', hint: 'Draws the final result', Icon: Layers }
 ];
@@ -37,14 +38,12 @@ interface Props {
     selectedId: string;
     diagnostics: Diagnostic[];
     engine: Engine | null;
-    /** Only for looking at the code. */
-    readOnly: boolean;
     onSelect: (id: string) => void;
     onAdd: (type: PassType) => void;
     onRemove: (pass: Pass) => void;
 }
 
-export function PassTabs({ project, selectedId, diagnostics, engine, readOnly, onSelect, onAdd, onRemove }: Props) {
+export function PassTabs({ project, selectedId, diagnostics, engine, onSelect, onAdd, onRemove }: Props) {
     const addable = ADDABLE.filter(({ type }) => canAddPass(project, type));
     const drawable = project.passes.filter(isDrawable).length;
     return (
@@ -52,7 +51,7 @@ export function PassTabs({ project, selectedId, diagnostics, engine, readOnly, o
             {project.passes.map((pass) => {
                 const selected = pass.id === selectedId;
                 const failed = diagnostics.some(({ passId }) => passId === pass.id);
-                const removable = !readOnly && (!isDrawable(pass) || drawable > 1);
+                const removable = !isDrawable(pass) || drawable > 1;
                 return (
                     <div key={pass.id} className={cn('flex items-center rounded-lg border', selected ? 'border-input bg-secondary' : 'text-muted-foreground')}>
                         <button
@@ -61,7 +60,7 @@ export function PassTabs({ project, selectedId, diagnostics, engine, readOnly, o
                             onClick={() => onSelect(pass.id)}
                             className="flex h-10 items-center gap-2.5 rounded-lg pr-3 pl-1.5 text-sm font-medium outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
                         >
-                            {isDrawable(pass) && !readOnly ? <PassThumbnail engine={engine} passId={pass.id} /> : <FileCode className="mx-1.5 size-4" />}
+                            {isDrawable(pass) ? <PassThumbnail engine={engine} passId={pass.id} /> : <FileCode className="mx-1.5 size-4" />}
                             {pass.name}
                             {failed && <span role="img" aria-label="Has errors" className="size-2 rounded-full bg-destructive" />}
                         </button>
@@ -73,26 +72,24 @@ export function PassTabs({ project, selectedId, diagnostics, engine, readOnly, o
                     </div>
                 );
             })}
-            {!readOnly && (
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <IconButton label="Add pass">
-                            <Plus />
-                        </IconButton>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" className="w-72">
-                        {addable.map(({ type, label, hint, Icon }) => (
-                            <DropdownMenuItem key={type} onSelect={() => onAdd(type)} className="items-start gap-2.5">
-                                <Icon className="mt-0.5" />
-                                <span>
-                                    <span className="block font-medium">{label}</span>
-                                    <span className="text-muted-foreground">{hint}</span>
-                                </span>
-                            </DropdownMenuItem>
-                        ))}
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            )}
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <IconButton label="Add pass">
+                        <Plus />
+                    </IconButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-72">
+                    {addable.map(({ type, label, hint, Icon }) => (
+                        <DropdownMenuItem key={type} onSelect={() => onAdd(type)} className="items-start gap-2.5">
+                            <Icon className="mt-0.5" />
+                            <span>
+                                <span className="block font-medium">{label}</span>
+                                <span className="text-muted-foreground">{hint}</span>
+                            </span>
+                        </DropdownMenuItem>
+                    ))}
+                </DropdownMenuContent>
+            </DropdownMenu>
         </div>
     );
 }

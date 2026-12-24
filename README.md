@@ -7,13 +7,13 @@ A workshop for seeing how a shader works: write it, take it apart, put it on a 3
 ## What works today
 
 - **WGSL on WebGPU** and **GLSL on WebGL 2**, with the same features and the same results.
-- **Passes:** Image, Buffer (with feedback), Mesh and Common.
+- **Passes:** Image, Buffer (with feedback), Mesh, Compute (only in WGSL) and Common.
 - **Mesh passes** with editable vertex and fragment code, four models and an orbit camera.
 - **Unity Shader Graph:** import a `.shadergraph`, from Unity 2018 to Unity 6, or a whole `.unitypackage`. It becomes WGSL or GLSL to read and change, with its properties as controls.
-- **Channels** that read any pass, the previous frame of the pass itself, or a texture from the library.
+- **Channels** that read any pass, the previous frame of the pass itself, a texture, a cubemap, a sound, a video, the keyboard, the microphone or the webcam.
 - **Uniforms** declared in the code, whose comments give them a value, a range and a control on their own line.
 - **Images from any address**, declared the same way.
-- **Explore** the shaders of the first version, with search, filters and sorting. 41 of the 51 public ones run here. The rest need compute, sound, video, cubemaps or the keyboard, and show the picture their author saved.
+- **Explore** the shaders of the first version, with search, filters and sorting. The 51 public ones run here.
 - **Profiles** with the public shaders of each author, at the same address as in the first version (`/user/:name`).
 - **Comments** and replies of the first version, next to the details of each shader.
 - **Sign in** with an account of the first version. For now it only shows your avatar and your profile, even when it is private.
@@ -79,6 +79,12 @@ fn mainFragment(in : Varyings) -> vec4f
 ```
 
 Every pass can read `iTime`, `iTimeDelta`, `iFrame`, `iRefreshRate`, `iResolution`, `iDate`, `iMouse`, `iScene` and `iChannel0` to `iChannel3`. The origin is the bottom left corner, in both languages.
+
+Compute passes define `mainCompute`, or functions with `@compute`. They write in `screen`, and `#storage`, `#workgroup_count` and `#dispatch_once` do what they did in the first version.
+
+```wgsl
+fn mainCompute(id : vec3u)
+```
 
 ### Uniforms
 

@@ -1,11 +1,13 @@
-import { hasMesh, outputPass, type Language, type Project } from '@/format/project';
+import { hasMesh, isDrawable, outputPass, WEBCAM, type Channel, type Language, type Project } from '@/format/project';
 import { resolveProject } from './declared';
+import { Inputs } from './inputs';
 import { createInspection, type InspectMode, type InspectTarget, type ValueType } from './inspect';
 import { OrbitCamera } from './orbit-camera';
 import type { TextureUrl } from './textures';
 import type { Backend, Diagnostic, MouseState } from './types';
 import { WebGLBackend } from './webgl/backend';
 import { WebGPUBackend } from './webgpu/backend';
+import { SCREEN_SIZE } from './webgpu/source';
 
 export interface EngineStats {
     time: number;
@@ -50,8 +52,14 @@ const STATS_INTERVAL = 200;
 /** Reading back from the GPU is slow, and nobody reads numbers faster than this. */
 const PROBE_INTERVAL = 80;
 const MAX_DELTA = 0.25;
+/** While the canvas changes size, code that depends on it waits. */
+const RESIZE_DELAY = 200;
 /** How long to wait for the images of a project before showing it without them. */
 const IMAGE_PATIENCE = 600;
+
+/** Whether running a project would make noise, or ask for a camera: not something to do because the mouse went over it. */
+export const isIntrusive = (project: Project) =>
+    resolveProject(project).project.passes.some(({ channels }) => channels.some((channel: Channel) => channel?.kind === 'sound' || (channel?.kind === 'video' && channel.asset === WEBCAM)));
 
 /** Runs a project on a canvas: time, input, camera and the frame loop. Knows nothing about the UI. */
 export class Engine {
@@ -62,11 +70,16 @@ export class Engine {
         return new Engine(canvas, backend, events, options);
     }
 
+    /** The keyboard, and the sounds and videos that the project reads. */
+    readonly inputs: Inputs;
     private readonly camera = new OrbitCamera();
     private readonly mouse: MouseState = { pos: [0, 0], start: [0, 0], press: -1, click: -1, scroll: 0 };
     private readonly abort = new AbortController();
     private readonly observer: ResizeObserver;
     private project: Project | null = null;
+    /** The last one that was asked for, even if it is still loading. */
+    private latest: Project | null = null;
+    private resizing = 0;
     /** Pass shown instead of the final result. */
     private viewed: string | null = null;
     private request = 0;
@@ -97,6 +110,8 @@ export class Engine {
         private readonly events: EngineEvents,
         private readonly options: EngineOptions
     ) {
+        this.inputs = new Inputs(options.textureUrl ?? ((asset) => asset));
+        this.inputs.subscribe(() => (this.dirty = 'all'));
         this.observer = new ResizeObserver(() => this.resize());
         this.observer.observe(canvas);
         this.resize();
@@ -106,6 +121,7 @@ export class Engine {
 
     async setProject(project: Project): Promise<Diagnostic[]> {
         const request = ++this.projectRequest;
+        this.latest = project;
         const resolved = resolveProject(project);
         let diagnostics: Diagnostic[];
         let patience = 0;
@@ -115,7 +131,9 @@ export class Engine {
             this.dirty = 'all';
         };
         try {
+            const opening = this.inputs.load(resolved.project.passes.filter(isDrawable));
             diagnostics = await this.backend.setProject(resolved.project, () => (patience = window.setTimeout(show, IMAGE_PATIENCE)));
+            diagnostics.push(...(await opening));
         } catch (error) {
             // Disposing the engine interrupts any compile still running
             if (this.abort.signal.aborted) return [];
@@ -194,6 +212,7 @@ export class Engine {
     }
 
     setPaused(paused: boolean) {
+        this.inputs.setPaused(paused);
         this.paused = paused;
     }
 
@@ -201,6 +220,7 @@ export class Engine {
         this.time = 0;
         this.frame = 0;
         this.centerMouse();
+        this.inputs.restart();
         this.backend.reset();
         this.dirty = 'all';
     }
@@ -236,6 +256,8 @@ export class Engine {
         this.abort.abort();
         cancelAnimationFrame(this.request);
         this.observer.disconnect();
+        clearTimeout(this.resizing);
+        this.inputs.close();
         this.backend.dispose();
     }
 
@@ -259,6 +281,7 @@ export class Engine {
         if (this.project && (!this.paused || this.dirty)) {
             // Paused frames repeat the last step, so nothing drifts while you look
             if (!this.paused) this.delta = delta;
+            for (const [key, frame] of this.inputs.frames()) this.backend.setInput(key, frame);
             const today = new Date();
             this.backend.render({
                 time: this.time,
@@ -273,6 +296,7 @@ export class Engine {
             this.dirty = null;
             this.probeStale = true;
             this.mouse.click = -1;
+            this.inputs.endFrame();
             if (!this.paused) {
                 this.time += delta;
                 this.frame++;
@@ -302,6 +326,9 @@ export class Engine {
         this.backend.resize(width, height);
         if (!this.touched) this.centerMouse();
         this.dirty = 'all';
+        if (!this.latest?.passes.some(({ code }) => SCREEN_SIZE.test(code))) return;
+        clearTimeout(this.resizing);
+        this.resizing = window.setTimeout(() => this.latest && void this.setProject(this.latest), RESIZE_DELAY);
     }
 
     /** Until someone presses the canvas, the mouse rests in the middle. */
@@ -321,6 +348,9 @@ export class Engine {
 
         canvas.addEventListener('pointerdown', (event) => {
             canvas.setPointerCapture(event.pointerId);
+            // Leaves the code, so the keys reach the shader
+            if (this.inputs.usesKeyboard) (document.activeElement as HTMLElement | null)?.blur();
+            this.inputs.unblock();
             this.pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
             this.touched = true;
             mouse.pos = at(event);
@@ -346,6 +376,22 @@ export class Engine {
         };
         canvas.addEventListener('pointerup', release, options);
         canvas.addEventListener('pointercancel', release, options);
+
+        // Anywhere in the page, unless something else is using them
+        const isFree = (event: KeyboardEvent) => this.inputs.usesKeyboard && (event.target === canvas || event.target === document.body);
+        window.addEventListener('keydown', (event) => {
+            if (!isFree(event) || event.metaKey || event.ctrlKey) return;
+            // Space and the arrows would scroll the page
+            if (event.keyCode >= 32 && event.keyCode <= 40) event.preventDefault();
+            if (event.repeat) return;
+            this.inputs.press(event.keyCode);
+            this.dirty = 'all';
+        }, options);
+        window.addEventListener('keyup', (event) => {
+            this.inputs.release(event.keyCode);
+            if (this.inputs.usesKeyboard) this.dirty = 'all';
+        }, options);
+        window.addEventListener('blur', () => this.inputs.releaseAll(), options);
 
         if (this.options.ignoreWheel) return;
         canvas.addEventListener('wheel', (event) => {

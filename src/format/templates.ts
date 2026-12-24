@@ -171,7 +171,247 @@ const SHOW_BUFFER: Sources = {
 `
 };
 
-const STARTERS: Record<PassType, Sources> = { common: COMMON, buffer: BUFFER, mesh: MESH, image: IMAGE };
+const COMPUTE: Sources = {
+    wgsl: `// Runs for every pixel. Row 0 is the bottom of the picture
+fn mainCompute(id : vec3u) {
+    let size = textureDimensions(screen);
+    if (id.x >= size.x || id.y >= size.y) { return; }
+
+    let uv    = (vec2f(id.xy) + 0.5) / vec2f(size);
+    let color = 0.5 + 0.5 * cos(iTime + uv.xyx + vec3f(0.0, 2.0, 4.0));
+
+    textureStore(screen, id.xy, vec4f(color, 1.0));
+}
+`,
+    // WebGL has no compute: this is only here to have both languages
+    glsl: ''
+};
+
+const PARTICLES: Sources = {
+    wgsl: `struct Particle {
+    position : vec2f,
+    velocity : vec2f,
+}
+
+const COUNT = 32768;
+
+// Memory that stays from one frame to the next
+#storage particles array<Particle, COUNT>
+
+fn random(seed : u32) -> f32 {
+    var n = seed * 747796405u + 2891336453u;
+    n = ((n >> ((n >> 28u) + 4u)) ^ n) * 277803737u;
+    return f32((n >> 22u) ^ n) / 4294967295.0;
+}
+
+// Only in the first frame: 512 groups of 64 particles
+#dispatch_once start
+#workgroup_count start 512 1 1
+@compute @workgroup_size(64)
+fn start(@builtin(global_invocation_id) id : vec3u) {
+    let place = vec2f(random(id.x * 2u), random(id.x * 2u + 1u));
+    particles[id.x] = Particle(place * vec2f(iResolution.x / iResolution.y, 1.0), vec2f(0.0));
+}
+
+#workgroup_count update 512 1 1
+@compute @workgroup_size(64)
+fn update(@builtin(global_invocation_id) id : vec3u) {
+    let area = vec2f(iResolution.x / iResolution.y, 1.0);
+    let step = min(iTimeDelta, 0.03);
+    var p = particles[id.x];
+
+    // A wind that turns, and the mouse, which pulls while you press
+    let wind = vec2f(sin(p.position.y * 9.0 + iTime * 0.6) + sin(p.position.x * 4.0), cos(p.position.x * 8.0 - iTime * 0.5));
+    let pull = iMouse.pos / iResolution.y - p.position;
+    var force = wind * 0.35;
+    if (iMouse.press >= 0.0) { force += normalize(pull + 1e-4) * 0.9 / (0.25 + length(pull)); }
+
+    p.velocity = (p.velocity + force * step) * exp(-1.4 * step);
+    p.position = fract((p.position + p.velocity * step) / area) * area;
+    particles[id.x] = p;
+
+    // Fast ones are warmer
+    let speed = saturate(length(p.velocity) * 3.0);
+    let color = mix(vec3f(0.1, 0.35, 1.0), vec3f(1.0, 0.5, 0.15), speed);
+    textureStore(screen, vec2u(p.position * iResolution.y), vec4f(color, 1.0));
+}
+`,
+    glsl: ''
+};
+
+const GLOW: Sources = {
+    wgsl: `fn mainImage(fragUV : vec2f, fragCoord : vec2f) -> vec4f {
+    // iChannel0 has the particles, and iChannel1 is this same pass, one frame ago
+    let dots  = textureSample(iChannel0, bilinearSampler, fragUV).rgb;
+    let trail = textureSample(iChannel1, bilinearSampler, fragUV).rgb;
+    return vec4f(max(dots, trail * exp(-5.0 * iTimeDelta)), 1.0);
+}
+`,
+    glsl: ''
+};
+
+const SPECTRUM: Sources = {
+    wgsl: `fn mainImage(fragUV : vec2f, fragCoord : vec2f) -> vec4f {
+    let p     = (fragCoord - 0.5 * iResolution) / iResolution.y;
+    let angle = abs(atan2(p.x, -p.y)) / 3.14159;
+
+    // iChannel0 is the sound: its spectrum in the first row, and its wave in the second one
+    let level = textureLoad(iChannel0, vec2i(i32(angle * 200.0), 0), 0).x;
+    let bass  = textureLoad(iChannel0, vec2i(4, 0), 0).x;
+    let wave  = textureLoad(iChannel0, vec2i(i32(fragUV.x * 511.0), 1), 0).x - 0.5;
+
+    let radius = 0.16 + 0.05 * bass;
+    let bars   = smoothstep(0.35, 0.3, abs(fract(angle * 40.0) - 0.5));
+    let ring   = step(radius, length(p)) * step(length(p), radius + 0.01 + level * level * 0.28);
+    let line   = smoothstep(0.006, 0.0, abs(p.y + 0.4 - wave * 0.2));
+
+    let hue   = 0.5 + 0.5 * cos(6.283 * angle + iTime * 0.5 + vec3f(0.0, 2.0, 4.0));
+    let color = hue * ring * bars + vec3f(line) * 0.7 + hue * bass * 0.12 * (1.0 - length(p));
+    return vec4f(color, 1.0);
+}
+`,
+    glsl: `vec4 mainImage(vec2 fragUV, vec2 fragCoord) {
+    vec2  p     = (fragCoord - 0.5 * iResolution) / iResolution.y;
+    float angle = abs(atan(p.x, -p.y)) / 3.14159;
+
+    // iChannel0 is the sound: its spectrum in the first row, and its wave in the second one
+    float level = texelFetch(iChannel0, ivec2(int(angle * 200.0), 0), 0).x;
+    float bass  = texelFetch(iChannel0, ivec2(4, 0), 0).x;
+    float wave  = texelFetch(iChannel0, ivec2(int(fragUV.x * 511.0), 1), 0).x - 0.5;
+
+    float radius = 0.16 + 0.05 * bass;
+    float bars   = smoothstep(0.35, 0.3, abs(fract(angle * 40.0) - 0.5));
+    float ring   = step(radius, length(p)) * step(length(p), radius + 0.01 + level * level * 0.28);
+    float line   = smoothstep(0.006, 0.0, abs(p.y + 0.4 - wave * 0.2));
+
+    vec3 hue   = 0.5 + 0.5 * cos(6.283 * angle + iTime * 0.5 + vec3(0.0, 2.0, 4.0));
+    vec3 color = hue * ring * bars + vec3(line) * 0.7 + hue * bass * 0.12 * (1.0 - length(p));
+    return vec4(color, 1.0);
+}
+`
+};
+
+const MOVE: Sources = {
+    wgsl: `// Keeps where the ball is, and its speed, in every pixel. iChannel0 is this same buffer, and iChannel1 the keyboard
+fn axis(less : i32, more : i32) -> f32 { return keyDown(iChannel1, more) - keyDown(iChannel1, less); }
+
+fn mainImage(fragUV : vec2f, fragCoord : vec2f) -> vec4f {
+    if (iFrame == 0) { return vec4f(0.0); }
+    let state = textureLoad(iChannel0, vec2i(0), 0);
+
+    // The arrows, or A, D, S and W
+    let wanted = clamp(vec2f(axis(37, 39) + axis(65, 68), axis(40, 38) + axis(83, 87)), vec2f(-1.0), vec2f(1.0));
+    let speed  = mix(state.zw, wanted * 1.1, 1.0 - exp(-9.0 * iTimeDelta));
+
+    let limit = 0.5 * vec2f(iResolution.x / iResolution.y, 1.0) - 0.06;
+    return vec4f(clamp(state.xy + speed * iTimeDelta, -limit, limit), speed);
+}
+`,
+    glsl: `// Keeps where the ball is, and its speed, in every pixel. iChannel0 is this same buffer, and iChannel1 the keyboard
+float axis(int less, int more) { return keyDown(iChannel1, more) - keyDown(iChannel1, less); }
+
+vec4 mainImage(vec2 fragUV, vec2 fragCoord) {
+    if (iFrame == 0) return vec4(0.0);
+    vec4 state = texelFetch(iChannel0, ivec2(0), 0);
+
+    // The arrows, or A, D, S and W
+    vec2 wanted = clamp(vec2(axis(37, 39) + axis(65, 68), axis(40, 38) + axis(83, 87)), vec2(-1.0), vec2(1.0));
+    vec2 speed  = mix(state.zw, wanted * 1.1, 1.0 - exp(-9.0 * iTimeDelta));
+
+    vec2 limit = 0.5 * vec2(iResolution.x / iResolution.y, 1.0) - 0.06;
+    return vec4(clamp(state.xy + speed * iTimeDelta, -limit, limit), speed);
+}
+`
+};
+
+const BALL: Sources = {
+    wgsl: `fn mainImage(fragUV : vec2f, fragCoord : vec2f) -> vec4f {
+    let state = textureLoad(iChannel0, vec2i(0), 0);
+    let p     = (fragCoord - 0.5 * iResolution) / iResolution.y;
+
+    // Stretches with its speed
+    let along   = normalize(state.zw + 1e-5);
+    let stretch = 1.0 + 0.5 * length(state.zw);
+    let away    = p - state.xy;
+    let place   = vec2f(dot(away, along) / stretch, dot(away, vec2f(-along.y, along.x)) * stretch);
+    let ball    = smoothstep(0.06, 0.056, length(place));
+
+    // Space changes the color, and lights everything up for a moment
+    let color = mix(vec3f(1.0, 0.45, 0.12), vec3f(0.3, 0.75, 1.0), keyState(iChannel1, 32));
+    let grid  = smoothstep(0.03, 0.0, min(fract(p.x * 10.0), fract(p.y * 10.0)));
+    return vec4f(mix(vec3f(0.05, 0.05, 0.08) + grid * 0.06 + keyPressed(iChannel1, 32), color, ball), 1.0);
+}
+`,
+    glsl: `vec4 mainImage(vec2 fragUV, vec2 fragCoord) {
+    vec4 state = texelFetch(iChannel0, ivec2(0), 0);
+    vec2 p     = (fragCoord - 0.5 * iResolution) / iResolution.y;
+
+    // Stretches with its speed
+    vec2  along   = normalize(state.zw + 1e-5);
+    float stretch = 1.0 + 0.5 * length(state.zw);
+    vec2  away    = p - state.xy;
+    vec2  place   = vec2(dot(away, along) / stretch, dot(away, vec2(-along.y, along.x)) * stretch);
+    float ball    = smoothstep(0.06, 0.056, length(place));
+
+    // Space changes the color, and lights everything up for a moment
+    vec3  color = mix(vec3(1.0, 0.45, 0.12), vec3(0.3, 0.75, 1.0), keyState(iChannel1, 32));
+    float grid  = smoothstep(0.03, 0.0, min(fract(p.x * 10.0), fract(p.y * 10.0)));
+    return vec4(mix(vec3(0.05, 0.05, 0.08) + grid * 0.06 + keyPressed(iChannel1, 32), color, ball), 1.0);
+}
+`
+};
+
+const MIRROR: Sources = {
+    wgsl: `${MESH_VERTEX.wgsl}fn mainFragment(in : Varyings) -> vec4f {
+    let normal = normalize(in.normal);
+    let view   = normalize(in.worldPos - iScene.cameraPos);
+
+    // iChannel0 is the cubemap: it is read with a direction
+    let color   = textureSample(iChannel0, trilinearSampler, reflect(view, normal)).rgb;
+    let fresnel = pow(1.0 + dot(view, normal), 4.0);
+    return vec4f(color * mix(vec3f(1.0, 0.78, 0.45), vec3f(1.0), fresnel), 1.0);
+}
+`,
+    glsl: `${MESH_VERTEX.glsl}vec4 mainFragment(Varyings i) {
+    vec3 normal = normalize(i.normal);
+    vec3 view   = normalize(i.worldPos - iScene.cameraPos);
+
+    // iChannel0 is the cubemap: it is read with a direction
+    vec3  color   = texture(iChannel0, reflect(view, normal)).rgb;
+    float fresnel = pow(1.0 + dot(view, normal), 4.0);
+    return vec4(color * mix(vec3(1.0, 0.78, 0.45), vec3(1.0), fresnel), 1.0);
+}
+`
+};
+
+const SKY: Sources = {
+    wgsl: `fn mainImage(fragUV : vec2f, fragCoord : vec2f) -> vec4f {
+    // iChannel0 is the Mesh pass, and iChannel1 the cubemap
+    let mesh = textureSample(iChannel0, bilinearSampler, fragUV);
+
+    // Where the camera looks through this pixel
+    let place = fragUV * 2.0 - 1.0;
+    let ray   = vec4f(place.x / iScene.projection[0][0], place.y / iScene.projection[1][1], -1.0, 0.0);
+    let sky   = textureSample(iChannel1, trilinearSampler, (transpose(iScene.view) * ray).xyz).rgb;
+
+    return vec4f(mix(sky, mesh.rgb, mesh.a), 1.0);
+}
+`,
+    glsl: `vec4 mainImage(vec2 fragUV, vec2 fragCoord) {
+    // iChannel0 is the Mesh pass, and iChannel1 the cubemap
+    vec4 mesh = texture(iChannel0, fragUV);
+
+    // Where the camera looks through this pixel
+    vec2 place = fragUV * 2.0 - 1.0;
+    vec4 ray   = vec4(place.x / iScene.projection[0][0], place.y / iScene.projection[1][1], -1.0, 0.0);
+    vec3 sky   = texture(iChannel1, (transpose(iScene.view) * ray).xyz).rgb;
+
+    return vec4(mix(sky, mesh.rgb, mesh.a), 1.0);
+}
+`
+};
+
+const STARTERS: Record<PassType, Sources> = { common: COMMON, buffer: BUFFER, compute: COMPUTE, mesh: MESH, image: IMAGE };
 
 export function createPass(type: PassType, name: string, language: Language, options: { code?: Sources; channels?: Channel[]; model?: ModelName } = {}): Pass {
     const channels = emptyChannels();
@@ -183,21 +423,35 @@ export function createPass(type: PassType, name: string, language: Language, opt
 
 const from = (pass: Pass): Channel => ({ kind: 'pass', passId: pass.id });
 
-export const TEMPLATES = {
+/** From the library: Electronebulae, and St. Peter's Basilica. */
+const SONG: Channel = { kind: 'sound', asset: '6967e88c0004dddbf7f1' };
+const PLACE: Channel = { kind: 'cubemap', asset: '68e1169e00182203c9b3' };
+
+export interface Template {
+    title: string;
+    description: string;
+    /** The only language that can run it. */
+    only?: Language;
+    build: (language: Language) => Pass[];
+}
+
+export type TemplateId = 'fullscreen' | 'mesh' | 'post' | 'feedback' | 'compute' | 'sound' | 'keyboard' | 'cubemap';
+
+export const TEMPLATES: Record<TemplateId, Template> = {
     fullscreen: {
         title: 'Fullscreen',
         description: 'One Image pass over the whole canvas',
-        build: (language: Language) => [createPass('image', 'Image', language)]
+        build: (language) => [createPass('image', 'Image', language)]
     },
     mesh: {
         title: 'Mesh',
         description: 'A model with its own vertex and fragment code',
-        build: (language: Language) => [createPass('mesh', 'Mesh', language)]
+        build: (language) => [createPass('mesh', 'Mesh', language)]
     },
     post: {
         title: 'Mesh + post-process',
         description: 'A model, then an Image pass on top',
-        build: (language: Language) => {
+        build: (language) => {
             const mesh = createPass('mesh', 'Mesh', language);
             return [createPass('common', 'Common', language), mesh, createPass('image', 'Image', language, { code: POST, channels: [from(mesh)] })];
         }
@@ -205,15 +459,46 @@ export const TEMPLATES = {
     feedback: {
         title: 'Feedback',
         description: 'A Buffer that reads its previous frame',
-        build: (language: Language) => {
+        build: (language) => {
             const buffer = createPass('buffer', 'Buffer', language, { code: TRAILS });
             buffer.channels[0] = from(buffer);
             return [buffer, createPass('image', 'Image', language, { code: SHOW_BUFFER, channels: [from(buffer)] })];
         }
+    },
+    compute: {
+        title: 'Compute',
+        description: 'Thousands of particles, with memory of their own',
+        only: 'wgsl',
+        build: (language) => {
+            const particles = createPass('compute', 'Particles', language, { code: PARTICLES });
+            const image = createPass('image', 'Image', language, { code: GLOW, channels: [from(particles)] });
+            image.channels[1] = from(image);
+            return [particles, image];
+        }
+    },
+    sound: {
+        title: 'Sound',
+        description: 'A picture that moves with a song',
+        build: (language) => [createPass('image', 'Image', language, { code: SPECTRUM, channels: [SONG] })]
+    },
+    keyboard: {
+        title: 'Keyboard',
+        description: 'A ball to move with the arrows',
+        build: (language) => {
+            const state = createPass('buffer', 'State', language, { code: MOVE });
+            state.channels = [from(state), { kind: 'keyboard' }, null, null];
+            return [state, createPass('image', 'Image', language, { code: BALL, channels: [from(state), { kind: 'keyboard' }] })];
+        }
+    },
+    cubemap: {
+        title: 'Cubemap',
+        description: 'A place all around, and a model that reflects it',
+        build: (language) => {
+            const mesh = createPass('mesh', 'Mesh', language, { code: MIRROR, channels: [PLACE] });
+            return [mesh, createPass('image', 'Image', language, { code: SKY, channels: [from(mesh), PLACE] })];
+        }
     }
-} satisfies Record<string, { title: string; description: string; build: (language: Language) => Pass[] }>;
-
-export type TemplateId = keyof typeof TEMPLATES;
+};
 
 export function createProject(template: TemplateId, language: Language, name = 'Untitled shader'): Project {
     return { version: 2, id: createId(), name, language, passes: TEMPLATES[template].build(language), updatedAt: Date.now() };

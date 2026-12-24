@@ -6,7 +6,8 @@ import { EMPTY_VALUE, recorder, valueTypes, type InspectionCode, type Inspection
 const HEADER = `#version 300 es
 precision highp float;
 precision highp int;
-precision highp sampler2D;`;
+precision highp sampler2D;
+precision highp samplerCube;`;
 
 const PRELUDE = `struct MouseData {
     vec2 pos;
@@ -30,8 +31,16 @@ uniform int iRefreshRate;
 uniform vec2 iResolution;
 uniform vec4 iDate;
 uniform MouseData iMouse;
-uniform SceneData iScene;
-${Array.from({ length: MAX_CHANNELS }, (_, i) => `uniform sampler2D iChannel${i};`).join('\n')}`;
+uniform SceneData iScene;`;
+
+const channels = (pass: Pass) => Array.from({ length: MAX_CHANNELS }, (_, i) => `uniform sampler${pass.channels[i]?.kind === 'cubemap' ? 'Cube' : '2D'} iChannel${i};`).join('\n');
+
+const KEYBOARD: Record<string, number> = { keyDown: 0, keyPressed: 1, keyState: 2 };
+/** Unless the code already has its own. */
+const keyboard = (pass: Pass, user: SourcePart[]) =>
+    pass.channels.some((channel) => channel?.kind === 'keyboard')
+        ? Object.entries(KEYBOARD).filter(([name]) => !user.some(({ text }) => new RegExp(`\\bfloat\\s+${name}\\s*\\(`).test(text))).map(([name, row]) => `float ${name}(sampler2D keys, int code) { return texelFetch(keys, ivec2(code, ${row}), 0).x; }`).join('\n')
+        : '';
 
 const UNIFORM_TYPES: Record<UniformType, string> = { float: 'float', int: 'int', bool: 'bool', vec2: 'vec2', vec3: 'vec3', vec4: 'vec4', color: 'vec3' };
 const customUniforms = ({ uniforms = [], aliases = '' }: ResolvedPass) => [...uniforms.map(({ name, type }) => `uniform ${UNIFORM_TYPES[type]} ${name};`), aliases].join('\n');
@@ -150,7 +159,7 @@ const userParts = ({ pass, common }: InspectionCode): SourcePart[] => [
 ];
 
 function engineParts(pass: Pass, user: SourcePart[]): SourcePart[] {
-    const parts = [HEADER, PRELUDE, customUniforms(pass)];
+    const parts = [HEADER, PRELUDE, channels(pass), customUniforms(pass), keyboard(pass, user)];
     if (pass.type === 'mesh') {
         parts.push(VERTEX_INPUT);
         if (!user.some(({ text }) => declaresVaryings(text))) parts.push(VARYINGS);

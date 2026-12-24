@@ -13,23 +13,23 @@ export const VOCABULARY: Record<Language, { keywords: string[]; types: string[];
     wgsl: {
         keywords: words(`alias break case const const_assert continue continuing default diagnostic discard else enable false fn for if let loop override
             return struct switch true var while`),
-        types: words(`array atomic bool f16 f32 i32 u32 ptr sampler texture_2d MouseData SceneData VertexInput Varyings
+        types: words(`array atomic bool f16 f32 i32 u32 ptr sampler texture_2d texture_cube MouseData SceneData VertexInput Varyings
             vec2 vec3 vec4 vec2f vec3f vec4f vec2i vec3i vec4i vec2u vec3u vec4u
             mat2x2f mat2x3f mat2x4f mat3x2f mat3x3f mat3x4f mat4x2f mat4x3f mat4x4f`),
         functions: [
             ...SHARED_FUNCTIONS,
-            ...words(`all any arrayLength atan2 dpdx dpdy faceForward fma modf saturate select textureDimensions textureLoad textureSample textureSampleGrad
-                textureSampleLevel nearestSampler bilinearSampler trilinearSampler nearestRepeatSampler bilinearRepeatSampler trilinearRepeatSampler`)
+            ...words(`all any arrayLength atan2 atomicAdd atomicLoad atomicMax atomicMin atomicStore dpdx dpdy faceForward fma keyDown keyPressed keyState storageBarrier modf saturate select textureDimensions textureLoad textureSample textureSampleGrad
+                textureSampleLevel textureStore workgroupBarrier nearestSampler bilinearSampler trilinearSampler nearestRepeatSampler bilinearRepeatSampler trilinearRepeatSampler`)
         ]
     },
     glsl: {
         keywords: words(`break case const continue default discard do else false flat for highp if in inout lowp mediump out precision return struct switch
             true uniform while`),
-        types: words(`bool float int uint void sampler2D MouseData SceneData VertexInput Varyings vec2 vec3 vec4 ivec2 ivec3 ivec4 uvec2 uvec3 uvec4
+        types: words(`bool float int uint void sampler2D samplerCube MouseData SceneData VertexInput Varyings vec2 vec3 vec4 ivec2 ivec3 ivec4 uvec2 uvec3 uvec4
             bvec2 bvec3 bvec4 mat2 mat3 mat4 mat2x3 mat2x4 mat3x2 mat3x4 mat4x2 mat4x3`),
         functions: [
             ...SHARED_FUNCTIONS.filter((name) => name !== 'inverseSqrt'),
-            ...words('all any dFdx dFdy equal faceforward greaterThan inverse inversesqrt lessThan mod modf not texelFetch texture textureGrad textureLod textureSize')
+            ...words('all any dFdx dFdy equal faceforward greaterThan inverse inversesqrt keyDown keyPressed keyState lessThan mod modf not texelFetch texture textureGrad textureLod textureSize')
         ]
     }
 };

@@ -2,7 +2,7 @@ import { StateField, type EditorState, type Extension } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
 import { imageUrl } from '@/data/images';
 import { editValue, readDeclarations, type ValueDeclaration } from '@/format/declarations';
-import type { Language } from '@/format/project';
+import type { Language, TextureChannel } from '@/format/project';
 import { fromHex, toHex } from '@/lib/color';
 
 /** A control next to each uniform that the code declares, which writes its value in the code. */
@@ -71,20 +71,19 @@ class ValueWidget extends WidgetType {
                 box.append(slider);
             });
         }
-        this.show(box, view.state.readOnly);
+        this.show(box);
         return box;
     }
 
-    override updateDOM(box: HTMLElement, view: EditorView) {
+    override updateDOM(box: HTMLElement) {
         if (box.dataset.shape !== this.shape) return false;
-        this.show(box, view.state.readOnly);
+        this.show(box);
         return true;
     }
 
-    private show(box: HTMLElement, disabled: boolean) {
+    private show(box: HTMLElement) {
         const { type, value, min, max, step } = this.declaration.uniform;
         box.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select').forEach((element, i) => {
-            element.disabled = disabled;
             if (element instanceof HTMLInputElement && element.type === 'range') {
                 Object.assign(element, { min: String(min), max: String(max), step: String(step ?? ((max - min) / 1000 || 0.001)) });
             }
@@ -126,7 +125,8 @@ function decorate(state: EditorState, language: Language): DecorationSet {
     return Decoration.set(
         readDeclarations(state.doc.toString(), language).flatMap((declaration) => {
             if (declaration.kind === 'broken') return [];
-            const widget = declaration.kind === 'value' ? new ValueWidget(declaration, language) : new ImageWidget(declaration.channel.asset);
+            if (declaration.kind === 'image' && declaration.channel.kind !== 'texture') return [];
+            const widget = declaration.kind === 'value' ? new ValueWidget(declaration, language) : new ImageWidget((declaration.channel as TextureChannel).asset);
             return [Decoration.widget({ widget, side: 1 }).range(declaration.end)];
         })
     );
@@ -142,7 +142,6 @@ const theme = EditorView.theme({
     '.cm-control input[type=color]::-webkit-color-swatch': { border: 'none' },
     '.cm-control select': { height: '18px', fontFamily: 'var(--font-sans)', fontSize: '11px', color: 'var(--foreground)', backgroundColor: 'var(--secondary)', border: '1px solid var(--border)', borderRadius: '4px' },
     '.cm-control :focus-visible': { outline: '2px solid var(--ring)', outlineOffset: '1px' },
-    '.cm-control :disabled': { cursor: 'not-allowed', opacity: '0.6' },
     '.cm-control img': { width: '28px', height: '18px', objectFit: 'cover', borderRadius: '4px', border: '1px solid var(--border)' }
 });
 

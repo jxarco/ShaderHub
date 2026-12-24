@@ -68,26 +68,27 @@ src/
 
 ### Motor
 - [x] Pases Image, Buffer (con feedback) y Common
-- [ ] Pase Compute
+- [x] Pase Compute (solo WGSL: WebGL no tiene)
 - [x] Uniforms por defecto: `iTime`, `iTimeDelta`, `iFrame`, `iRefreshRate`, `iResolution`, `iDate`, `iMouse`
 - [x] Uniforms propios: números, enteros con opciones, interruptores, vectores y color, con rango. Se declaran en el código, con su valor en el comentario, y el control sale en la propia línea
 - [x] Preprocesador: `#define` (también multilínea), `#if / #elseif / #else / #endif`
-- [ ] Directivas de compute: `#workgroup_count`, `#dispatch_once`, `#storage`
-- [ ] Storage buffers y texturas de salida en compute
+- [x] Directivas de compute: `#workgroup_count`, `#dispatch_once`, `#storage`
+- [x] Storage buffers, que los demás pases pueden leer, y textura de salida en compute
 - [x] Samplers con nombre en WGSL, como en la v1
 - [x] Tangentes en `VertexInput`, hasta 12 canales y 64 uniforms por pase, y texturas leídas como luz (sRGB)
 - [x] Mipmaps, y filtro y wrap por canal en GLSL (en WGSL se elige el sampler en el código)
 - [ ] Probar el modo de compatibilidad de WebGPU en un equipo sin `core` (escrito, sin probar)
 - [x] Backend WebGL2, con el mismo resultado que WebGPU en las cuatro plantillas
 - [ ] Antialiasing en los pases Mesh
-- [ ] Aviso claro cuando algo no está disponible en WebGL
+- [x] Aviso claro cuando algo no está disponible en WebGL
 
 ### Canales
 - [x] Texturas de la v1, y unas básicas propias: colores planos, rejilla, ruido, degradado y normal plana
 - [ ] Imágenes propias. Ya se guardan en el navegador (IndexedDB) al importar de Unity; falta el botón para subirlas en *Channels*
-- [ ] Cubemaps
-- [ ] Sonido y vídeo, con play, rebobinar y silenciar
-- [ ] Teclado y sus utilidades, en WGSL y GLSL
+- [x] Cubemaps, con mipmaps
+- [ ] Cubemaps a partir de una panorámica o de una URL
+- [x] Sonido y vídeo, con play, rebobinar y silenciar. También micrófono, webcam y URLs
+- [x] Teclado y sus utilidades, en WGSL y GLSL
 - [x] Otros pases como entrada, o el fotograma anterior del propio pase
 
 ### Editor
@@ -96,7 +97,8 @@ src/
 - [x] Autocompletado básico
 - [ ] Biblioteca de snippets (WGSL y GLSL) y valores al pasar el ratón
 - [ ] Plantillas: Main, Texture, Mouse, Animated, Keyboard, Font
-- [x] Sitio reservado en New shader, bloqueado: compute, sonido y vídeo, teclado, cubemap, modelos 3D e imágenes propias
+- [x] Plantillas de compute, sonido, teclado y cubemap
+- [x] Sitio reservado en New shader, bloqueado: modelos 3D e imágenes propias
 - [x] Pausa, reinicio, pantalla completa y FPS
 - [x] Ver un pase concreto
 - [ ] Exportar a GIF, PNG y WebM
@@ -128,16 +130,16 @@ Hecho:
 - [x] Explorar con búsqueda, filtros y orden, leyendo de Appwrite
 - [x] Abrir shaders de la v1: se copian al editarlos, y funcionan los enlaces antiguos `/view/:id`
 
-### Shaders de la v1 que aún no funcionan
-41 de los 51 públicos se ejecutan. De los otros 10 se ve el código y la imagen guardada:
-- [ ] Compute (4): Jiggle bones, Glass Blur, SDF Raymarching y Path Tracer
-- [ ] Sonido (3)
-- [ ] Teclado (1), vídeo (1) y cubemap (1)
+### Shaders de la v1
+- [x] Los 51 públicos se ejecutan
 
 ### Diferencias con la v1 al importar shaders
 - Se ven siempre en 16:9, como en la v1; los shaders nuevos llenan el hueco.
 - `fragCoord` ya no lleva medio píxel de más. En la v1 el primer píxel era 1.0; ahora es 0.5, como en Shadertoy.
 - `iMouse` va en píxeles reales del canvas. La v1 mezclaba píxeles de CSS y del canvas, así que en pantallas retina no coincidían.
+- Los cubemaps importados se ven del revés, como en la v1, porque sus shaders lo compensan. En los nuevos el cielo está arriba.
+- Teclado: la fila 1 es la pulsación y la 2 el interruptor, como dicen los docs de la v1 y Shadertoy. El código de la v1 las tenía cambiadas.
+- El storage de compute es uno solo. La v1 tenía dos y los alternaba en cada frame.
 
 ---
 
@@ -205,7 +207,7 @@ Hecho desde cero en `src/format/unity/`, sin reutilizar el código de `unity-to-
 4. ~~**Debug visual** sobre ese prototipo.~~
    *Listo cuando:* pones el cursor en `normal` y la ves sobre el modelo.
 5. ~~**Pantalla de inicio y primeras lecciones**, para comprobar que motor y editor se pueden incrustar.~~
-6. **Paridad.** Hecho: lectura de shaders v1, texturas, uniforms propios y preprocesador (41 de 51 funcionan). Falta: compute, sonido, vídeo, teclado y cubemaps.
+6. ~~**Paridad** al ejecutar shaders~~: los 51 públicos de la v1 funcionan.
 7. **Comunidad.** Hecho: explorar, perfiles, comentarios (solo lectura) y previews en vivo. También entrar con las cuentas de la v1. También docs y changelog. Falta: crear cuentas y guardar.
 8. **Unity** y modelos propios. Hecho: importar Shader Graph. Falta: modelos.
 9. **Cambio:** v2 sustituye a v1 y se retira `legacy/`.

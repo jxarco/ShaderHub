@@ -1,10 +1,12 @@
-import { isDrawable, MAX_UNIFORMS, type Channel, type ModelName, type Pass, type Project } from '@/format/project';
+import { isDrawable, MAX_CHANNELS, MAX_UNIFORMS, type Channel, type ModelName, type Pass, type Project } from '@/format/project';
 import { dedupe, locate } from '../compose';
 import { createGeometry, VERTEX_FLOATS } from '../geometry';
 import { CHECKER_CELL, EMPTY_VALUE, INSPECT_MODES, isEmptyValue, recorder, valueTypes, type InspectionRequest, type InspectMode, type ValueType } from '../inspect';
+import { inputKey, type InputFrame } from '../inputs';
 import { TextureLibrary, type TextureUrl } from '../textures';
 import { UnsupportedError, type Backend, type Diagnostic, type FrameState, type InspectionResult } from '../types';
-import { CHANNELS, composeInspection, composeWgsl, CUSTOM_UNIFORMS, DOWNSAMPLE, FIRST_CHANNEL, FIRST_SAMPLER, PRESENT, PRESENT_INSPECTION, SAMPLERS, UNIFORM_SLOT, UNIFORMS, type WgslSource } from './source';
+import type { EntryPoint, Storage } from './compute';
+import { composeInspection, composeWgsl, CUSTOM_UNIFORMS, DOWNSAMPLE, FIRST_CHANNEL, FIRST_SAMPLER, PRESENT, PRESENT_INSPECTION, SAMPLERS, SCREEN, UNIFORM_SLOT, UNIFORMS, type Size, type WgslModule, type WgslSource } from './source';
 
 const PASS_FORMAT: GPUTextureFormat = 'rgba16float';
 const IMAGE_FORMAT: GPUTextureFormat = 'rgba8unorm';
@@ -14,13 +16,26 @@ const DEPTH_FORMAT: GPUTextureFormat = 'depth24plus';
 /** Full precision, so what you read is what the shader computed. */
 const INSPECTION_FORMAT: GPUTextureFormat = 'rgba32float';
 
+/** Runs the code of a pass, with what it needs to know to give it its resources. */
+interface Program {
+    /** By channel. The pass can already have others, while its new code does not compile. */
+    cubes: boolean[];
+    layout: GPUBindGroupLayout;
+    storages: Storage[];
+    storageLayout: GPUBindGroupLayout | null;
+    render: GPURenderPipeline | null;
+    compute: { entry: EntryPoint; pipeline: GPUComputePipeline }[];
+}
+
 interface PassState {
     pass: Pass;
     /** Source of the last compile attempt, to skip passes that did not change. */
     attempted: string;
     diagnostics: Diagnostic[];
-    pipeline: GPURenderPipeline | null;
-    /** Names of the uniforms of that pipeline, in order. */
+    program: Program | null;
+    /** Functions that only run once, and already did. */
+    done: Set<string>;
+    /** Names of the uniforms of that program, in order. */
     uniformNames: string[];
     uniforms: GPUBuffer;
     targets: [GPUTexture, GPUTexture] | null;
@@ -37,7 +52,7 @@ interface MeshBuffers {
 
 interface Inspection {
     passId: string;
-    pipeline: GPURenderPipeline;
+    program: Program;
     type: ValueType;
 }
 
@@ -48,7 +63,9 @@ export class WebGPUBackend implements Backend {
         const adapter = (await navigator.gpu?.requestAdapter()) ?? (await navigator.gpu?.requestAdapter({ featureLevel: 'compatibility' }));
         const context = adapter && canvas.getContext('webgpu');
         if (!adapter || !context) throw new UnsupportedError('This browser cannot run WebGPU.');
-        const device = await adapter.requestDevice();
+        // Storage can be as big as the canvas, which is more than what every device has to offer
+        const { maxBufferSize, maxStorageBufferBindingSize } = adapter.limits;
+        const device = await adapter.requestDevice({ requiredLimits: { maxBufferSize, maxStorageBufferBindingSize } });
         void device.lost.then(({ reason, message }) => {
             if (reason !== 'destroyed') onLost(message);
         });
@@ -56,13 +73,15 @@ export class WebGPUBackend implements Backend {
     }
 
     private readonly format = navigator.gpu.getPreferredCanvasFormat();
-    private readonly layout: GPUBindGroupLayout;
-    private readonly pipelineLayout: GPUPipelineLayout;
+    private readonly layouts = new Map<string, GPUBindGroupLayout>();
     private readonly presentPipeline: GPURenderPipeline;
     private readonly uniforms: GPUBuffer;
     private readonly uniformData = new ArrayBuffer(UNIFORM_SLOT * (UNIFORMS.length + 1));
     private readonly samplers: GPUSampler[];
     private readonly empty: GPUTextureView;
+    private readonly emptyCube: GPUTextureView;
+    private readonly inputs = new Map<string, { texture: GPUTexture; view: GPUTextureView }>();
+    private readonly storages = new Map<string, GPUBuffer>();
     private readonly textures: TextureLibrary<GPUTextureView>;
     private readonly downsamplePipeline: GPURenderPipeline;
     private readonly linearDownsamplePipeline: GPURenderPipeline;
@@ -87,16 +106,6 @@ export class WebGPUBackend implements Backend {
     ) {
         context.configure({ device, format: this.format, alphaMode: 'opaque' });
 
-        const visibility = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT;
-        this.layout = device.createBindGroupLayout({
-            entries: [
-                ...UNIFORMS.map((_, binding) => ({ binding, visibility, buffer: {} })),
-                ...CHANNELS.map((_, i) => ({ binding: FIRST_CHANNEL + i, visibility, texture: {} })),
-                ...SAMPLERS.map((_, i) => ({ binding: FIRST_SAMPLER + i, visibility, sampler: {} })),
-                { binding: CUSTOM_UNIFORMS, visibility, buffer: {} }
-            ]
-        });
-        this.pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [this.layout] });
         this.uniforms = device.createBuffer({ size: this.uniformData.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
 
         this.samplers = (['clamp-to-edge', 'repeat'] as const).flatMap((wrap) => {
@@ -109,6 +118,7 @@ export class WebGPUBackend implements Backend {
         });
         // What an unconnected channel reads: transparent black
         this.empty = device.createTexture({ size: [1, 1], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING }).createView();
+        this.emptyCube = device.createTexture({ size: [1, 1, 6], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING }).createView({ dimension: 'cube' });
 
         const module = device.createShaderModule({ code: PRESENT });
         this.presentPipeline = device.createRenderPipeline({ layout: 'auto', vertex: { module }, fragment: { module, targets: [{ format: this.format }] } });
@@ -117,7 +127,7 @@ export class WebGPUBackend implements Backend {
         const downsampleTo = (format: GPUTextureFormat) => device.createRenderPipeline({ layout: 'auto', vertex: { module: downsample }, fragment: { module: downsample, targets: [{ format }] } });
         this.downsamplePipeline = downsampleTo(IMAGE_FORMAT);
         this.linearDownsamplePipeline = downsampleTo(LINEAR_IMAGE_FORMAT);
-        this.textures = new TextureLibrary(textureUrl, (bitmap, linear) => this.uploadImage(bitmap, linear));
+        this.textures = new TextureLibrary(textureUrl, { image: (bitmap, linear) => this.uploadImages([bitmap], linear), cubemap: (faces) => this.uploadImages(faces, false) });
 
         const inspectionModule = device.createShaderModule({ code: PRESENT_INSPECTION });
         this.inspectionPipeline = device.createRenderPipeline({
@@ -144,7 +154,7 @@ export class WebGPUBackend implements Backend {
             let state = this.states.get(pass.id);
             if (!state) {
                 const uniforms = this.device.createBuffer({ size: MAX_UNIFORMS * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-                state = { pass, attempted: '', diagnostics: [], pipeline: null, uniformNames: [], uniforms, targets: null, views: null, front: 0 };
+                state = { pass, attempted: '', diagnostics: [], program: null, done: new Set(), uniformNames: [], uniforms, targets: null, views: null, front: 0 };
                 this.states.set(pass.id, state);
                 this.allocate(state);
             }
@@ -155,16 +165,19 @@ export class WebGPUBackend implements Backend {
         const loading = this.textures.load(passes);
         await Promise.all(
             this.order.map(async (state) => {
-                const source = composeWgsl(state.pass, common);
+                const source = composeWgsl(state.pass, common, this.size);
                 if (source.code === state.attempted) return;
                 const uniformNames = (state.pass.uniforms ?? []).map(({ name }) => name);
                 const result = await this.compile(state.pass, source);
                 if (revision !== this.revision) return;
                 state.attempted = source.code;
                 state.diagnostics = result.diagnostics;
-                if (result.pipeline) Object.assign(state, { pipeline: result.pipeline, uniformNames });
+                if (!result.program) return;
+                Object.assign(state, { program: result.program, uniformNames, done: new Set() });
+                if (result.program.compute.some(({ entry }) => entry.once)) this.clearStorages(result.program.storages);
             })
         );
+        if (revision === this.revision) this.allocateStorages();
         onCompiled();
         const missing = await loading;
         return dedupe([...this.order.flatMap((state) => state.diagnostics), ...missing]);
@@ -177,47 +190,69 @@ export class WebGPUBackend implements Backend {
         }
     }
 
-    private uploadImage(bitmap: ImageBitmap, linear: boolean): GPUTextureView {
+    private get size(): Size {
+        return { width: this.width, height: this.height };
+    }
+
+    setInput(key: string, { width, height, source }: InputFrame) {
+        const { device } = this;
+        let input = this.inputs.get(key);
+        if (!input || input.texture.width !== width || input.texture.height !== height) {
+            input?.texture.destroy();
+            const texture = device.createTexture({ size: [width, height], format: IMAGE_FORMAT, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
+            input = { texture, view: texture.createView() };
+            this.inputs.set(key, input);
+        }
+        if (source instanceof HTMLVideoElement) device.queue.copyExternalImageToTexture({ source, flipY: true }, { texture: input.texture }, [width, height]);
+        else device.queue.writeTexture({ texture: input.texture }, source as Uint8Array<ArrayBuffer>, { bytesPerRow: width * 4 }, [width, height]);
+    }
+
+    /** One image, or the six faces of a cubemap. */
+    private uploadImages(bitmaps: ImageBitmap[], linear: boolean): GPUTextureView {
         const { device } = this;
         const format = linear ? LINEAR_IMAGE_FORMAT : IMAGE_FORMAT;
-        const { width, height } = bitmap;
+        const [{ width, height }] = bitmaps;
         const texture = device.createTexture({
-            size: [width, height],
+            size: [width, height, bitmaps.length],
             format,
             mipLevelCount: Math.floor(Math.log2(Math.max(width, height))) + 1,
             usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT
         });
-        device.queue.copyExternalImageToTexture({ source: bitmap }, { texture }, [width, height]);
+        bitmaps.forEach((source, layer) => device.queue.copyExternalImageToTexture({ source }, { texture, origin: [0, 0, layer] }, [width, height]));
 
         const pipeline = linear ? this.linearDownsamplePipeline : this.downsamplePipeline;
         const encoder = device.createCommandEncoder();
-        const level = (baseMipLevel: number) => texture.createView({ baseMipLevel, mipLevelCount: 1 });
-        for (let i = 1; i < texture.mipLevelCount; i++) {
-            const pass = encoder.beginRenderPass({ colorAttachments: [{ view: level(i), loadOp: 'clear', storeOp: 'store' }] });
-            pass.setPipeline(pipeline);
-            pass.setBindGroup(0, device.createBindGroup({
-                layout: pipeline.getBindGroupLayout(0),
-                entries: [
-                    { binding: 0, resource: level(i - 1) },
-                    { binding: 1, resource: this.samplers[1] }
-                ]
-            }));
-            pass.draw(3);
-            pass.end();
+        const level = (baseMipLevel: number, baseArrayLayer: number) => texture.createView({ dimension: '2d', baseMipLevel, mipLevelCount: 1, baseArrayLayer, arrayLayerCount: 1 });
+        for (let layer = 0; layer < bitmaps.length; layer++) {
+            for (let i = 1; i < texture.mipLevelCount; i++) {
+                const pass = encoder.beginRenderPass({ colorAttachments: [{ view: level(i, layer), loadOp: 'clear', storeOp: 'store' }] });
+                pass.setPipeline(pipeline);
+                pass.setBindGroup(0, device.createBindGroup({
+                    layout: pipeline.getBindGroupLayout(0),
+                    entries: [
+                        { binding: 0, resource: level(i - 1, layer) },
+                        { binding: 1, resource: this.samplers[1] }
+                    ]
+                }));
+                pass.draw(3);
+                pass.end();
+            }
         }
         device.queue.submit([encoder.finish()]);
-        return texture.createView();
+        return texture.createView({ dimension: bitmaps.length === 6 ? 'cube' : '2d' });
     }
 
-    private async compile(pass: Pass, source: WgslSource): Promise<{ pipeline: GPURenderPipeline | null; diagnostics: Diagnostic[] }> {
-        if (source.diagnostics.length) return { pipeline: null, diagnostics: source.diagnostics };
+    private async compile(pass: Pass, source: WgslSource): Promise<{ program: Program | null; diagnostics: Diagnostic[] }> {
+        if (source.diagnostics.length) return { program: null, diagnostics: source.diagnostics };
         const { module, errors } = await this.createModule(source.code);
         const diagnostics = errors.map(({ lineNum, linePos, message }) => locate(source, pass.id, lineNum, linePos, message));
-        if (diagnostics.length) return { pipeline: null, diagnostics };
+        const limit = this.device.limits.maxStorageBufferBindingSize;
+        for (const { name, size, passId, line } of source.storages) if (size > limit) diagnostics.push({ passId, line, column: 1, message: `${name} needs ${Math.ceil(size / 2 ** 20)} MB, and this device allows ${Math.floor(limit / 2 ** 20)}` });
+        if (diagnostics.length) return { program: null, diagnostics };
         try {
-            return { pipeline: await this.createPipeline(pass, module, PASS_FORMAT), diagnostics: [] };
+            return { program: await this.createProgram(pass, source, module, PASS_FORMAT), diagnostics: [] };
         } catch (error) {
-            return { pipeline: null, diagnostics: [{ passId: pass.id, line: 1, column: 1, message: error instanceof Error ? error.message : String(error) }] };
+            return { program: null, diagnostics: [{ passId: pass.id, line: 1, column: 1, message: error instanceof Error ? error.message : String(error) }] };
         }
     }
 
@@ -229,11 +264,65 @@ export class WebGPUBackend implements Backend {
         return { module, errors: info.messages.filter(({ type }) => type === 'error') };
     }
 
-    private createPipeline(pass: Pass, module: GPUShaderModule, format: GPUTextureFormat): Promise<GPURenderPipeline> {
+    private layout(key: string, create: () => GPUBindGroupLayoutEntry[]): GPUBindGroupLayout {
+        let layout = this.layouts.get(key);
+        if (!layout) {
+            layout = this.device.createBindGroupLayout({ entries: create() });
+            this.layouts.set(key, layout);
+        }
+        return layout;
+    }
+
+    private async createProgram(pass: Pass, { cubes, storages, entries }: WgslModule, module: GPUShaderModule, format: GPUTextureFormat): Promise<Program> {
+        const compute = pass.type === 'compute';
+        const visibility = compute ? GPUShaderStage.COMPUTE : GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT;
+        const layout = this.layout(`${pass.type === 'compute'} ${cubes.join()}`, () => [
+            ...UNIFORMS.map((_, binding) => ({ binding, visibility, buffer: {} })),
+            ...cubes.map((cube, i) => ({ binding: FIRST_CHANNEL + i, visibility, texture: { viewDimension: cube ? ('cube' as const) : ('2d' as const) } })),
+            ...SAMPLERS.map((_, i) => ({ binding: FIRST_SAMPLER + i, visibility, sampler: {} })),
+            { binding: CUSTOM_UNIFORMS, visibility, buffer: {} },
+            ...(compute ? [{ binding: SCREEN, visibility, storageTexture: { access: 'write-only' as const, format: PASS_FORMAT } }] : [])
+        ]);
+        const storageLayout = storages.length
+            ? this.layout(`storage ${compute} ${storages.length}`, () => storages.map((_, binding) => ({ binding, visibility, buffer: { type: compute ? 'storage' : 'read-only-storage' } })))
+            : null;
+        const program = { cubes, layout, storages, storageLayout };
+        const pipelineLayout = this.device.createPipelineLayout({ bindGroupLayouts: storageLayout ? [layout, storageLayout] : [layout] });
+        if (!compute) return { ...program, render: await this.createPipeline(pass, module, pipelineLayout, format), compute: [] };
+        const pipelines = entries.map(async (entry) => ({
+            entry,
+            pipeline: await this.device.createComputePipelineAsync({ label: `${pass.name} ${entry.name}`, layout: pipelineLayout, compute: { module, entryPoint: entry.name } })
+        }));
+        return { ...program, render: null, compute: await Promise.all(pipelines) };
+    }
+
+    /** Makes room for what the programs keep, and forgets what nobody uses. */
+    private allocateStorages() {
+        const sizes = new Map<string, number>();
+        for (const { program } of this.order) for (const { name, size } of program?.storages ?? []) sizes.set(name, Math.max(size, sizes.get(name) ?? 0));
+        for (const [name, buffer] of this.storages) {
+            if (buffer.size === sizes.get(name)) continue;
+            buffer.destroy();
+            this.storages.delete(name);
+        }
+        for (const [label, size] of sizes) if (!this.storages.has(label)) this.storages.set(label, this.device.createBuffer({ label, size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST }));
+    }
+
+    /** What runs once expects to find its memory empty. */
+    private clearStorages(storages: Storage[]) {
+        const encoder = this.device.createCommandEncoder();
+        for (const { name } of storages) {
+            const buffer = this.storages.get(name);
+            if (buffer) encoder.clearBuffer(buffer);
+        }
+        this.device.queue.submit([encoder.finish()]);
+    }
+
+    private createPipeline(pass: Pass, module: GPUShaderModule, layout: GPUPipelineLayout, format: GPUTextureFormat): Promise<GPURenderPipeline> {
         const mesh = pass.type === 'mesh';
         return this.device.createRenderPipelineAsync({
             label: pass.name,
-            layout: this.pipelineLayout,
+            layout,
             vertex: {
                 module,
                 buffers: mesh
@@ -268,18 +357,19 @@ export class WebGPUBackend implements Backend {
         for (const variant of request.variants) {
             for (const type of types) {
                 const code = variant(recorder(type));
-                const { module, errors } = await this.createModule(composeInspection(code, request.stage));
+                const source = composeInspection(code, request.stage, this.size);
+                const { module, errors } = await this.createModule(source.code);
                 if (stale()) return 'unsupported';
                 if (errors.length) continue;
-                const pipeline = await this.createPipeline(code.pass, module, INSPECTION_FORMAT);
+                const program = await this.createProgram(code.pass, source, module, INSPECTION_FORMAT);
                 if (stale()) return 'unsupported';
-                this.inspection = { passId: request.passId, pipeline, type };
+                this.inspection = { passId: request.passId, program, type };
                 this.inspectionTarget ??= this.createInspectionTarget();
                 return type;
             }
         }
         const { pass, common } = request.original;
-        const source = composeWgsl(pass, common);
+        const source = composeWgsl(pass, common, this.size);
         const { errors } = await this.createModule(source.code);
         if (stale()) return 'unsupported';
         if (errors.length || source.diagnostics.length) return 'broken';
@@ -306,7 +396,7 @@ export class WebGPUBackend implements Backend {
                 label: state.pass.name,
                 size: [this.width, this.height],
                 format: PASS_FORMAT,
-                usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING
+                usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | (state.pass.type === 'compute' ? GPUTextureUsage.STORAGE_BINDING : 0)
             });
         state.targets = [create(), create()];
         state.views = [state.targets[0].createView(), state.targets[1].createView()];
@@ -324,8 +414,14 @@ export class WebGPUBackend implements Backend {
     }
 
     reset() {
-        // New textures start cleared
-        this.order.forEach((state) => this.allocate(state));
+        // New textures and buffers start cleared
+        this.order.forEach((state) => {
+            this.allocate(state);
+            state.done.clear();
+        });
+        for (const buffer of this.storages.values()) buffer.destroy();
+        this.storages.clear();
+        this.allocateStorages();
     }
 
     private mesh(model: ModelName): MeshBuffers {
@@ -376,28 +472,45 @@ export class WebGPUBackend implements Backend {
         const encoder = this.device.createCommandEncoder();
 
         for (const state of this.order) {
-            const { pass, pipeline, views } = state;
+            const { pass, program, views } = state;
             const { inspection, inspectionTarget } = this;
             const inspected = inspection?.passId === pass.id && inspectionTarget;
             // Before the pass finishes, so both read the same channels
-            if (inspected) this.draw(encoder, pass, inspection.pipeline, inspectionTarget.createView(), EMPTY_VALUE);
-            if (onlyInspection || !pipeline || !views) continue;
+            if (inspected) this.draw(encoder, pass, inspection.program, inspectionTarget.createView(), EMPTY_VALUE);
+            if (onlyInspection || !program || !views) continue;
             const back = state.front === 0 ? 1 : 0;
-            this.draw(encoder, pass, pipeline, views[back], 0);
+            if (program.render) this.draw(encoder, pass, program, views[back], 0);
+            else this.compute(encoder, state, program, views[back]);
             state.front = back;
         }
         this.device.queue.submit([encoder.finish()]);
     }
 
-    private draw(encoder: GPUCommandEncoder, pass: Pass, pipeline: GPURenderPipeline, view: GPUTextureView, clear: number) {
+    private compute(encoder: GPUCommandEncoder, { pass, done }: PassState, program: Program, view: GPUTextureView) {
+        // Like in any other pass, what nobody writes is empty
+        encoder.beginRenderPass({ colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store' }] }).end();
+        const encoded = encoder.beginComputePass({ label: pass.name });
+        this.bind(encoded, pass, program, view);
+        for (const { entry, pipeline } of program.compute) {
+            if (entry.once && done.has(entry.name)) continue;
+            done.add(entry.name);
+            encoded.setPipeline(pipeline);
+            const [x, y] = entry.groupSize;
+            const [countX, countY, countZ] = entry.groups ?? [Math.ceil(this.width / x), Math.ceil(this.height / y), 1];
+            encoded.dispatchWorkgroups(countX, countY, countZ);
+        }
+        encoded.end();
+    }
+
+    private draw(encoder: GPUCommandEncoder, pass: Pass, program: Program, view: GPUTextureView, clear: number) {
         const mesh = pass.type === 'mesh' ? this.mesh(pass.model ?? 'torus') : null;
         const encoded = encoder.beginRenderPass({
             label: pass.name,
             colorAttachments: [{ view, clearValue: [clear, clear, clear, clear], loadOp: 'clear', storeOp: 'store' }],
             depthStencilAttachment: mesh ? { view: this.depth!.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' } : undefined
         });
-        encoded.setPipeline(pipeline);
-        encoded.setBindGroup(0, this.bind(pass));
+        encoded.setPipeline(program.render!);
+        this.bind(encoded, pass, program);
         if (mesh) {
             encoded.setVertexBuffer(0, mesh.vertices);
             encoded.setIndexBuffer(mesh.indices, 'uint32');
@@ -408,22 +521,28 @@ export class WebGPUBackend implements Backend {
         encoded.end();
     }
 
-    private bind(pass: Pass): GPUBindGroup {
-        return this.device.createBindGroup({
-            layout: this.layout,
+    private bind(encoder: GPURenderPassEncoder | GPUComputePassEncoder, pass: Pass, { cubes, layout, storages, storageLayout }: Program, screen?: GPUTextureView) {
+        const { device } = this;
+        const uniforms = device.createBindGroup({
+            layout,
             entries: [
                 ...UNIFORMS.map(({ size }, binding) => ({ binding, resource: { buffer: this.uniforms, offset: binding * UNIFORM_SLOT, size } })),
-                ...CHANNELS.map((_, i) => ({ binding: FIRST_CHANNEL + i, resource: this.source(pass.channels[i] ?? null) ?? this.empty })),
+                ...Array.from({ length: MAX_CHANNELS }, (_, i) => ({ binding: FIRST_CHANNEL + i, resource: this.source(pass.channels[i] ?? null, cubes[i]) })),
                 ...this.samplers.map((resource, i) => ({ binding: FIRST_SAMPLER + i, resource })),
-                { binding: CUSTOM_UNIFORMS, resource: { buffer: this.states.get(pass.id)!.uniforms } }
+                { binding: CUSTOM_UNIFORMS, resource: { buffer: this.states.get(pass.id)!.uniforms } },
+                ...(screen ? [{ binding: SCREEN, resource: screen }] : [])
             ]
         });
+        encoder.setBindGroup(0, uniforms);
+        if (storageLayout) encoder.setBindGroup(1, device.createBindGroup({ layout: storageLayout, entries: storages.map(({ name }, binding) => ({ binding, resource: { buffer: this.storages.get(name)! } })) }));
     }
 
-    /** What a channel reads right now. */
-    private source(channel: Channel): GPUTextureView | undefined {
-        if (!channel) return undefined;
-        return channel.kind === 'texture' ? this.textures.get(channel) : this.finished(channel.passId);
+    /** What a channel reads right now, if it is the kind of texture that the code expects. */
+    private source(channel: Channel, cube: boolean): GPUTextureView {
+        if (cube) return (channel?.kind === 'cubemap' && this.textures.get(channel)) || this.emptyCube;
+        if (!channel || channel.kind === 'cubemap') return this.empty;
+        if (channel.kind === 'texture') return this.textures.get(channel) ?? this.empty;
+        return (channel.kind === 'pass' ? this.finished(channel.passId) : this.inputs.get(inputKey(channel))?.view) ?? this.empty;
     }
 
     private finished(passId: string): GPUTextureView | undefined {

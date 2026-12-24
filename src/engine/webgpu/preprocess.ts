@@ -34,8 +34,11 @@ function expand(text: string, defines: Defines): string {
     return text;
 }
 
-/** Evaluates a condition with the usual precedence. Names that are not defined count as 0. */
-export function evaluate(condition: string, defines: Defines): boolean {
+/** Whether a condition is true. Names that are not defined count as 0. */
+export const evaluate = (condition: string, defines: Defines): boolean => calculate(condition, defines) !== 0;
+
+/** The value of an expression with numbers, with the usual precedence. */
+export function calculate(condition: string, defines: Defines): number {
     const known = condition.replace(/\bdefined\s*(\(\s*(\w+)\s*\)|(\w+))/g, (_, _all, inside: string, alone: string) => (defines.has(inside ?? alone) ? '1' : '0'));
     const tokens = expand(known, defines).match(/\d+\.?\d*|\.\d+|\w+|&&|\|\||[=!<>]=|[<>!()+\-*/%]|\S/g) ?? [];
     let at = 0;
@@ -81,14 +84,15 @@ export function evaluate(condition: string, defines: Defines): boolean {
 
     const result = level(0);
     if (at < tokens.length) throw new Error(`Unexpected ${tokens[at]}`);
-    return result !== 0;
+    return result;
 }
 
 /** Defines from one part reach the next ones, so Common can hold the settings of every pass. */
-export function preprocess(parts: SourcePart[]): { parts: SourcePart[]; diagnostics: Diagnostic[] } {
-    if (!parts.some(({ text }) => text.includes('#'))) return { parts, diagnostics: [] };
+export function preprocess(parts: SourcePart[], given: Record<string, number> = {}): { parts: SourcePart[]; diagnostics: Diagnostic[] } {
+    const names = Object.keys(given);
+    if (!parts.some(({ text }) => text.includes('#') || names.some((name) => text.includes(name)))) return { parts, diagnostics: [] };
 
-    const defines: Defines = new Map();
+    const defines: Defines = new Map(names.map((name) => [name, String(given[name])]));
     const diagnostics: Diagnostic[] = [];
     const result = parts.map(({ text, passId = '' }) => {
         const lines = text.split('\n');

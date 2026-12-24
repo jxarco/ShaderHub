@@ -9,23 +9,15 @@ import type { UnityFile } from '@/format/unity/accepted';
 import { useOpenProject } from '@/hooks/use-open-project';
 import { droppedFiles } from '@/unity/dropped-files';
 
-const ICONS: Record<TemplateId, LucideIcon> = { fullscreen: Monitor, mesh: Box, post: Layers, feedback: RefreshCw };
+const ICONS: Record<TemplateId, LucideIcon> = { fullscreen: Monitor, mesh: Box, post: Layers, feedback: RefreshCw, compute: Cpu, sound: AudioLines, keyboard: Keyboard, cubemap: Globe };
 
 interface Planned {
     title: string;
     description: string;
     Icon: LucideIcon;
-    /** The only language that will have it, when the other one cannot. */
-    only?: Language;
 }
 
-/** Their place is ready. Move each one to TEMPLATES, or give it an action, when the engine can do it. */
-const PLANNED_TEMPLATES: Planned[] = [
-    { title: 'Compute', description: 'Particles, simulations and data of your own', Icon: Cpu, only: 'wgsl' },
-    { title: 'Sound and video', description: 'A picture that moves with a song or a clip', Icon: AudioLines },
-    { title: 'Keyboard', description: 'Something to control with the keys', Icon: Keyboard },
-    { title: 'Cubemap', description: 'A sky all around, and models that reflect it', Icon: Globe }
-];
+/** Their place is ready. Give each one an action when it works. */
 const PLANNED_IMPORTS: Planned[] = [
     { title: '3D model', description: 'A .glb or .gltf file for a Mesh pass', Icon: Boxes },
     { title: 'Your images', description: 'Pictures to read in a channel', Icon: Image }
@@ -58,7 +50,14 @@ export function NewPage() {
             </div>
             <Group title="Start from a template" columns="sm:grid-cols-2">
                 {(Object.keys(TEMPLATES) as TemplateId[]).map((template) => {
-                    const { title, description } = TEMPLATES[template];
+                    const { title, description, only } = TEMPLATES[template];
+                    if (only && only !== language) {
+                        return (
+                            <li key={template} className={`${CARD} border-dashed text-muted-foreground`}>
+                                <CardText title={title} description={description} Icon={ICONS[template]} note={ONLY[only]} />
+                            </li>
+                        );
+                    }
                     return (
                         <li key={template}>
                             <button
@@ -71,9 +70,6 @@ export function NewPage() {
                         </li>
                     );
                 })}
-                {PLANNED_TEMPLATES.map((planned) => (
-                    <PlannedCard key={planned.title} planned={planned} language={language} />
-                ))}
             </Group>
             <Group title="Import" columns="sm:grid-cols-2 lg:grid-cols-3">
                 <li>
@@ -82,7 +78,7 @@ export function NewPage() {
                     </button>
                 </li>
                 {PLANNED_IMPORTS.map((planned) => (
-                    <PlannedCard key={planned.title} planned={planned} language={language} />
+                    <PlannedCard key={planned.title} planned={planned} />
                 ))}
             </Group>
             {importing && (
@@ -106,10 +102,10 @@ function Group({ title, columns, children }: { title: string; columns: string; c
 const ONLY: Record<Language, string> = { wgsl: 'Only in WGSL', glsl: 'Only in GLSL' };
 
 /** Not a button: there is nothing to press yet. */
-function PlannedCard({ planned: { title, description, Icon, only }, language }: { planned: Planned; language: Language }) {
+function PlannedCard({ planned: { title, description, Icon } }: { planned: Planned }) {
     return (
         <li className={`${CARD} border-dashed text-muted-foreground`}>
-            <CardText title={title} description={description} Icon={Icon} note={only && only !== language ? ONLY[only] : undefined} />
+            <CardText title={title} description={description} Icon={Icon} />
             <Soon className="ml-auto flex items-center gap-1.5">
                 <Lock aria-hidden className="size-3" />
             </Soon>
