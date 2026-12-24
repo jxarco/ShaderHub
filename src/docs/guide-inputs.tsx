@@ -318,6 +318,7 @@ function Mouse() {
 }`
                 }}
             </Code>
+            <p>The Mouse template is a grid of eyes that look where you press. The wheel shows more of them.</p>
         </>
     );
 }
@@ -347,6 +348,7 @@ function Textures() {
                     In GLSL the filter and the wrap are options of the channel: linear, nearest or mipmap, and clamp or repeat. Read the texture with <C>texture</C>, or <C>textureLod</C> to choose the mipmap.
                 </p>
             )}
+            <p>The Texture template bends a picture behind ribbed glass. The Text template writes with a font of the library, which also has the distance to the edge of each letter in its alpha, for outlines and glows.</p>
             <Note>
                 To use a picture of your own, put it somewhere with an address: see <a href="#images-by-address" className="underline underline-offset-4 hover:no-underline">Images from an address</a>.
             </Note>

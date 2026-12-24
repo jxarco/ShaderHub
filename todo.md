@@ -105,8 +105,7 @@ src/
 - [x] Biblioteca de snippets en los dos lenguajes, con un dibujo vivo de cada uno. Al escribir el nombre de una función se añade con todo lo que necesita; también desde el panel del editor o en la página `/snippets`
 - [x] Snippets propios: se guardan en el navegador al seleccionar código
 - [ ] Valores al pasar el ratón
-- [ ] Plantillas de la v1 que faltan: Texture, Mouse, Animated y Font
-- [x] Plantillas de compute, sonido, webcam, teclado y cubemap
+- [x] Plantillas de textura, texto, ratón, teclado, sonido, webcam, cubemap y compute. La de Animated de la v1 no vuelve: `iTime` ya sale en casi todas
 - [x] Sitio reservado en New shader, bloqueado: modelos 3D e imágenes propias
 - [x] Pausa, reinicio, pantalla completa y FPS
 - [x] Ajustes en el engranaje de la cabecera, guardados en el navegador: tema, antialiasing, resolución y previews de las tarjetas

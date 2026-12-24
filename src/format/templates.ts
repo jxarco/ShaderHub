@@ -470,6 +470,177 @@ vec4 mainImage(vec2 fragUV, vec2 fragCoord) {
 `
 };
 
+const GLASS: Sources = {
+    wgsl: `var<uniform> ribs : f32;  // 24, [4.0, 80.0]
+var<uniform> bend : f32;  // 4, [0.0, 10.0]
+
+fn mainImage(fragUV : vec2f, fragCoord : vec2f) -> vec4f {
+    // iChannel0 is the picture. It covers the canvas without stretching
+    let size  = vec2f(textureDimensions(iChannel0));
+    let ratio = (iResolution.x / iResolution.y) / (size.x / size.y);
+    var uv    = (fragUV - 0.5) * min(vec2f(ratio, 1.0 / ratio), vec2f(1.0)) * 0.86 + 0.5;
+
+    // Every rib is a lens: from -0.5 to 0.5 across it, it looks further to each side
+    let across = fract(fragUV.x * ribs) - 0.5;
+    let glass  = smoothstep(-0.002, 0.002, sin(iTime * 0.5) * 0.35 + 0.5 - fragUV.x);
+    uv.x += across / ribs * bend * glass;
+
+    let color = textureSampleLevel(iChannel0, bilinearSampler, uv, 0.0).rgb;
+    let shine = pow(abs(across) * 2.0, 6.0) * 0.18 - across * 0.12;
+    return vec4f(color + shine * glass, 1.0);
+}
+`,
+    glsl: `uniform float ribs;  // 24, [4.0, 80.0]
+uniform float bend;  // 4, [0.0, 10.0]
+
+vec4 mainImage(vec2 fragUV, vec2 fragCoord) {
+    // iChannel0 is the picture. It covers the canvas without stretching
+    vec2  size  = vec2(textureSize(iChannel0, 0));
+    float ratio = (iResolution.x / iResolution.y) / (size.x / size.y);
+    vec2  uv    = (fragUV - 0.5) * min(vec2(ratio, 1.0 / ratio), vec2(1.0)) * 0.86 + 0.5;
+
+    // Every rib is a lens: from -0.5 to 0.5 across it, it looks further to each side
+    float across = fract(fragUV.x * ribs) - 0.5;
+    float glass  = smoothstep(-0.002, 0.002, sin(iTime * 0.5) * 0.35 + 0.5 - fragUV.x);
+    uv.x += across / ribs * bend * glass;
+
+    vec3  color = textureLod(iChannel0, uv, 0.0).rgb;
+    float shine = pow(abs(across) * 2.0, 6.0) * 0.18 - across * 0.12;
+    return vec4(color + shine * glass, 1.0);
+}
+`
+};
+
+const LETTERS: Sources = {
+    wgsl: `// iChannel0 is a font, in the order of ASCII: A is 65, a is 97, 0 is 48, and a space is 32
+
+// The distance to the edge of a letter, negative inside. It is drawn in a square from 0 to 1
+fn letter(p : vec2f, code : i32) -> f32 {
+    let inside = clamp(p, vec2f(0.01), vec2f(0.99));
+    let cell   = vec2f(f32(code % 16), f32(15 - code / 16));
+    return textureSampleLevel(iChannel0, bilinearSampler, (cell + inside) / 16.0, 0.0).a - 0.5 + distance(p, inside);
+}
+
+fn mainImage(fragUV : vec2f, fragCoord : vec2f) -> vec4f {
+    const COUNT = 6;
+    var text = array<i32, COUNT>(72, 101, 108, 108, 111, 33); // Hello!
+
+    // Every letter takes half a square, and all of them fit in the canvas
+    let size = min(iResolution.x * 1.7 / f32(COUNT), iResolution.y * 0.7);
+    let p    = (fragCoord - 0.5 * iResolution) / size + vec2f(f32(COUNT) * 0.25, 0.5);
+
+    var d = 10.0;
+    for (var i = 0; i < COUNT; i++) {
+        let jump = 0.06 * sin(iTime * 3.0 - f32(i) * 0.7);
+        d = min(d, letter(p - vec2f(f32(i) * 0.5 - 0.25, jump), text[i]));
+    }
+
+    // Waves of color that leave the letters
+    let hue   = 0.5 + 0.5 * cos(d * 14.0 - iTime * 2.0 + vec3f(0.0, 2.0, 4.0));
+    let waves = smoothstep(0.3, 0.7, 0.5 + 0.5 * sin(d * 60.0 - iTime * 4.0));
+    let color = hue * waves * exp(-4.0 * max(d, 0.0));
+
+    let fill = smoothstep(1.0, -1.0, d * size);
+    return vec4f(mix(color, vec3f(1.0, 0.97, 0.9), fill), 1.0);
+}
+`,
+    glsl: `// iChannel0 is a font, in the order of ASCII: A is 65, a is 97, 0 is 48, and a space is 32
+
+// The distance to the edge of a letter, negative inside. It is drawn in a square from 0 to 1
+float letter(vec2 p, int code) {
+    vec2 inside = clamp(p, vec2(0.01), vec2(0.99));
+    vec2 cell   = vec2(float(code % 16), float(15 - code / 16));
+    return textureLod(iChannel0, (cell + inside) / 16.0, 0.0).a - 0.5 + distance(p, inside);
+}
+
+vec4 mainImage(vec2 fragUV, vec2 fragCoord) {
+    const int COUNT = 6;
+    int text[COUNT] = int[](72, 101, 108, 108, 111, 33); // Hello!
+
+    // Every letter takes half a square, and all of them fit in the canvas
+    float size = min(iResolution.x * 1.7 / float(COUNT), iResolution.y * 0.7);
+    vec2  p    = (fragCoord - 0.5 * iResolution) / size + vec2(float(COUNT) * 0.25, 0.5);
+
+    float d = 10.0;
+    for (int i = 0; i < COUNT; i++) {
+        float jump = 0.06 * sin(iTime * 3.0 - float(i) * 0.7);
+        d = min(d, letter(p - vec2(float(i) * 0.5 - 0.25, jump), text[i]));
+    }
+
+    // Waves of color that leave the letters
+    vec3  hue   = 0.5 + 0.5 * cos(d * 14.0 - iTime * 2.0 + vec3(0.0, 2.0, 4.0));
+    float waves = smoothstep(0.3, 0.7, 0.5 + 0.5 * sin(d * 60.0 - iTime * 4.0));
+    vec3  color = hue * waves * exp(-4.0 * max(d, 0.0));
+
+    float fill = smoothstep(1.0, -1.0, d * size);
+    return vec4(mix(color, vec3(1.0, 0.97, 0.9), fill), 1.0);
+}
+`
+};
+
+const EYES: Sources = {
+    wgsl: `fn random(p : vec2f) -> f32 { return fract(sin(dot(p, vec2f(12.99, 78.23))) * 437.58); }
+
+fn mainImage(fragUV : vec2f, fragCoord : vec2f) -> vec4f {
+    // A grid of eyes, with more or fewer of them when you scroll
+    let rows  = clamp(4.0 - iMouse.scroll * 2.0, 1.0, 20.0);
+    let scale = rows / iResolution.y;
+    let p     = (fragCoord - 0.5 * iResolution) * scale;
+    let id    = floor(p) + 0.5;
+    let eye   = p - id;
+
+    // iMouse.pos is in pixels, like fragCoord, and stays where you left it
+    let toMouse = (iMouse.pos - 0.5 * iResolution) * scale - id;
+    let look    = toMouse * 0.2 / (0.35 + length(toMouse));
+
+    // iMouse.press is -1 when no button is down
+    let pupil = select(0.1, 0.15, iMouse.press >= 0.0);
+
+    // Every eye blinks in its own moment
+    let blink = smoothstep(0.03, 0.0, abs(fract(iTime * 0.2 + random(id)) - 0.5));
+    let lid   = 0.4 * (1.0 - blink) * sqrt(max(1.0 - eye.x * eye.x / 0.16, 0.0));
+
+    let skin = 0.5 + 0.5 * cos(6.283 * random(id + 7.0) * 0.26 + vec3f(0.2, 1.6, 3.4));
+    let iris = 0.5 + 0.5 * cos(6.283 * random(id + 3.0) + vec3f(0.0, 2.0, 4.0));
+
+    var ball = mix(vec3f(0.96), iris * 0.8, smoothstep(scale, -scale, length(eye - look) - 0.2));
+    ball = mix(ball, vec3f(0.03), smoothstep(scale, -scale, length(eye - look) - pupil));
+    ball = mix(ball, vec3f(1.0), smoothstep(scale, -scale, length(eye - look - vec2f(0.06, 0.07)) - 0.035));
+    return vec4f(mix(skin, ball, smoothstep(0.0, 2.0 * scale, lid - abs(eye.y))), 1.0);
+}
+`,
+    glsl: `float random(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 437.58); }
+
+vec4 mainImage(vec2 fragUV, vec2 fragCoord) {
+    // A grid of eyes, with more or fewer of them when you scroll
+    float rows  = clamp(4.0 - iMouse.scroll * 2.0, 1.0, 20.0);
+    float scale = rows / iResolution.y;
+    vec2  p     = (fragCoord - 0.5 * iResolution) * scale;
+    vec2  id    = floor(p) + 0.5;
+    vec2  eye   = p - id;
+
+    // iMouse.pos is in pixels, like fragCoord, and stays where you left it
+    vec2 toMouse = (iMouse.pos - 0.5 * iResolution) * scale - id;
+    vec2 look    = toMouse * 0.2 / (0.35 + length(toMouse));
+
+    // iMouse.press is -1 when no button is down
+    float pupil = iMouse.press >= 0.0 ? 0.15 : 0.1;
+
+    // Every eye blinks in its own moment
+    float blink = smoothstep(0.03, 0.0, abs(fract(iTime * 0.2 + random(id)) - 0.5));
+    float lid   = 0.4 * (1.0 - blink) * sqrt(max(1.0 - eye.x * eye.x / 0.16, 0.0));
+
+    vec3 skin = 0.5 + 0.5 * cos(6.283 * random(id + 7.0) * 0.26 + vec3(0.2, 1.6, 3.4));
+    vec3 iris = 0.5 + 0.5 * cos(6.283 * random(id + 3.0) + vec3(0.0, 2.0, 4.0));
+
+    vec3 ball = mix(vec3(0.96), iris * 0.8, smoothstep(scale, -scale, length(eye - look) - 0.2));
+    ball = mix(ball, vec3(0.03), smoothstep(scale, -scale, length(eye - look) - pupil));
+    ball = mix(ball, vec3(1.0), smoothstep(scale, -scale, length(eye - look - vec2(0.06, 0.07)) - 0.035));
+    return vec4(mix(skin, ball, smoothstep(0.0, 2.0 * scale, lid - abs(eye.y))), 1.0);
+}
+`
+};
+
 const STARTERS: Record<PassType, Sources> = { common: COMMON, buffer: BUFFER, compute: COMPUTE, mesh: MESH, image: IMAGE };
 
 export function createPass(type: PassType, name: string, language: Language, options: { code?: Sources; channels?: Channel[]; model?: ModelName } = {}): Pass {
@@ -482,7 +653,9 @@ export function createPass(type: PassType, name: string, language: Language, opt
 
 const from = (pass: Pass): Channel => ({ kind: 'pass', passId: pass.id });
 
-/** From the library: Electronebulae, and St. Peter's Basilica. */
+/** From the library: Abstract, a font, Electronebulae, and St. Peter's Basilica. */
+const PICTURE: Channel = { kind: 'texture', asset: '68c54339000528758a6a', filter: 'linear', wrap: 'clamp' };
+const FONT: Channel = { kind: 'texture', asset: '69a016f70033957390db', filter: 'linear', wrap: 'clamp' };
 const SONG: Channel = { kind: 'sound', asset: '6967e88c0004dddbf7f1' };
 const PLACE: Channel = { kind: 'cubemap', asset: '68e1169e00182203c9b3' };
 
@@ -494,7 +667,7 @@ export interface Template {
     build: (language: Language) => Pass[];
 }
 
-export type TemplateId = 'fullscreen' | 'mesh' | 'post' | 'feedback' | 'compute' | 'sound' | 'webcam' | 'keyboard' | 'cubemap';
+export type TemplateId = 'fullscreen' | 'mesh' | 'post' | 'feedback' | 'texture' | 'text' | 'mouse' | 'keyboard' | 'sound' | 'webcam' | 'cubemap' | 'compute';
 
 export const TEMPLATES: Record<TemplateId, Template> = {
     fullscreen: {
@@ -524,15 +697,28 @@ export const TEMPLATES: Record<TemplateId, Template> = {
             return [buffer, createPass('image', 'Image', language, { code: SHOW_BUFFER, channels: [from(buffer)] })];
         }
     },
-    compute: {
-        title: 'Compute',
-        description: 'Thousands of particles, with memory of their own',
-        only: 'wgsl',
+    texture: {
+        title: 'Texture',
+        description: 'A picture behind ribbed glass',
+        build: (language) => [createPass('image', 'Image', language, { code: GLASS, channels: [PICTURE] })]
+    },
+    text: {
+        title: 'Text',
+        description: 'Letters with waves of color around them',
+        build: (language) => [createPass('image', 'Image', language, { code: LETTERS, channels: [FONT] })]
+    },
+    mouse: {
+        title: 'Mouse',
+        description: 'Eyes that look where you press',
+        build: (language) => [createPass('image', 'Image', language, { code: EYES })]
+    },
+    keyboard: {
+        title: 'Keyboard',
+        description: 'A ball to move with the arrows',
         build: (language) => {
-            const particles = createPass('compute', 'Particles', language, { code: PARTICLES });
-            const image = createPass('image', 'Image', language, { code: GLOW, channels: [from(particles)] });
-            image.channels[1] = from(image);
-            return [particles, image];
+            const state = createPass('buffer', 'State', language, { code: MOVE });
+            state.channels = [from(state), { kind: 'keyboard' }, null, null];
+            return [state, createPass('image', 'Image', language, { code: BALL, channels: [from(state), { kind: 'keyboard' }] })];
         }
     },
     sound: {
@@ -545,21 +731,23 @@ export const TEMPLATES: Record<TemplateId, Template> = {
         description: 'You, drawn with neon lights',
         build: (language) => [createPass('image', 'Image', language, { code: NEON })]
     },
-    keyboard: {
-        title: 'Keyboard',
-        description: 'A ball to move with the arrows',
-        build: (language) => {
-            const state = createPass('buffer', 'State', language, { code: MOVE });
-            state.channels = [from(state), { kind: 'keyboard' }, null, null];
-            return [state, createPass('image', 'Image', language, { code: BALL, channels: [from(state), { kind: 'keyboard' }] })];
-        }
-    },
     cubemap: {
         title: 'Cubemap',
         description: 'A place all around, and a model that reflects it',
         build: (language) => {
             const mesh = createPass('mesh', 'Mesh', language, { code: MIRROR, channels: [PLACE] });
             return [mesh, createPass('image', 'Image', language, { code: SKY, channels: [from(mesh), PLACE] })];
+        }
+    },
+    compute: {
+        title: 'Compute',
+        description: 'Thousands of particles, with memory of their own',
+        only: 'wgsl',
+        build: (language) => {
+            const particles = createPass('compute', 'Particles', language, { code: PARTICLES });
+            const image = createPass('image', 'Image', language, { code: GLOW, channels: [from(particles)] });
+            image.channels[1] = from(image);
+            return [particles, image];
         }
     }
 };
