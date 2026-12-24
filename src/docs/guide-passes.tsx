@@ -136,6 +136,7 @@ vec4 mainFragment(Varyings i) {
                     [<C>v.position</C>, <C>{vec3}</C>, 'Position in the model'],
                     [<C>v.normal</C>, <C>{vec3}</C>, 'Direction the surface faces'],
                     [<C>v.uv</C>, <C>{vec2}</C>, 'Texture coordinates'],
+                    [<C>v.tangent</C>, <C>{vec4}</C>, 'Direction in which u grows. With the normal, it places normal maps'],
                     [<C>iScene.model</C>, <C>{wgsl ? 'mat4x4f' : 'mat4'}</C>, 'From the model to the world'],
                     [<C>iScene.view</C>, <C>{wgsl ? 'mat4x4f' : 'mat4'}</C>, 'From the world to the camera'],
                     [<C>iScene.projection</C>, <C>{wgsl ? 'mat4x4f' : 'mat4'}</C>, 'From the camera to the screen'],

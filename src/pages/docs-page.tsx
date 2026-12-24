@@ -4,13 +4,14 @@ import { DocsLanguage } from '@/docs/blocks';
 import type { Section } from '@/docs/contents';
 import { DocsLayout } from '@/docs/docs-layout';
 import { COMMUNITY } from '@/docs/guide-community';
+import { IMPORTING } from '@/docs/guide-import';
 import { INPUTS } from '@/docs/guide-inputs';
 import { PASSES } from '@/docs/guide-passes';
 import { START } from '@/docs/guide-start';
 import { TOOLS } from '@/docs/guide-tools';
 import { useLanguage } from '@/hooks/use-language';
 
-const SECTIONS: Section[] = [START, PASSES, INPUTS, TOOLS, COMMUNITY];
+const SECTIONS: Section[] = [START, PASSES, INPUTS, TOOLS, IMPORTING, COMMUNITY];
 
 export function DocsPage() {
     const { language, setLanguage } = useLanguage();

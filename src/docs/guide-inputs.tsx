@@ -18,7 +18,7 @@ export const INPUTS: Section = {
                     <List>
                         <li>The types are a number, two, three or four numbers, and a color.</li>
                         <li>Each one has its own lowest and highest value, and its step.</li>
-                        <li>A pass can have 16. They belong to that pass only.</li>
+                        <li>A pass can have 64. They belong to that pass only.</li>
                     </List>
                 </>
             )
@@ -29,7 +29,7 @@ export const INPUTS: Section = {
             Body: () => (
                 <>
                     <p>
-                        A pass has four channels, from <C>iChannel0</C> to <C>iChannel3</C>. Each one can read another pass or a texture.
+                        A pass has four channels, from <C>iChannel0</C> to <C>iChannel3</C>. Each one can read another pass or a texture. Imported shaders can have more, up to 12.
                     </p>
                     <Code>
                         {{
@@ -151,7 +151,7 @@ function Textures() {
     const wgsl = useDocsLanguage() === 'wgsl';
     return (
         <>
-            <p>Channels can also read the images of the library. All of them have mipmaps, so they stay clean when they get small.</p>
+            <p>Channels can also read the images of the library, and a few basic ones: plain colors, a grid, noise and a flat normal map. All of them have mipmaps, so they stay clean when they get small.</p>
             {wgsl ? (
                 <>
                     <p>In WGSL the code chooses how to read a texture, with one of these samplers:</p>
@@ -172,7 +172,7 @@ function Textures() {
                     In GLSL the filter and the wrap are options of the channel: linear, nearest or mipmap, and clamp or repeat. Read the texture with <C>texture</C>, or <C>textureLod</C> to choose the mipmap.
                 </p>
             )}
-            <Note>You cannot use your own images yet.</Note>
+            <Note>For now your own images only come with a Unity graph.</Note>
         </>
     );
 }

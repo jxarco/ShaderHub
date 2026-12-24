@@ -1,4 +1,4 @@
-import type { Pass, UniformType } from '@/format/project';
+import { MAX_CHANNELS, type Pass, type UniformType } from '@/format/project';
 import { compose, declaresVaryings, type ComposedSource, type SourcePart } from '../compose';
 import { EMPTY_VALUE, recorder, valueTypes, type InspectionCode, type InspectionRequest } from '../inspect';
 
@@ -30,10 +30,7 @@ uniform vec2 iResolution;
 uniform vec4 iDate;
 uniform MouseData iMouse;
 uniform SceneData iScene;
-uniform sampler2D iChannel0;
-uniform sampler2D iChannel1;
-uniform sampler2D iChannel2;
-uniform sampler2D iChannel3;`;
+${Array.from({ length: MAX_CHANNELS }, (_, i) => `uniform sampler2D iChannel${i};`).join('\n')}`;
 
 const UNIFORM_TYPES: Record<UniformType, string> = { float: 'float', vec2: 'vec2', vec3: 'vec3', vec4: 'vec4', color: 'vec3' };
 const customUniforms = ({ uniforms = [] }: Pass) => uniforms.map(({ name, type }) => `uniform ${UNIFORM_TYPES[type]} ${name};`).join('\n');
@@ -42,6 +39,7 @@ const VERTEX_INPUT = `struct VertexInput {
     vec3 position;
     vec3 normal;
     vec2 uv;
+    vec4 tangent;
 };`;
 
 const VARYINGS = `struct Varyings {
@@ -74,9 +72,10 @@ void main() {
 const MESH_VERTEX = `layout(location = 0) in vec3 position_;
 layout(location = 1) in vec3 normal_;
 layout(location = 2) in vec2 texcoord_;
+layout(location = 3) in vec4 tangent_;
 out Varyings varyings_;
 void main() {
-    varyings_ = mainVertex(VertexInput(position_, normal_, texcoord_));
+    varyings_ = mainVertex(VertexInput(position_, normal_, texcoord_, tangent_));
     gl_Position = varyings_.position;
 }`;
 
@@ -126,10 +125,11 @@ void main() {
 const INSPECT_VERTEX = `layout(location = 0) in vec3 position_;
 layout(location = 1) in vec3 normal_;
 layout(location = 2) in vec2 texcoord_;
+layout(location = 3) in vec4 tangent_;
 out float recordedVarying_;
 out vec4 inspectedVarying_;
 void main() {
-    gl_Position = mainVertex(VertexInput(position_, normal_, texcoord_)).position;
+    gl_Position = mainVertex(VertexInput(position_, normal_, texcoord_, tangent_)).position;
     recordedVarying_ = wasRecorded_ ? 1.0 : 0.0;
     inspectedVarying_ = inspected_;
 }`;

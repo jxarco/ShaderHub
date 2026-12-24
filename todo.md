@@ -75,6 +75,7 @@ src/
 - [ ] Directivas de compute: `#workgroup_count`, `#dispatch_once`, `#storage`
 - [ ] Storage buffers y texturas de salida en compute
 - [x] Samplers con nombre en WGSL, como en la v1
+- [x] Tangentes en `VertexInput`, hasta 12 canales y 64 uniforms por pase, y texturas leídas como luz (sRGB)
 - [x] Mipmaps, y filtro y wrap por canal en GLSL (en WGSL se elige el sampler en el código)
 - [ ] Probar el modo de compatibilidad de WebGPU en un equipo sin `core` (escrito, sin probar)
 - [x] Backend WebGL2, con el mismo resultado que WebGPU en las cuatro plantillas
@@ -82,7 +83,8 @@ src/
 - [ ] Aviso claro cuando algo no está disponible en WebGL
 
 ### Canales
-- [x] Texturas de la v1
+- [x] Texturas de la v1, y unas básicas propias: colores planos, rejilla, ruido, degradado y normal plana
+- [ ] Imágenes propias. Ya se guardan en el navegador (IndexedDB) al importar de Unity; falta el botón para subirlas en *Channels*
 - [ ] Cubemaps
 - [ ] Sonido y vídeo, con play, rebobinar y silenciar
 - [ ] Teclado y sus utilidades, en WGSL y GLSL
@@ -94,7 +96,7 @@ src/
 - [x] Autocompletado básico
 - [ ] Biblioteca de snippets (WGSL y GLSL) y valores al pasar el ratón
 - [ ] Plantillas: Main, Texture, Mouse, Animated, Keyboard, Font
-- [x] Sitio reservado en New shader, bloqueado: compute, sonido y vídeo, teclado, cubemap, Unity, modelos 3D e imágenes propias
+- [x] Sitio reservado en New shader, bloqueado: compute, sonido y vídeo, teclado, cubemap, modelos 3D e imágenes propias
 - [x] Pausa, reinicio, pantalla completa y FPS
 - [x] Ver un pase concreto
 - [ ] Exportar a GIF, PNG y WebM
@@ -161,12 +163,21 @@ Hecho:
 Idea técnica: compilar una copia del shader que guarda la expresión en una variable aparte y la dibuja en otra textura. El shader original sigue igual, así que el feedback no se corrompe. Vale para WGSL y GLSL.
 
 ### Unity → ShaderHub
-- [ ] Soltar un `.shadergraph` y abrirlo como proyecto
-- [ ] Reutilizar el parser y el generador de `unity-to-glsl`
-- [ ] Abrirlo como proyecto GLSL, que es lo que ya genera
-- [ ] Más adelante: salida WGSL
-- [ ] Mapear propiedades a uniforms y texturas a canales
-- [ ] Decidir si `unity-to-glsl` sigue como repo aparte o pasa a ser un módulo
+Hecho desde cero en `src/format/unity/`, sin reutilizar el código de `unity-to-glsl`:
+- [x] Leer `.shadergraph` y `.shadersubgraph` de los dos formatos de Unity: hasta 2020.1, y desde 2020.2 hasta Unity 6
+- [x] Traductor propio de HLSL, con tipos, a WGSL y a GLSL. Cada nodo se escribe una sola vez, y sirve también para las funciones propias (`.hlsl` o dentro del grafo)
+- [x] Unos 200 nodos, subgrafos, keywords, dropdowns e interpoladores propios
+- [x] Propiedades como uniforms y texturas como canales, con el nombre que tenían
+- [x] Lit y Unlit de URP, HDRP y Built-in, con transparencia, recorte y dos caras. Los de pantalla completa y los que leen color o profundidad usan una escena de prueba
+- [x] Soltar archivos, una carpeta o un `.unitypackage`; se avisa de lo que falta antes de abrir
+- [x] Cuatro ejemplos en el diálogo (holograma, vértices, postprocesado y *Ripple*), de repos con licencia MIT y con su autor
+- [x] Los postprocesados leen la escena de prueba en `_MainTex`, como la cámara en Unity
+- [x] Probado con 2.355 grafos públicos distintos: todos compilan en Chrome, en WebGPU y en WebGL
+- [ ] Comparar algunos con Unity delante: solo se han revisado a ojo, sin captura de referencia
+- [ ] Texturas 3D y arrays de verdad (ahora ruido, y la primera capa)
+- [ ] Imágenes TGA, PSD y EXR: el navegador no las abre
+- [ ] Sombras y varias luces
+- [ ] Decidir qué hacer con el repo `unity-to-glsl`: archivarlo, o que apunte aquí
 
 ### Lecciones
 - [x] Bloques: teoría, shader editable, comparación y reto
@@ -194,7 +205,7 @@ Idea técnica: compilar una copia del shader que guarda la expresión en una var
 5. ~~**Pantalla de inicio y primeras lecciones**, para comprobar que motor y editor se pueden incrustar.~~
 6. **Paridad.** Hecho: lectura de shaders v1, texturas, uniforms propios y preprocesador (41 de 51 funcionan). Falta: compute, sonido, vídeo, teclado y cubemaps.
 7. **Comunidad.** Hecho: explorar, perfiles, comentarios (solo lectura) y previews en vivo. También entrar con las cuentas de la v1. También docs y changelog. Falta: crear cuentas y guardar.
-8. **Unity** y modelos propios.
+8. **Unity** y modelos propios. Hecho: importar Shader Graph. Falta: modelos.
 9. **Cambio:** v2 sustituye a v1 y se retira `legacy/`.
 
 Lo nuevo va antes que la paridad a propósito: es lo que ilusiona y lo que más condiciona el diseño del motor.

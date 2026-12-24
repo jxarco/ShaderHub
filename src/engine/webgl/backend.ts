@@ -2,7 +2,7 @@ import { isDrawable, type Channel, type ModelName, type Pass, type Project, type
 import { dedupe, locate } from '../compose';
 import { createGeometry, VERTEX_FLOATS } from '../geometry';
 import { CHECKER_CELL, EMPTY_VALUE, INSPECT_MODES, isEmptyValue, recorder, valueTypes, type InspectionRequest, type InspectMode, type ValueType } from '../inspect';
-import { TextureLibrary } from '../textures';
+import { TextureLibrary, type TextureUrl } from '../textures';
 import { UnsupportedError, type Backend, type Diagnostic, type FrameState, type InspectionResult } from '../types';
 import { ANY_RECORDER, composeGlsl, composeInspection, parseInfoLog, PRESENT_FRAGMENT, PRESENT_INSPECTION, PRESENT_VERTEX, type GlslSources } from './source';
 
@@ -41,7 +41,7 @@ interface Inspection {
 const VALUE_TYPES = valueTypes('glsl');
 
 export class WebGLBackend implements Backend {
-    static create(canvas: HTMLCanvasElement, onLost: (reason: string) => void, textureUrl: (asset: string) => string): WebGLBackend {
+    static create(canvas: HTMLCanvasElement, onLost: (reason: string) => void, textureUrl: TextureUrl): WebGLBackend {
         const gl = canvas.getContext('webgl2', { alpha: false, antialias: false });
         if (!gl) throw new UnsupportedError('This browser cannot run WebGL 2.');
         return new WebGLBackend(gl, onLost, textureUrl);
@@ -71,7 +71,7 @@ export class WebGLBackend implements Backend {
     private constructor(
         private readonly gl: WebGL2RenderingContext,
         onLost: (reason: string) => void,
-        textureUrl: (asset: string) => string
+        textureUrl: TextureUrl
     ) {
         const lost = () => onLost('The browser stopped this WebGL context.');
         gl.canvas.addEventListener('webglcontextlost', lost);
@@ -85,7 +85,7 @@ export class WebGLBackend implements Backend {
         gl.bindTexture(gl.TEXTURE_2D, this.empty);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
 
-        this.textures = new TextureLibrary(textureUrl, (bitmap) => this.uploadImage(bitmap));
+        this.textures = new TextureLibrary(textureUrl, (bitmap, linear) => this.uploadImage(bitmap, linear));
 
         const present = this.link(PRESENT_VERTEX, PRESENT_FRAGMENT);
         if (!('program' in present)) throw new UnsupportedError(present.linkLog || 'WebGL could not start.');
@@ -136,12 +136,12 @@ export class WebGLBackend implements Backend {
         }
     }
 
-    private uploadImage(bitmap: ImageBitmap): WebGLTexture {
+    private uploadImage(bitmap: ImageBitmap, linear: boolean): WebGLTexture {
         const { gl } = this;
         const texture = gl.createTexture();
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+        gl.texImage2D(gl.TEXTURE_2D, 0, linear ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
         gl.generateMipmap(gl.TEXTURE_2D);
         return texture;
     }
@@ -271,7 +271,7 @@ export class WebGLBackend implements Backend {
             gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
             gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
             gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
-            [[3, 0], [3, 12], [2, 24]].forEach(([size, offset], i) => {
+            [[3, 0], [3, 12], [2, 24], [4, 32]].forEach(([size, offset], i) => {
                 gl.enableVertexAttribArray(i);
                 gl.vertexAttribPointer(i, size, gl.FLOAT, false, VERTEX_FLOATS * 4, offset);
             });
@@ -414,7 +414,7 @@ export class WebGLBackend implements Backend {
     /** What a channel reads right now. */
     private source(channel: Channel): WebGLTexture | undefined {
         if (!channel) return undefined;
-        return channel.kind === 'texture' ? this.textures.get(channel.asset) : this.finished(channel.passId);
+        return channel.kind === 'texture' ? this.textures.get(channel) : this.finished(channel.passId);
     }
 
     private finished(passId: string): WebGLTexture | undefined {

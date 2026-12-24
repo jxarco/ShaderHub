@@ -1,6 +1,7 @@
 import { hasMesh, outputPass, type Language, type Project } from '@/format/project';
 import { createInspection, type InspectMode, type InspectTarget, type ValueType } from './inspect';
 import { OrbitCamera } from './orbit-camera';
+import type { TextureUrl } from './textures';
 import type { Backend, Diagnostic, MouseState } from './types';
 import { WebGLBackend } from './webgl/backend';
 import { WebGPUBackend } from './webgpu/backend';
@@ -40,7 +41,7 @@ export interface EngineOptions {
     /** Leave the wheel to the page, for a canvas in the middle of a text. */
     ignoreWheel?: boolean;
     /** Where to find the image of a texture channel. */
-    textureUrl?: (asset: string) => string;
+    textureUrl?: TextureUrl;
 }
 
 const MAX_PIXEL_RATIO = 2;

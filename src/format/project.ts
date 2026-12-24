@@ -10,6 +10,8 @@ export const MODELS = ['torus', 'sphere', 'cube', 'plane'] as const;
 export type ModelName = (typeof MODELS)[number];
 
 export const CHANNEL_COUNT = 4;
+/** Shaders made by hand have the first 4. Imported ones can need more. */
+export const MAX_CHANNELS = 12;
 
 /** What a pass reads through one of its iChannel slots. */
 export interface PassChannel {
@@ -20,12 +22,19 @@ export interface PassChannel {
 export const FILTERS = ['linear', 'nearest', 'mipmap'] as const;
 export const WRAPS = ['clamp', 'repeat'] as const;
 
-/** An image from the library. In WGSL the code chooses a sampler, so filter and wrap only apply to GLSL. */
+/** Images that ShaderHub draws by itself. */
+export const BUILTIN_IMAGES = { white: 'White', grey: 'Grey', black: 'Black', red: 'Red', normal: 'Flat normal map', noise: 'Noise', ramp: 'Black to white', grid: 'Grid' } as const;
+export type BuiltinImage = keyof typeof BUILTIN_IMAGES;
+export const builtinAsset = (name: BuiltinImage) => `builtin:${name}`;
+
+/** An image from the library, one of the above, or one that is only in this browser. In WGSL the code chooses a sampler, so filter and wrap only apply to GLSL. */
 export interface TextureChannel {
     kind: 'texture';
     asset: string;
     filter: (typeof FILTERS)[number];
     wrap: (typeof WRAPS)[number];
+    /** Reads its colors as light, to calculate with them, instead of as they are stored. */
+    linear?: true;
 }
 export type Channel = PassChannel | TextureChannel | null;
 
@@ -35,7 +44,7 @@ export const channelPass = (channel: Channel | undefined): string | null => (cha
 /** How many numbers each type of uniform has. A color is a vec3 with another control. */
 export const UNIFORM_SIZES = { float: 1, vec2: 2, vec3: 3, vec4: 4, color: 3 } as const;
 export type UniformType = keyof typeof UNIFORM_SIZES;
-export const MAX_UNIFORMS = 16;
+export const MAX_UNIFORMS = 64;
 
 /** A value of the pass that has its own control in the editor. */
 export interface Uniform {
@@ -55,7 +64,7 @@ export interface Pass {
     type: PassType;
     name: string;
     code: string;
-    /** Always CHANNEL_COUNT entries. */
+    /** From CHANNEL_COUNT to MAX_CHANNELS entries. */
     channels: Channel[];
     /** Mesh passes only. */
     model?: ModelName;
@@ -166,7 +175,7 @@ function parseChannel(value: unknown): Channel {
     if (!isRecord(value)) return null;
     if (value.kind === 'pass' && typeof value.passId === 'string') return { kind: 'pass', passId: value.passId };
     if (value.kind !== 'texture' || typeof value.asset !== 'string') return null;
-    return { kind: 'texture', asset: value.asset, filter: isOneOf(FILTERS, value.filter) ? value.filter : 'linear', wrap: isOneOf(WRAPS, value.wrap) ? value.wrap : 'clamp' };
+    return { kind: 'texture', asset: value.asset, filter: isOneOf(FILTERS, value.filter) ? value.filter : 'linear', wrap: isOneOf(WRAPS, value.wrap) ? value.wrap : 'clamp', ...(value.linear === true && { linear: true }) };
 }
 
 function parseUniform(value: unknown): Uniform | null {
@@ -191,7 +200,7 @@ export function parseProject(value: unknown): Project | null {
         if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.code !== 'string' || !isOneOf(PASS_TYPES, raw.type)) return null;
         const channels = emptyChannels();
         if (Array.isArray(raw.channels)) {
-            raw.channels.slice(0, CHANNEL_COUNT).forEach((channel, i) => {
+            raw.channels.slice(0, MAX_CHANNELS).forEach((channel, i) => {
                 channels[i] = parseChannel(channel);
             });
         }

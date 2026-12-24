@@ -9,6 +9,7 @@ A workshop for seeing how a shader works: write it, take it apart, put it on a 3
 - **WGSL on WebGPU** and **GLSL on WebGL 2**, with the same features and the same results.
 - **Passes:** Image, Buffer (with feedback), Mesh and Common.
 - **Mesh passes** with editable vertex and fragment code, four models and an orbit camera.
+- **Unity Shader Graph:** import a `.shadergraph`, from Unity 2018 to Unity 6, or a whole `.unitypackage`. It becomes WGSL or GLSL to read and change, with its properties as controls.
 - **Channels** that read any pass, the previous frame of the pass itself, or a texture from the library.
 - **Uniforms** of your own, with sliders and color pickers.
 - **Explore** the shaders of the first version, with search, filters and sorting. 41 of the 51 public ones run here. The rest need compute, sound, video, cubemaps or the keyboard, and show the picture their author saved.
@@ -46,6 +47,8 @@ src/
     webgpu/    WGSL backend
     webgl/     GLSL backend
   format/      Project format and templates
+    unity/     Unity Shader Graph importer, with its own HLSL translator in hlsl/
+  unity/       The dialog to import a graph, and its examples
   data/        Where projects are stored
   editor/      Code editor, preview, passes and channels
   lessons/     The lessons, as data, and the blocks that run them
@@ -78,7 +81,7 @@ Every pass can read `iTime`, `iTimeDelta`, `iFrame`, `iRefreshRate`, `iResolutio
 
 ### Uniforms
 
-Add them under the preview and use their names in the code of that pass. A pass can have 16.
+Add them under the preview and use their names in the code of that pass. A pass can have 64.
 
 ### Textures
 
@@ -116,6 +119,16 @@ The guide is a list of sections, each with its chapters: see [`src/docs/guide-st
 - `<Code>` takes the sample in WGSL and in GLSL. With `run`, it gets a button that opens it in the editor.
 - `soon` marks a chapter about something that does not work yet. Remove it, and write the chapter, when it does.
 - Add what changes to `src/docs/releases.ts`.
+
+## Adding a node to the Unity importer
+
+Each node is one entry in [`src/format/unity/nodes.ts`](src/format/unity/nodes.ts), written once in HLSL. The translator turns it into both languages.
+
+- `$0` is the value of the slot with id 0, already with the type that the slot needs. `$D` is the size of the vectors, and `$s` a value shared by several outputs.
+- Longer code goes in [`library.ts`](src/format/unity/library.ts) as a function. Only what a graph uses ends up in its code.
+- A node that is not there lets its value through, and the import dialog says so.
+
+The examples of the dialog are in [`src/unity/examples/`](src/unity/examples/index.ts). Only add graphs whose license allows it, and copy it to [`LICENSES.md`](src/unity/examples/LICENSES.md).
 
 ## License
 

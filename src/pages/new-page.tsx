@@ -1,11 +1,13 @@
 import { AudioLines, Blocks, Box, Boxes, Cpu, Globe, Image, Keyboard, Layers, Lock, Monitor, RefreshCw, type LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { lazy, Suspense, useState, type DragEvent, type ReactNode } from 'react';
 import { LanguageToggle } from '@/components/language-toggle';
 import { Soon } from '@/components/soon';
 import type { Language } from '@/format/project';
 import { createProject, TEMPLATES, type TemplateId } from '@/format/templates';
 import { useLanguage } from '@/hooks/use-language';
+import type { UnityFile } from '@/format/unity/accepted';
 import { useOpenProject } from '@/hooks/use-open-project';
+import { droppedFiles } from '@/unity/dropped-files';
 
 const ICONS: Record<TemplateId, LucideIcon> = { fullscreen: Monitor, mesh: Box, post: Layers, feedback: RefreshCw };
 
@@ -25,19 +27,30 @@ const PLANNED_TEMPLATES: Planned[] = [
     { title: 'Cubemap', description: 'A sky all around, and models that reflect it', Icon: Globe }
 ];
 const PLANNED_IMPORTS: Planned[] = [
-    { title: 'Unity Shader Graph', description: 'From a .shadergraph file', Icon: Blocks, only: 'glsl' },
     { title: '3D model', description: 'A .glb or .gltf file for a Mesh pass', Icon: Boxes },
     { title: 'Your images', description: 'Pictures to read in a channel', Icon: Image }
 ];
 
+// Its translator is big, and only who imports needs it
+const UnityImport = lazy(() => import('@/unity/unity-import').then(({ UnityImport }) => ({ default: UnityImport })));
+
 const CARD = 'flex h-full w-full items-start gap-3.5 rounded-xl border p-4.5 text-left';
+const ACTION = 'bg-card transition-colors outline-none hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50';
 
 export function NewPage() {
     const { language, setLanguage } = useLanguage();
     const open = useOpenProject();
+    /** The files to import, or null while there is nothing to import. */
+    const [importing, setImporting] = useState<UnityFile[] | null>(null);
+
+    const drop = (event: DragEvent) => {
+        if (!event.dataTransfer.types.includes('Files')) return;
+        event.preventDefault();
+        void droppedFiles(event.dataTransfer).then(setImporting);
+    };
 
     return (
-        <main className="mx-auto flex max-w-5xl flex-col gap-10 px-4 pt-10 pb-20 sm:px-8">
+        <main onDragOver={(event) => event.dataTransfer.types.includes('Files') && event.preventDefault()} onDrop={drop} className="mx-auto flex max-w-5xl flex-col gap-10 px-4 pt-10 pb-20 sm:px-8">
             <title>New shader - ShaderHub</title>
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-3xl font-semibold tracking-tight">New shader</h1>
@@ -51,7 +64,7 @@ export function NewPage() {
                             <button
                                 type="button"
                                 onClick={() => open(createProject(template, language))}
-                                className={`${CARD} bg-card transition-colors outline-none hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50`}
+                                className={`${CARD} ${ACTION}`}
                             >
                                 <CardText title={title} description={description} Icon={ICONS[template]} />
                             </button>
@@ -63,10 +76,20 @@ export function NewPage() {
                 ))}
             </Group>
             <Group title="Import" columns="sm:grid-cols-2 lg:grid-cols-3">
+                <li>
+                    <button type="button" onClick={() => setImporting([])} className={`${CARD} ${ACTION}`}>
+                        <CardText title="Unity Shader Graph" description="A .shadergraph file, or a whole package" Icon={Blocks} />
+                    </button>
+                </li>
                 {PLANNED_IMPORTS.map((planned) => (
                     <PlannedCard key={planned.title} planned={planned} language={language} />
                 ))}
             </Group>
+            {importing && (
+                <Suspense>
+                    <UnityImport language={language} initial={importing} onClose={() => setImporting(null)} />
+                </Suspense>
+            )}
         </main>
     );
 }

@@ -1,4 +1,4 @@
-import { MAX_UNIFORMS, UNIFORM_SIZES, type Pass, type UniformType } from '@/format/project';
+import { MAX_CHANNELS, MAX_UNIFORMS, UNIFORM_SIZES, type Pass, type UniformType } from '@/format/project';
 import { compose, declaresVaryings, type ComposedSource, type SourcePart } from '../compose';
 import { EMPTY_VALUE, recorder, valueTypes, type InspectionCode, type InspectionRequest } from '../inspect';
 import type { Diagnostic } from '../types';
@@ -19,7 +19,7 @@ export const UNIFORMS = [
 ] as const;
 
 export const FIRST_CHANNEL = UNIFORMS.length;
-export const CHANNELS = ['iChannel0', 'iChannel1', 'iChannel2', 'iChannel3'] as const;
+export const CHANNELS = Array.from({ length: MAX_CHANNELS }, (_, i) => `iChannel${i}`);
 export const FIRST_SAMPLER = FIRST_CHANNEL + CHANNELS.length;
 export const SAMPLERS = ['nearestSampler', 'bilinearSampler', 'trilinearSampler', 'nearestRepeatSampler', 'bilinearRepeatSampler', 'trilinearRepeatSampler'] as const;
 /** The uniforms of the pass share one binding: there are not enough for one each. */
@@ -67,6 +67,7 @@ const VERTEX_INPUT = `struct VertexInput {
     @location(0) position : vec3f,
     @location(1) normal : vec3f,
     @location(2) uv : vec2f,
+    @location(3) tangent : vec4f,
 }`;
 
 const VARYINGS = `struct Varyings {

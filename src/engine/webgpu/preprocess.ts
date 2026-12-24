@@ -35,7 +35,7 @@ function expand(text: string, defines: Defines): string {
 }
 
 /** Evaluates a condition with the usual precedence. Names that are not defined count as 0. */
-function evaluate(condition: string, defines: Defines): boolean {
+export function evaluate(condition: string, defines: Defines): boolean {
     const known = condition.replace(/\bdefined\s*(\(\s*(\w+)\s*\)|(\w+))/g, (_, _all, inside: string, alone: string) => (defines.has(inside ?? alone) ? '1' : '0'));
     const tokens = expand(known, defines).match(/\d+\.?\d*|\.\d+|\w+|&&|\|\||[=!<>]=|[<>!()+\-*/%]|\S/g) ?? [];
     let at = 0;
