@@ -4,13 +4,12 @@ import { createBrowserRouter, RouterProvider } from 'react-router';
 import { SiteLayout } from '@/components/site-layout';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { ExplorePage } from '@/pages/explore-page';
 import { HomePage } from '@/pages/home-page';
 import { LearnPage } from '@/pages/learn-page';
 import { NewPage } from '@/pages/new-page';
 import { NoticePage } from '@/pages/notice-page';
 import './index.css';
-
-const newShader = { to: '/new', label: 'New shader' };
 
 const router = createBrowserRouter([
     {
@@ -18,10 +17,7 @@ const router = createBrowserRouter([
         children: [
             { path: '/', element: <HomePage /> },
             { path: '/new', element: <NewPage /> },
-            {
-                path: '/explore',
-                element: <NoticePage title="Explore is not ready yet" text="This is where you will find shaders from other people. Until then, you can write your own." action={newShader} />
-            },
+            { path: '/explore', element: <ExplorePage /> },
             { path: '/docs', element: <NoticePage title="The docs are not ready yet" text="The lessons explain the basics while you write a shader." action={{ to: '/learn', label: 'See the lessons' }} /> },
             { path: '/learn', element: <LearnPage /> },
             {

@@ -1,0 +1,110 @@
+import type { Language } from '@/format/project';
+
+/**
+ * The shaders of the community, stored in Appwrite by the first version of ShaderHub.
+ * Everything here only reads: plain GET requests, with no account and nothing to write with.
+ */
+
+const ENDPOINT = 'https://cloud.appwrite.io/v1';
+const PROJECT = '68b709f30027f98a667b';
+const DATABASE = '68b70c8f002d2fe08d90';
+const BUCKET = '68b70c6b0004ae91e454';
+
+const PAGE = 100;
+const PICTURE_PREFIX = '_preview_';
+
+export interface CommunityShader {
+    id: string;
+    name: string;
+    description: string;
+    author: { id: string; name: string };
+    language: Language;
+    tags: string[];
+    likes: number;
+    views: number;
+    createdAt: string;
+    /** The picture its author saved with it. */
+    picture: string | null;
+    /** The file with its code. */
+    fileId: string;
+}
+
+interface Query {
+    method: string;
+    attribute?: string;
+    values?: unknown[];
+}
+
+type Row = Record<string, unknown>;
+
+async function get(path: string, queries: Query[] = []): Promise<unknown> {
+    const search = new URLSearchParams(queries.map((query, i) => [`queries[${i}]`, JSON.stringify(query)]));
+    const response = await fetch(`${ENDPOINT}${path}?${search}`, { headers: { 'X-Appwrite-Project': PROJECT } });
+    if (!response.ok) throw new Error(`Appwrite answered ${response.status}`);
+    return response.json();
+}
+
+/** Every row of a list, however many requests that takes. */
+async function getAll(path: string, key: 'documents' | 'files', queries: Query[]): Promise<Row[]> {
+    const rows: Row[] = [];
+    for (;;) {
+        const page = (await get(path, [...queries, { method: 'limit', values: [PAGE] }, { method: 'offset', values: [rows.length] }])) as Record<string, unknown>;
+        const found = page[key] as Row[];
+        rows.push(...found);
+        if (!found.length || rows.length >= Number(page.total)) return rows;
+    }
+}
+
+const documents = (collection: string) => `/databases/${DATABASE}/collections/${collection}/documents`;
+const text = (value: unknown) => (typeof value === 'string' ? value : '');
+const count = (value: unknown) => (typeof value === 'number' ? value : 0);
+
+export const fileUrl = (id: string) => `${ENDPOINT}/storage/buckets/${BUCKET}/files/${encodeURIComponent(id)}/view?project=${PROJECT}`;
+
+const PUBLIC: Query = {
+    method: 'or',
+    // Null means public: the first shaders were saved before there was a choice
+    values: [
+        { method: 'equal', attribute: 'public', values: [true] },
+        { method: 'isNull', attribute: 'public' }
+    ]
+};
+
+async function loadShaders(): Promise<CommunityShader[]> {
+    const [rows, files, users] = await Promise.all([
+        getAll(documents('shaders'), 'documents', [PUBLIC]),
+        getAll(`/storage/buckets/${BUCKET}/files`, 'files', [{ method: 'startsWith', attribute: 'name', values: [PICTURE_PREFIX] }]),
+        getAll(documents('users'), 'documents', [{ method: 'select', values: ['user_id', 'display_name'] }])
+    ]);
+    const pictures = new Map(files.map((file) => [text(file.name), text(file.$id)]));
+    const names = new Map(users.map((user) => [text(user.user_id), text(user.display_name)]));
+    return rows.map((row) => {
+        const id = text(row.$id);
+        const picture = pictures.get(`${PICTURE_PREFIX}${id}.png`);
+        const authorId = text(row.author_id);
+        return {
+            id,
+            name: text(row.name) || 'Untitled shader',
+            description: text(row.description),
+            author: { id: authorId, name: names.get(authorId) || text(row.author_name) || 'Anonymous' },
+            language: row.backend === 'webgl' ? 'glsl' : 'wgsl',
+            tags: Array.isArray(row.tags) ? row.tags.filter((tag) => typeof tag === 'string') : [],
+            likes: count(row.like_count),
+            views: count(row.view_count),
+            createdAt: text(row.$createdAt),
+            picture: picture ? fileUrl(picture) : null,
+            fileId: text(row.file_id)
+        };
+    });
+}
+
+let shaders: Promise<CommunityShader[]> | null = null;
+
+/** Asks once per visit. A failed attempt can be repeated. */
+export function listCommunityShaders(): Promise<CommunityShader[]> {
+    shaders ??= loadShaders().catch((error: unknown) => {
+        shaders = null;
+        throw error;
+    });
+    return shaders;
+}
