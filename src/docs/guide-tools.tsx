@@ -126,9 +126,12 @@ const int STEPS = 32;
             Body: () => (
                 <>
                     <p>
-                        In the menu of the theme, at the top right of every page. They stay in this browser, with or without an account, and your shader changes while you choose.
+                        The gear at the top right of every page. They stay in this browser, with or without an account, and your shader changes while you choose.
                     </p>
                     <List>
+                        <li>
+                            <Term>Theme.</Term> Light, dark, or the one of your system.
+                        </li>
                         <li>
                             <Term>Antialiasing.</Term> Smooth edges for the models of Mesh passes: off, 2×, 4× or 8×. WebGPU only has 4×, so in WGSL the other numbers are 4× too. In GLSL, it depends on the device.
                         </li>

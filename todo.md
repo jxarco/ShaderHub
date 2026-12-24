@@ -109,7 +109,7 @@ src/
 - [x] Plantillas de compute, sonido, webcam, teclado y cubemap
 - [x] Sitio reservado en New shader, bloqueado: modelos 3D e imágenes propias
 - [x] Pausa, reinicio, pantalla completa y FPS
-- [x] Ajustes en el menú del tema, guardados en el navegador: antialiasing, resolución y previews de las tarjetas
+- [x] Ajustes en el engranaje de la cabecera, guardados en el navegador: tema, antialiasing, resolución y previews de las tarjetas
 - [ ] Ajuste para poner el código a la izquierda y la preview a la derecha (D9)
 - [x] Ver un pase concreto
 - [ ] Exportar a GIF, PNG y WebM

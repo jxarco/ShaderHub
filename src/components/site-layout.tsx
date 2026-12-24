@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react';
 import { Link, NavLink, Outlet, ScrollRestoration } from 'react-router';
 import { AccountMenu } from '@/components/account-menu';
-import { ThemeToggle } from '@/components/theme-toggle';
+import { SettingsDialog } from '@/components/settings-dialog';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -21,7 +21,7 @@ export function SiteLayout() {
                     <img src="/favicon.png" alt="" className="size-7" />
                     <span className="max-sm:sr-only">ShaderHub</span>
                 </Link>
-                <nav aria-label="Main" className="flex min-w-0 gap-2.5 overflow-x-auto text-[13px] sm:gap-5.5 sm:text-sm">
+                <nav aria-label="Main" className="flex min-w-0 gap-2 overflow-x-auto text-[13px] sm:gap-5.5 sm:text-sm">
                     {LINKS.map(({ to, label }) => (
                         <NavLink
                             key={to}
@@ -33,12 +33,12 @@ export function SiteLayout() {
                     ))}
                 </nav>
                 <div className="ml-auto flex items-center sm:gap-2">
-                    <Button asChild size="lg" className="sm:px-3.5">
+                    <SettingsDialog />
+                    <Button asChild size="lg" className="max-sm:mr-1 sm:px-3.5">
                         <Link to="/new">
                             <Plus /> <span className="max-sm:sr-only">New shader</span>
                         </Link>
                     </Button>
-                    <ThemeToggle />
                     <AccountMenu />
                 </div>
             </header>

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { AccountMenu } from '@/components/account-menu';
-import { ThemeToggle } from '@/components/theme-toggle';
+import { SettingsDialog } from '@/components/settings-dialog';
 import { Button } from '@/components/ui/button';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -372,7 +372,7 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
                     {!own ? 'Edit it to make your own copy' : saved ? 'Saved on this device' : 'Could not be saved in this browser'}
                 </span>
                 <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
-                    <ThemeToggle />
+                    <SettingsDialog />
                     <AccountMenu />
                 </div>
             </header>
