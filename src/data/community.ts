@@ -1,5 +1,6 @@
 import type { Language, Project } from '@/format/project';
 import { readV1, type MissingFeature, type V1Asset } from '@/format/v1';
+import { readProfile } from './profiles';
 
 /**
  * The shaders of the community, stored in Appwrite by the first version of ShaderHub.
@@ -18,7 +19,8 @@ export interface CommunityShader {
     id: string;
     name: string;
     description: string;
-    author: { id: string; name: string };
+    /** Without a handle there is no page about them to open. */
+    author: { id: string; name: string; handle: string | null };
     language: Language;
     tags: string[];
     likes: number;
@@ -71,34 +73,6 @@ const PUBLIC: Query = {
     ]
 };
 
-async function loadShaders(): Promise<CommunityShader[]> {
-    const [rows, files, users] = await Promise.all([
-        getAll(documents('shaders'), 'documents', [PUBLIC]),
-        getAll(`/storage/buckets/${BUCKET}/files`, 'files', [{ method: 'startsWith', attribute: 'name', values: [PICTURE_PREFIX] }]),
-        getAll(documents('users'), 'documents', [{ method: 'select', values: ['user_id', 'display_name'] }])
-    ]);
-    const pictures = new Map(files.map((file) => [text(file.name), text(file.$id)]));
-    const names = new Map(users.map((user) => [text(user.user_id), text(user.display_name)]));
-    return rows.map((row) => {
-        const id = text(row.$id);
-        const picture = pictures.get(`${PICTURE_PREFIX}${id}.png`);
-        const authorId = text(row.author_id);
-        return {
-            id,
-            name: text(row.name) || 'Untitled shader',
-            description: text(row.description),
-            author: { id: authorId, name: names.get(authorId) || text(row.author_name) || 'Anonymous' },
-            language: row.backend === 'webgl' ? 'glsl' : 'wgsl',
-            tags: Array.isArray(row.tags) ? row.tags.filter((tag) => typeof tag === 'string') : [],
-            likes: count(row.like_count),
-            views: count(row.view_count),
-            createdAt: text(row.$createdAt),
-            picture: picture ? fileUrl(picture) : null,
-            fileId: text(row.file_id)
-        };
-    });
-}
-
 /** Asks once per visit. A failed attempt can be repeated. */
 function once<T>(load: () => Promise<T>): () => Promise<T> {
     let result: Promise<T> | null = null;
@@ -111,7 +85,39 @@ function once<T>(load: () => Promise<T>): () => Promise<T> {
     };
 }
 
-export const listCommunityShaders = once(loadShaders);
+export const listProfiles = once(async () => {
+    const rows = await getAll(documents('users'), 'documents', [{ method: 'select', values: ['user_id', 'user_name', 'display_name', 'description', 'avatar', 'public'] }]);
+    return rows.map(readProfile);
+});
+
+export const listCommunityShaders = once(async (): Promise<CommunityShader[]> => {
+    const [rows, files, profiles] = await Promise.all([
+        getAll(documents('shaders'), 'documents', [PUBLIC]),
+        getAll(`/storage/buckets/${BUCKET}/files`, 'files', [{ method: 'startsWith', attribute: 'name', values: [PICTURE_PREFIX] }]),
+        listProfiles()
+    ]);
+    const pictures = new Map(files.map((file) => [text(file.name), text(file.$id)]));
+    const authors = new Map(profiles.map((profile) => [profile.id, profile]));
+    return rows.map((row) => {
+        const id = text(row.$id);
+        const picture = pictures.get(`${PICTURE_PREFIX}${id}.png`);
+        const authorId = text(row.author_id);
+        const author = authors.get(authorId);
+        return {
+            id,
+            name: text(row.name) || 'Untitled shader',
+            description: text(row.description),
+            author: { id: authorId, name: author?.name || text(row.author_name) || 'Anonymous', handle: author?.isPublic ? author.handle : null },
+            language: row.backend === 'webgl' ? 'glsl' : 'wgsl',
+            tags: Array.isArray(row.tags) ? row.tags.filter((tag) => typeof tag === 'string') : [],
+            likes: count(row.like_count),
+            views: count(row.view_count),
+            createdAt: text(row.$createdAt),
+            picture: picture ? fileUrl(picture) : null,
+            fileId: text(row.file_id)
+        };
+    });
+});
 
 /** Textures, sounds and videos that shaders can use. */
 export const listAssets = once(async (): Promise<V1Asset[]> => {

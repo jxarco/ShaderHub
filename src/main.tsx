@@ -9,6 +9,7 @@ import { HomePage } from '@/pages/home-page';
 import { LearnPage } from '@/pages/learn-page';
 import { NewPage } from '@/pages/new-page';
 import { NoticePage } from '@/pages/notice-page';
+import { ProfilePage } from '@/pages/profile-page';
 import { decodeV1Id } from '@/format/v1';
 import './index.css';
 
@@ -19,6 +20,8 @@ const router = createBrowserRouter([
             { path: '/', element: <HomePage /> },
             { path: '/new', element: <NewPage /> },
             { path: '/explore', element: <ExplorePage /> },
+            // The first version used the same address
+            { path: '/user/:handle', element: <ProfilePage /> },
             // Links from the first version
             { path: '/view/:id', loader: ({ params }) => redirect(`/shader/${decodeV1Id(params.id!) ?? params.id}`) },
             { path: '/docs', element: <NoticePage title="The docs are not ready yet" text="The lessons explain the basics while you write a shader." action={{ to: '/learn', label: 'See the lessons' }} /> },

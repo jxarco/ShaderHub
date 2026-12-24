@@ -2,6 +2,7 @@ import { Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
+import { GRID } from '@/components/shader-grid';
 import { Button } from '@/components/ui/button';
 import { deleteProject, listProjects, loadThumbnail, saveProject, saveThumbnail } from '@/data/local-projects';
 import type { Project } from '@/format/project';
@@ -43,7 +44,7 @@ export function LocalShaders({ className }: { className?: string }) {
                     </button>
                 )}
             </div>
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(260px,100%),1fr))] gap-x-6 gap-y-8">
+            <ul className={GRID}>
                 {(all ? projects : projects.slice(0, FIRST)).map((project) => (
                     <ProjectCard key={project.id} project={project} onDelete={() => remove(project)} />
                 ))}

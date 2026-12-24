@@ -1,5 +1,6 @@
 import { Info } from 'lucide-react';
 import { Link } from 'react-router';
+import { AuthorLink } from '@/components/author-link';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { CommunityShader } from '@/data/community';
@@ -29,9 +30,11 @@ export function ShaderDetails({ shader: { author, description, createdAt, likes,
                         ))}
                     </ul>
                 )}
-                <Link to={`/explore?author=${encodeURIComponent(author.id)}`} className="underline underline-offset-4">
-                    More by {author.name}
-                </Link>
+                {author.handle && (
+                    <AuthorLink handle={author.handle} className="self-start underline">
+                        More by {author.name}
+                    </AuthorLink>
+                )}
             </PopoverContent>
         </Popover>
     );

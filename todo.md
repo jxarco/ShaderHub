@@ -37,7 +37,7 @@ En un proyecto GLSL esas opciones aparecen desactivadas con el motivo. Image, Bu
 
 ### Por hacer
 - [x] Publicar la v2 en `shaderhub-next.pages.dev`
-- [ ] Dar de alta `shaderhub-next.pages.dev` como plataforma en Appwrite (**ya hace falta**: sin eso, Explore no carga en la web publicada)
+- [x] Dar de alta `shaderhub-next.pages.dev` como plataforma en Appwrite: Explore ya carga en la web publicada
 
 ---
 
@@ -99,20 +99,32 @@ src/
 - [ ] Explicar líneas con IA: hoy la clave de la API vive en `localStorage`; repensarlo o quitarlo
 
 ### Comunidad
+Solo con lectura:
+- [x] Perfil público: avatar, descripción, totales y sus shaders, en la misma dirección que en la v1 (`/user/:nombre`)
+- [ ] Ver los comentarios de un shader
+- [ ] Previews en vivo en las tarjetas, al pasar el ratón
+- [ ] Docs: rehacer las 14 páginas del manual v1 (`legacy/docs/manual`) y el changelog. Hay enlace, pero la página está vacía
+- [ ] Compartir por enlace e iframe (embed nuevo, sobre el motor común)
+- [ ] Uso en móvil
+
+Necesita escribir en Appwrite (hablarlo antes):
 - [ ] Registro, login y recuperar contraseña
-- [ ] Perfiles públicos y privados, avatar
-- [ ] Guardar, actualizar, borrar, remix y visibilidad
-- [ ] Likes, visitas, comentarios y respuestas
+- [ ] Editar tu perfil, avatar y visibilidad
+- [ ] Guardar, actualizar, borrar, remix y visibilidad de los shaders
+- [ ] Dar likes, contar visitas, comentar y responder
 - [ ] Colecciones y tags
+
+Hecho:
 - [x] Home: portada, tus shaders de este navegador, destacados y primera lección
 - [x] Destacados con shaders reales de la comunidad
 - [x] Explorar con búsqueda, filtros y orden, leyendo de Appwrite
 - [x] Abrir shaders de la v1: se copian al editarlos, y funcionan los enlaces antiguos `/view/:id`
-- [ ] Los 10 de 51 que faltan: compute (4), sonido (3), teclado, vídeo y cubemap
-- [ ] Previews en vivo en Home
-- [ ] Compartir por enlace e iframe (embed nuevo, sobre el motor común)
-- [ ] Docs y changelog (hay enlace, pero la página está vacía)
-- [ ] Uso en móvil
+
+### Shaders de la v1 que aún no funcionan
+41 de los 51 públicos se ejecutan. De los otros 10 se ve el código y la imagen guardada:
+- [ ] Compute (4): Jiggle bones, Glass Blur, SDF Raymarching y Path Tracer
+- [ ] Sonido (3)
+- [ ] Teclado (1), vídeo (1) y cubemap (1)
 
 ### Diferencias con la v1 al importar shaders
 - Se ven siempre en 16:9, como en la v1; los shaders nuevos llenan el hueco.
@@ -175,7 +187,7 @@ Idea técnica: compilar una copia del shader que guarda la expresión en una var
    *Listo cuando:* pones el cursor en `normal` y la ves sobre el modelo.
 5. ~~**Pantalla de inicio y primeras lecciones**, para comprobar que motor y editor se pueden incrustar.~~
 6. **Paridad.** Hecho: lectura de shaders v1, texturas, uniforms propios y preprocesador (41 de 51 funcionan). Falta: compute, sonido, vídeo, teclado y cubemaps.
-7. **Comunidad.** Hecho: explorar. Falta: cuentas, guardar y perfiles.
+7. **Comunidad.** Hecho: explorar. Falta: perfiles, comentarios y docs (solo lectura); después, cuentas y guardar.
 8. **Unity** y modelos propios.
 9. **Cambio:** v2 sustituye a v1 y se retira `legacy/`.
 

@@ -1,0 +1,86 @@
+import { useParams, useSearchParams } from 'react-router';
+import { LoadFailed, Message } from '@/components/message';
+import { LoadingGrid, ShaderGrid } from '@/components/shader-grid';
+import { SortSelect } from '@/components/sort-select';
+import { UserAvatar } from '@/components/user-avatar';
+import { listCommunityShaders, listProfiles } from '@/data/community';
+import { readSort, sortShaders } from '@/data/explore';
+import { profileTotals, type Profile } from '@/data/profiles';
+import { useRequest } from '@/hooks/use-request';
+import { NoticePage } from '@/pages/notice-page';
+
+const load = async () => {
+    const [profiles, shaders] = await Promise.all([listProfiles(), listCommunityShaders()]);
+    return { profiles, shaders };
+};
+const EXPLORE = { to: '/explore', label: 'Explore shaders' };
+
+export function ProfilePage() {
+    const { handle = '' } = useParams();
+    const [params, setParams] = useSearchParams();
+    const { data, failed, retry } = useRequest(load);
+
+    if (!data) {
+        return (
+            <main className={MAIN}>
+                <title>{`${handle} - ShaderHub`}</title>
+                {failed ? <LoadFailed onRetry={retry} /> : <LoadingProfile />}
+            </main>
+        );
+    }
+
+    const profile = data.profiles.find((profile) => profile.handle === handle);
+    if (!profile) return <NoticePage title="There is nobody with this name" text="The address may be wrong, or they may have changed their name." action={EXPLORE} />;
+    if (!profile.isPublic) return <NoticePage title="This profile is private" text="Whoever it belongs to prefers not to show it." action={EXPLORE} />;
+
+    const shaders = data.shaders.filter(({ author }) => author.id === profile.id);
+    const sort = readSort(params);
+    return (
+        <main className={MAIN}>
+            <title>{`${profile.name} - ShaderHub`}</title>
+            <Header profile={profile} totals={profileTotals(shaders)} />
+            <section>
+                <div className="mb-5 flex min-h-8 items-center justify-between gap-4">
+                    <h2 className="text-xl font-semibold tracking-tight">Shaders</h2>
+                    {shaders.length > 1 && <SortSelect value={sort} onChange={(sort) => setParams(sort === 'newest' ? {} : { sort }, { preventScrollReset: true })} />}
+                </div>
+                {shaders.length ? <ShaderGrid shaders={sortShaders(shaders, sort)} /> : <Message title="No public shaders yet" />}
+            </section>
+        </main>
+    );
+}
+
+const MAIN = 'mx-auto w-full max-w-7xl px-4 pt-10 pb-16 lg:px-10';
+
+function Header({ profile: { handle, name, bio, avatar }, totals }: { profile: Profile; totals: ReturnType<typeof profileTotals> }) {
+    return (
+        <header className="mb-11 flex flex-wrap items-center gap-x-6 gap-y-5">
+            <UserAvatar name={name} picture={avatar} className="size-20 sm:size-24" textClassName="text-2xl font-semibold text-foreground" />
+            <div className="min-w-0 flex-[1_1_260px]">
+                <h1 className="text-[32px] leading-tight font-semibold tracking-tight break-words">{name}</h1>
+                {name !== handle && <p className="text-muted-foreground">@{handle}</p>}
+                {bio && <p className="mt-2 max-w-prose break-words whitespace-pre-line">{bio}</p>}
+            </div>
+            <dl className="flex gap-7">
+                {Object.entries(totals).map(([label, total]) => (
+                    <div key={label} className="flex flex-col-reverse">
+                        <dt className="text-sm text-muted-foreground capitalize">{label}</dt>
+                        <dd className="text-xl font-semibold tabular-nums">{total.toLocaleString('en')}</dd>
+                    </div>
+                ))}
+            </dl>
+        </header>
+    );
+}
+
+function LoadingProfile() {
+    return (
+        <>
+            <div aria-hidden className="mb-11 flex items-center gap-6 motion-safe:animate-pulse">
+                <div className="size-20 rounded-full bg-secondary sm:size-24" />
+                <div className="h-8 w-48 rounded-md bg-secondary" />
+            </div>
+            <LoadingGrid />
+        </>
+    );
+}

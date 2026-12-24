@@ -1,7 +1,8 @@
 import { Link } from 'react-router';
+import { AuthorLink } from '@/components/author-link';
 import type { CommunityShader } from '@/data/community';
 
-/** A shader from the community: opens in the editor, and its author leads to the rest of theirs. */
+/** A shader from the community: opens in the editor, and its author leads to their page. */
 export function CommunityCard({ shader }: { shader: CommunityShader }) {
     const { id, name, author, language, picture } = shader;
     return (
@@ -16,12 +17,9 @@ export function CommunityCard({ shader }: { shader: CommunityShader }) {
                     >
                         {name}
                     </Link>
-                    <Link
-                        to={`/explore?author=${encodeURIComponent(author.id)}`}
-                        className="relative inline-block max-w-full truncate align-top text-sm text-muted-foreground outline-none hover:text-foreground hover:underline hover:underline-offset-4 focus-visible:ring-3 focus-visible:ring-ring/50"
-                    >
+                    <AuthorLink handle={author.handle} className="relative inline-block max-w-full truncate align-top text-sm text-muted-foreground">
                         {author.name}
-                    </Link>
+                    </AuthorLink>
                 </div>
                 <span className="rounded-md border px-1.5 py-0.5 font-mono text-xs text-muted-foreground uppercase">{language}</span>
             </div>

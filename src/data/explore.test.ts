@@ -6,7 +6,7 @@ const shader = (id: string, changes: Partial<CommunityShader> = {}): CommunitySh
     id,
     name: id,
     description: '',
-    author: { id: 'ana', name: 'Ana' },
+    author: { id: 'ana', name: 'Ana', handle: 'ana_cg' },
     language: 'wgsl',
     tags: [],
     likes: 0,
@@ -22,7 +22,7 @@ const ids = (shaders: CommunityShader[]) => shaders.map(({ id }) => id);
 const shaders = [
     shader('waves', { tags: ['cg'], likes: 1, views: 9, createdAt: '2026-01-02' }),
     shader('glass', { description: 'Refraction', language: 'glsl', likes: 4, createdAt: '2026-01-01' }),
-    shader('fire', { author: { id: 'leo', name: 'Leo' }, tags: ['cg', 'sdf'], likes: 1, views: 20, createdAt: '2026-01-03' })
+    shader('fire', { author: { id: 'leo', name: 'Leo', handle: null }, tags: ['cg', 'sdf'], likes: 1, views: 20, createdAt: '2026-01-03' })
 ];
 
 describe('filterShaders', () => {
@@ -34,19 +34,20 @@ describe('filterShaders', () => {
 
     it('searches names, descriptions, authors and tags, and needs every word', () => {
         expect(ids(filterShaders(shaders, { ...all, search: 'refraction' }))).toEqual(['glass']);
+        expect(ids(filterShaders(shaders, { ...all, search: 'ana_cg' }))).toEqual(['waves', 'glass']);
         expect(ids(filterShaders(shaders, { ...all, search: ' LEO  sdf ' }))).toEqual(['fire']);
         expect(ids(filterShaders(shaders, { ...all, search: 'leo waves' }))).toEqual([]);
     });
 
-    it('combines language, tag and author', () => {
+    it('combines language, tag and search', () => {
         expect(ids(filterShaders(shaders, { ...all, language: 'glsl' }))).toEqual(['glass']);
-        expect(ids(filterShaders(shaders, { ...all, tag: 'cg', author: 'ana' }))).toEqual(['waves']);
+        expect(ids(filterShaders(shaders, { ...all, tag: 'cg', search: 'ana' }))).toEqual(['waves']);
     });
 });
 
 describe('filters in the address', () => {
     it('survive a round trip, and ignore values that do not exist', () => {
-        const filters = { search: 'a b', language: 'glsl', tag: 'sdf', author: 'leo', sort: 'likes' } as const;
+        const filters = { search: 'a b', language: 'glsl', tag: 'sdf', sort: 'likes' } as const;
         expect(readFilters(writeFilters(filters))).toEqual(filters);
         expect(writeFilters(all).size).toBe(0);
         expect(readFilters(new URLSearchParams('language=hlsl&sort=toString'))).toEqual(all);

@@ -1,0 +1,48 @@
+import type { CommunityShader } from './community';
+
+/** Someone with an account. */
+export interface Profile {
+    id: string;
+    /** Unique, and part of the address of their page. */
+    handle: string;
+    name: string;
+    bio: string;
+    avatar: string | null;
+    /** Private profiles keep their name next to their public shaders, and nothing else. */
+    isPublic: boolean;
+}
+
+/** What the first version wrote for everyone who signed up. */
+const EMPTY_BIO = '(Edit this and tell us something about yourself!)';
+
+const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+
+export function readProfile(row: Record<string, unknown>): Profile {
+    const handle = text(row.user_name);
+    const isPublic = row.public === true;
+    const bio = text(row.description);
+    const avatar = text(row.avatar);
+    return {
+        id: text(row.user_id),
+        handle,
+        name: text(row.display_name) || handle,
+        bio: isPublic && bio !== EMPTY_BIO ? bio : '',
+        avatar: isPublic && avatar.startsWith('https://') ? avatar : null,
+        isPublic
+    };
+}
+
+export const profilePath = (handle: string) => `/user/${encodeURIComponent(handle)}`;
+
+/** Up to two letters, for someone without a picture. */
+export function initials(name: string): string {
+    const words = name.split(/[\s._-]+/).filter(Boolean);
+    const letters = words.length > 1 ? [words[0], words[words.length - 1]].map((word) => [...word][0]) : [...(words[0] ?? '?')].slice(0, 2);
+    return letters.join('').toUpperCase();
+}
+
+/** The count saved in each account also includes private shaders, so this uses the public ones. */
+export function profileTotals(shaders: CommunityShader[]) {
+    const sum = (key: 'likes' | 'views') => shaders.reduce((total, shader) => total + shader[key], 0);
+    return { shaders: shaders.length, likes: sum('likes'), views: sum('views') };
+}

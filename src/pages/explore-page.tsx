@@ -1,33 +1,28 @@
-import { Search, X } from 'lucide-react';
-import { useState } from 'react';
+import { Search } from 'lucide-react';
 import { useSearchParams } from 'react-router';
-import { CommunityCard } from '@/components/community-card';
-import { Button } from '@/components/ui/button';
+import { LoadFailed, Message } from '@/components/message';
+import { LoadingGrid, ShaderGrid } from '@/components/shader-grid';
+import { SortSelect } from '@/components/sort-select';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { countTags, filterShaders, readFilters, SORTS, writeFilters, type Filters, type Sort } from '@/data/explore';
+import { countTags, filterShaders, readFilters, writeFilters, type Filters } from '@/data/explore';
 import type { Language } from '@/format/project';
 import { useCommunity } from '@/hooks/use-community';
 
-const PAGE = 48;
 const ANY = 'any';
-const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(260px,100%),1fr))] gap-x-6 gap-y-8';
 
 export function ExplorePage() {
     const { shaders, failed, retry } = useCommunity();
     const [params, setParams] = useSearchParams();
     const filters = readFilters(params);
-    const [limit, setLimit] = useState(PAGE);
 
     const change = (changes: Partial<Filters>) => {
-        setLimit(PAGE);
         // Typing would fill the history with every letter
         setParams(writeFilters({ ...filters, ...changes }), { replace: 'search' in changes, preventScrollReset: true });
     };
 
     const found = shaders && filterShaders(shaders, filters);
-    const authorName = filters.author && shaders?.find(({ author }) => author.id === filters.author)?.author.name;
-    const filtered = Boolean(filters.search || filters.language || filters.tag || filters.author);
+    const filtered = Boolean(filters.search || filters.language || filters.tag);
 
     return (
         <main className="mx-auto w-full max-w-7xl px-4 pt-9 pb-16 lg:px-10">
@@ -67,84 +62,26 @@ export function ExplorePage() {
                         ))}
                     </SelectContent>
                 </Select>
-                {filters.author && shaders && (
-                    <Button variant="outline" onClick={() => change({ author: null })}>
-                        By {authorName ?? 'an unknown author'} <X aria-label="Remove this filter" />
-                    </Button>
-                )}
-                <Select value={filters.sort} onValueChange={(value) => change({ sort: value as Sort })}>
-                    <SelectTrigger aria-label="Sort by" className="sm:ml-auto">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {Object.entries(SORTS).map(([value, label]) => (
-                            <SelectItem key={value} value={value}>
-                                {label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+                <SortSelect value={filters.sort} onChange={(sort) => change({ sort })} className="sm:ml-auto" />
             </div>
             <p role="status" className="sr-only">
                 {found && `${found.length} shaders`}
             </p>
             {failed ? (
-                <Message title="The shaders could not be loaded" text="Check your connection, or try again in a moment." action="Try again" onAction={retry} />
+                <LoadFailed onRetry={retry} />
             ) : !found ? (
-                <Loading />
+                <LoadingGrid />
             ) : found.length ? (
-                <>
-                    <ul className={GRID}>
-                        {found.slice(0, limit).map((shader) => (
-                            <CommunityCard key={shader.id} shader={shader} />
-                        ))}
-                    </ul>
-                    {found.length > limit && (
-                        <div className="mt-10 text-center">
-                            <Button variant="outline" size="lg" className="px-3.5" onClick={() => setLimit(limit + PAGE)}>
-                                Show more
-                            </Button>
-                        </div>
-                    )}
-                </>
-            ) : (
+                <ShaderGrid shaders={found} />
+            ) : filtered ? (
                 <Message
                     title="No shaders found"
-                    text={filtered ? 'Try fewer words, or remove a filter.' : 'Nobody has shared one yet.'}
-                    action={filtered ? 'Clear the filters' : undefined}
-                    onAction={() => setParams(writeFilters({ search: '', language: null, tag: null, author: null, sort: filters.sort }))}
+                    text="Try fewer words, or remove a filter."
+                    action={{ label: 'Clear the filters', onClick: () => setParams(writeFilters({ search: '', language: null, tag: null, sort: filters.sort })) }}
                 />
+            ) : (
+                <Message title="No shaders found" text="Nobody has shared one yet." />
             )}
         </main>
-    );
-}
-
-function Loading() {
-    return (
-        <div aria-busy="true" aria-label="Loading shaders" className={GRID}>
-            {Array.from({ length: 8 }, (_, i) => (
-                <div key={i} className="flex flex-col gap-2.5 motion-safe:animate-pulse">
-                    <div className="aspect-video rounded-xl bg-secondary" />
-                    <div className="h-4 w-1/2 rounded-sm bg-secondary" />
-                    <div className="h-3.5 w-1/4 rounded-sm bg-secondary" />
-                </div>
-            ))}
-        </div>
-    );
-}
-
-function Message({ title, text, action, onAction }: { title: string; text: string; action?: string; onAction: () => void }) {
-    return (
-        <div className="grid justify-items-center gap-4 py-20 text-center">
-            <div>
-                <p className="font-medium">{title}</p>
-                <p className="mt-1 text-muted-foreground">{text}</p>
-            </div>
-            {action && (
-                <Button variant="outline" onClick={onAction}>
-                    {action}
-                </Button>
-            )}
-        </div>
     );
 }

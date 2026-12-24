@@ -4,6 +4,7 @@ import hero from '@/assets/home/hero.avif';
 import { CommunityCard } from '@/components/community-card';
 import { LessonRow } from '@/components/lesson-row';
 import { LocalShaders } from '@/components/local-shaders';
+import { GRID } from '@/components/shader-grid';
 import { Button } from '@/components/ui/button';
 import { createProject } from '@/format/templates';
 import { useCommunity } from '@/hooks/use-community';
@@ -77,7 +78,7 @@ export function HomePage() {
 function Featured() {
     const { shaders, failed } = useCommunity();
     return (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(260px,100%),1fr))] gap-x-6 gap-y-8">
+        <ul className={GRID}>
             <CandyTorus />
             {FEATURED.map((id) => {
                 const shader = shaders?.find((shader) => shader.id === id);
