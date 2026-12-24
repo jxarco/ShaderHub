@@ -101,7 +101,7 @@ src/
 ### Comunidad
 Solo con lectura:
 - [x] Perfil público: avatar, descripción, totales y sus shaders, en la misma dirección que en la v1 (`/user/:nombre`)
-- [ ] Ver los comentarios de un shader
+- [x] Ver los comentarios de un shader y sus respuestas, con enlaces, formato y menciones de la v1
 - [ ] Previews en vivo en las tarjetas, al pasar el ratón
 - [ ] Docs: rehacer las 14 páginas del manual v1 (`legacy/docs/manual`) y el changelog. Hay enlace, pero la página está vacía
 - [ ] Compartir por enlace e iframe (embed nuevo, sobre el motor común)

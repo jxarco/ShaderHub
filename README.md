@@ -13,6 +13,7 @@ A workshop for seeing how a shader works: write it, take it apart, put it on a 3
 - **Uniforms** of your own, with sliders and color pickers.
 - **Explore** the shaders of the first version, with search, filters and sorting. 41 of the 51 public ones run here. The rest need compute, sound, video, cubemaps or the keyboard, and show the picture their author saved.
 - **Profiles** with the public shaders of each author, at the same address as in the first version (`/user/:name`).
+- **Comments** and replies of the first version, next to the details of each shader.
 - **Inspecting:** see any variable or expression on the canvas, and read its real value at any pixel.
 - **Lessons** with live code, a list at `/learn`, and a challenge in each one that measures how close you are.
 - **Errors** marked on the exact line, including the ones that come from Common.

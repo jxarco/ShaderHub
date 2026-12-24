@@ -1,5 +1,6 @@
 import type { Language, Project } from '@/format/project';
 import { readV1, type MissingFeature, type V1Asset } from '@/format/v1';
+import { readThreads, type Thread } from './comments';
 import { readProfile } from './profiles';
 
 /**
@@ -18,6 +19,7 @@ const PICTURE_PREFIX = '_preview_';
 export interface CommunityShader {
     id: string;
     name: string;
+    /** Rich text. */
     description: string;
     /** Without a handle there is no page about them to open. */
     author: { id: string; name: string; handle: string | null };
@@ -118,6 +120,18 @@ export const listCommunityShaders = once(async (): Promise<CommunityShader[]> =>
         };
     });
 });
+
+/** What people say about a shader. Asked again every time, because it is a conversation. */
+export async function listComments(shaderId: string): Promise<Thread[]> {
+    const [rows, profiles] = await Promise.all([
+        getAll(documents('interactions'), 'documents', [
+            { method: 'equal', attribute: 'shader_id', values: [shaderId] },
+            { method: 'equal', attribute: 'type', values: ['comment', 'comment-reply'] }
+        ]),
+        listProfiles()
+    ]);
+    return readThreads(rows, profiles);
+}
 
 /** Textures, sounds and videos that shaders can use. */
 export const listAssets = once(async (): Promise<V1Asset[]> => {

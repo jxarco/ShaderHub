@@ -1,4 +1,5 @@
 import { LANGUAGES, type Language } from '@/format/project';
+import { plainText } from '@/format/rich-text';
 import type { CommunityShader } from './community';
 
 export const SORTS = { newest: 'Newest', likes: 'Most liked', views: 'Most viewed' } as const;
@@ -50,7 +51,7 @@ export function filterShaders(shaders: CommunityShader[], { search, language, ta
     const found = shaders.filter((shader) => {
         if (language && shader.language !== language) return false;
         if (tag && !shader.tags.includes(tag)) return false;
-        const text = [shader.name, shader.description, shader.author.name, shader.author.handle, ...shader.tags].join(' ').toLowerCase();
+        const text = [shader.name, plainText(shader.description), shader.author.name, shader.author.handle, ...shader.tags].join(' ').toLowerCase();
         return words.every((word) => text.includes(word));
     });
     return sortShaders(found, sort);
