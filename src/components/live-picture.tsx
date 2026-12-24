@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { fileUrl } from '@/data/community';
+import { fileDataUrl } from '@/data/community';
 import type { Engine } from '@/engine/engine';
 import type { Project } from '@/format/project';
 import { cn } from '@/lib/utils';
@@ -37,7 +37,7 @@ export function LivePicture({ picture, active, load }: Props) {
             const [{ Engine }, project] = await Promise.all([import('@/engine/engine'), loading]);
             if (!project || cancelled) return;
             frame.current!.append(canvas);
-            const created = await Engine.create(canvas, project.language, { onFrame: () => setDrawn(true), onLost: stop }, { ignoreWheel: true, textureUrl: fileUrl });
+            const created = await Engine.create(canvas, project.language, { onFrame: () => setDrawn(true), onLost: stop }, { ignoreWheel: true, textureUrl: fileDataUrl });
             if (cancelled) return created.dispose();
             engine = created;
             const errors = await engine.setProject(project);

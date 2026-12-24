@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
-import { fileUrl } from '@/data/community';
+import { fileDataUrl } from '@/data/community';
 import { Engine, type EngineStats } from '@/engine/engine';
 import type { InspectMode, InspectTarget } from '@/engine/inspect';
 import type { Diagnostic } from '@/engine/types';
@@ -59,7 +59,7 @@ export function ShaderCanvas({ ref, project, label, className, inPage = false, i
                 onLost: setProblem,
                 onProbe: setProbe
             },
-            { ignoreWheel: inPage, textureUrl: fileUrl }
+            { ignoreWheel: inPage, textureUrl: fileDataUrl }
         ).then(
             (created) => {
                 if (cancelled) return created.dispose();

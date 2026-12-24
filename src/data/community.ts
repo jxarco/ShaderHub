@@ -64,7 +64,14 @@ const documents = (collection: string) => `/databases/${DATABASE}/collections/${
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 const count = (value: unknown) => (typeof value === 'number' ? value : 0);
 
+/** To show a file, such as a picture. */
 export const fileUrl = (id: string) => `${ENDPOINT}/storage/buckets/${BUCKET}/files/${encodeURIComponent(id)}/view?project=${PROJECT}`;
+
+/**
+ * To read a file with fetch. Appwrite allows only the site that asks, but lets browsers keep that answer for weeks
+ * and give it to any other site, which then cannot read it. With an address for each site, they never share one.
+ */
+export const fileDataUrl = (id: string) => `${fileUrl(id)}&site=${encodeURIComponent(location.origin)}`;
 
 const PUBLIC: Query = {
     method: 'or',
@@ -158,7 +165,7 @@ export interface OpenedShader {
 export async function openCommunityShader(id: string): Promise<OpenedShader | null> {
     const shader = (await listCommunityShaders()).find((shader) => shader.id === id);
     if (!shader) return null;
-    const [response, assets] = await Promise.all([fetch(fileUrl(shader.fileId)), listAssets()]);
+    const [response, assets] = await Promise.all([fetch(fileDataUrl(shader.fileId)), listAssets()]);
     if (!response.ok) throw new Error(`Appwrite answered ${response.status}`);
     const read = readV1(await response.json(), shader, assets);
     return read && { shader, ...read };
