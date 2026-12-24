@@ -7,6 +7,7 @@ import { listCommunityShaders, listProfiles } from '@/data/community';
 import { readSort, sortShaders } from '@/data/explore';
 import { profileTotals, type Profile } from '@/data/profiles';
 import { useRequest } from '@/hooks/use-request';
+import { useSession } from '@/hooks/use-session';
 import { NoticePage } from '@/pages/notice-page';
 
 const load = async () => {
@@ -19,8 +20,10 @@ export function ProfilePage() {
     const { handle = '' } = useParams();
     const [params, setParams] = useSearchParams();
     const { data, failed, retry } = useRequest(load);
+    const { status, user } = useSession();
 
-    if (!data) {
+    // Whether a private profile can be seen depends on who is looking
+    if (!data || status === 'checking') {
         return (
             <main className={MAIN}>
                 <title>{`${handle} - ShaderHub`}</title>
@@ -29,9 +32,10 @@ export function ProfilePage() {
         );
     }
 
-    const profile = data.profiles.find((profile) => profile.handle === handle);
+    const own = user?.profile?.handle === handle ? user.profile : null;
+    const profile = own ?? data.profiles.find((profile) => profile.handle === handle);
     if (!profile) return <NoticePage title="There is nobody with this name" text="The address may be wrong, or they may have changed their name." action={EXPLORE} />;
-    if (!profile.isPublic) return <NoticePage title="This profile is private" text="Whoever it belongs to prefers not to show it." action={EXPLORE} />;
+    if (!profile.isPublic && !own) return <NoticePage title="This profile is private" text="Whoever it belongs to prefers not to show it." action={EXPLORE} />;
 
     const shaders = data.shaders.filter(({ author }) => author.id === profile.id);
     const sort = readSort(params);
@@ -52,13 +56,14 @@ export function ProfilePage() {
 
 const MAIN = 'mx-auto w-full max-w-7xl px-4 pt-10 pb-16 lg:px-10';
 
-function Header({ profile: { handle, name, bio, avatar }, totals }: { profile: Profile; totals: ReturnType<typeof profileTotals> }) {
+function Header({ profile: { handle, name, bio, avatar, isPublic }, totals }: { profile: Profile; totals: ReturnType<typeof profileTotals> }) {
     return (
         <header className="mb-11 flex flex-wrap items-center gap-x-6 gap-y-5">
             <UserAvatar name={name} picture={avatar} className="size-20 sm:size-24" textClassName="text-2xl font-semibold text-foreground" />
             <div className="min-w-0 flex-[1_1_260px]">
                 <h1 className="text-[32px] leading-tight font-semibold tracking-tight break-words">{name}</h1>
                 {name !== handle && <p className="text-muted-foreground">@{handle}</p>}
+                {!isPublic && <p className="mt-1 text-sm text-muted-foreground">Private: only you can see this page</p>}
                 {bio && <p className="mt-2 max-w-prose break-words whitespace-pre-line">{bio}</p>}
             </div>
             <dl className="flex gap-7">

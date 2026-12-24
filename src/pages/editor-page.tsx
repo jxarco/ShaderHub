@@ -2,6 +2,7 @@ import { Check, CircleAlert, Eye } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
+import { AccountMenu } from '@/components/account-menu';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
@@ -309,8 +310,9 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
                 <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
                     {blocked ? 'Read only' : !own ? 'Edit it to make your own copy' : saved ? 'Saved on this device' : 'Could not be saved in this browser'}
                 </span>
-                <div className="ml-auto">
+                <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
                     <ThemeToggle />
+                    <AccountMenu />
                 </div>
             </header>
             <main className="min-h-0 flex-1">

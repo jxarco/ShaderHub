@@ -1,15 +1,15 @@
 import type { Language, Project } from '@/format/project';
 import { readV1, type MissingFeature, type V1Asset } from '@/format/v1';
 import { readThreads, type Thread } from './comments';
-import { readProfile } from './profiles';
+import { readProfile, type Profile } from './profiles';
 
 /**
  * The shaders of the community, stored in Appwrite by the first version of ShaderHub.
- * Everything here only reads: plain GET requests, with no account and nothing to write with.
+ * Everything here only reads: plain GET requests, without the session of whoever is signed in.
  */
 
-const ENDPOINT = 'https://cloud.appwrite.io/v1';
-const PROJECT = '68b709f30027f98a667b';
+export const ENDPOINT = 'https://cloud.appwrite.io/v1';
+export const PROJECT = '68b709f30027f98a667b';
 const DATABASE = '68b70c8f002d2fe08d90';
 const BUCKET = '68b70c6b0004ae91e454';
 
@@ -87,10 +87,18 @@ function once<T>(load: () => Promise<T>): () => Promise<T> {
     };
 }
 
+const PROFILE_FIELDS: Query = { method: 'select', values: ['user_id', 'user_name', 'display_name', 'description', 'avatar', 'public'] };
+
 export const listProfiles = once(async () => {
-    const rows = await getAll(documents('users'), 'documents', [{ method: 'select', values: ['user_id', 'user_name', 'display_name', 'description', 'avatar', 'public'] }]);
-    return rows.map(readProfile);
+    const rows = await getAll(documents('users'), 'documents', [PROFILE_FIELDS]);
+    return rows.map((row) => readProfile(row));
 });
+
+/** The profile of whoever is signed in, complete even when it is private. */
+export async function ownProfile(userId: string): Promise<Profile | null> {
+    const [row] = await getAll(documents('users'), 'documents', [PROFILE_FIELDS, { method: 'equal', attribute: 'user_id', values: [userId] }]);
+    return row ? readProfile(row, true) : null;
+}
 
 export const listCommunityShaders = once(async (): Promise<CommunityShader[]> => {
     const [rows, files, profiles] = await Promise.all([

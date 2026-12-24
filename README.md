@@ -14,11 +14,12 @@ A workshop for seeing how a shader works: write it, take it apart, put it on a 3
 - **Explore** the shaders of the first version, with search, filters and sorting. 41 of the 51 public ones run here. The rest need compute, sound, video, cubemaps or the keyboard, and show the picture their author saved.
 - **Profiles** with the public shaders of each author, at the same address as in the first version (`/user/:name`).
 - **Comments** and replies of the first version, next to the details of each shader.
+- **Sign in** with an account of the first version. For now it only shows your avatar and your profile, even when it is private.
 - **Live previews:** cards run their shader while the mouse rests on them, or when the keyboard reaches them. One at a time, and never when the system asks for less motion.
 - **Inspecting:** see any variable or expression on the canvas, and read its real value at any pixel.
 - **Lessons** with live code, a list at `/learn`, and a challenge in each one that measures how close you are.
 - **Errors** marked on the exact line, including the ones that come from Common.
-- Your shaders are saved in the browser. Appwrite is only read, never written: opening someone else’s shader and changing it makes a copy of your own.
+- Your shaders are saved in the browser. The database is only read, never written: opening someone else’s shader and changing it makes a copy of your own.
 
 ## Development
 

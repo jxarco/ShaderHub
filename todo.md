@@ -37,6 +37,7 @@ En un proyecto GLSL esas opciones aparecen desactivadas con el motivo. Image, Bu
 
 ### Por hacer
 - [x] Publicar la v2 en `shaderhub-next.pages.dev`
+- [ ] Subdominio propio para Appwrite antes del cambio: sin él, algunos navegadores bloquean la cookie de sesión y el SDK la guarda en `localStorage`
 - [x] Dar de alta `shaderhub-next.pages.dev` como plataforma en Appwrite: Explore ya carga en la web publicada
 
 ---
@@ -109,13 +110,14 @@ Solo con lectura:
 
 Necesita escribir en Appwrite (hablarlo antes):
 - [ ] Revisar los permisos de lectura y escritura de cada colección
-- [ ] Registro, login y recuperar contraseña
+- [ ] Crear cuentas, recuperar la contraseña y entrar con GitHub o Google
 - [ ] Editar tu perfil, avatar y visibilidad
 - [ ] Guardar, actualizar, borrar, remix y visibilidad de los shaders
 - [ ] Dar likes, contar visitas, comentar y responder
 - [ ] Colecciones y tags
 
 Hecho:
+- [x] Entrar y salir con las cuentas de la v1, con el avatar arriba a la derecha
 - [x] Home: portada, tus shaders de este navegador, destacados y primera lección
 - [x] Destacados con shaders reales de la comunidad
 - [x] Explorar con búsqueda, filtros y orden, leyendo de Appwrite
@@ -188,7 +190,7 @@ Idea técnica: compilar una copia del shader que guarda la expresión en una var
    *Listo cuando:* pones el cursor en `normal` y la ves sobre el modelo.
 5. ~~**Pantalla de inicio y primeras lecciones**, para comprobar que motor y editor se pueden incrustar.~~
 6. **Paridad.** Hecho: lectura de shaders v1, texturas, uniforms propios y preprocesador (41 de 51 funcionan). Falta: compute, sonido, vídeo, teclado y cubemaps.
-7. **Comunidad.** Hecho: explorar, perfiles, comentarios (solo lectura) y previews en vivo. Falta: docs; después, cuentas y guardar.
+7. **Comunidad.** Hecho: explorar, perfiles, comentarios (solo lectura) y previews en vivo. También entrar con las cuentas de la v1. Falta: docs; después, crear cuentas y guardar.
 8. **Unity** y modelos propios.
 9. **Cambio:** v2 sustituye a v1 y se retira `legacy/`.
 

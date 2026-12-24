@@ -18,6 +18,10 @@ describe('readProfile', () => {
         expect(readProfile({ ...row, public: null }).isPublic).toBe(false);
     });
 
+    it('shows a private profile to its owner', () => {
+        expect(readProfile({ ...row, public: false }, true)).toMatchObject({ bio: 'I like noise', avatar: 'https://example.com/ana.png', isPublic: false });
+    });
+
     it('only accepts pictures from a safe address', () => {
         expect(readProfile({ ...row, avatar: 'javascript:alert(1)' }).avatar).toBeNull();
     });

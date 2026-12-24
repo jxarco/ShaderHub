@@ -45,7 +45,7 @@ export function Comments({ threads, failed, onRetry }: Props) {
             ) : (
                 <p>Nobody has commented yet.</p>
             )}
-            <p className="mt-4 border-t pt-3 text-muted-foreground">You will be able to comment when this version has accounts.</p>
+            <p className="mt-4 border-t pt-3 text-muted-foreground">Writing comments is not possible here yet.</p>
         </>
     );
 }

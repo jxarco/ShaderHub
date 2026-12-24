@@ -17,17 +17,19 @@ const EMPTY_BIO = '(Edit this and tell us something about yourself!)';
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
-export function readProfile(row: Record<string, unknown>): Profile {
+/** Private profiles only show everything to their own owner. */
+export function readProfile(row: Record<string, unknown>, own = false): Profile {
     const handle = text(row.user_name);
     const isPublic = row.public === true;
+    const visible = isPublic || own;
     const bio = text(row.description);
     const avatar = text(row.avatar);
     return {
         id: text(row.user_id),
         handle,
         name: text(row.display_name) || handle,
-        bio: isPublic && bio !== EMPTY_BIO ? bio : '',
-        avatar: isPublic && avatar.startsWith('https://') ? avatar : null,
+        bio: visible && bio !== EMPTY_BIO ? bio : '',
+        avatar: visible && avatar.startsWith('https://') ? avatar : null,
         isPublic
     };
 }
