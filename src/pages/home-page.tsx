@@ -25,8 +25,8 @@ export function HomePage() {
     return (
         <main>
             <title>ShaderHub</title>
-            <section className={`${WIDTH} flex flex-wrap items-center gap-x-16 gap-y-10 pt-10 pb-12`}>
-                <div className="flex-[1_1_320px]">
+            <section className={`${WIDTH} flex flex-col gap-x-10 gap-y-10 pt-10 pb-12 md:flex-row md:items-center lg:gap-x-16`}>
+                <div className="min-w-0 flex-1">
                     <h1 className="mb-4.5 text-[clamp(38px,4.4vw,60px)] leading-[1.04] font-semibold tracking-[-0.035em] text-balance">See what your shader is doing</h1>
                     <p className="mb-7 max-w-[430px] text-lg leading-[1.55]">Write WGSL or GLSL, run it on a 3D model or the whole screen, and click any variable to see it.</p>
                     <div className="flex flex-wrap gap-3">
@@ -38,7 +38,7 @@ export function HomePage() {
                         </Button>
                     </div>
                 </div>
-                <figure className="min-w-0 flex-[1.4_1_min(440px,100%)]">
+                <figure className="w-full max-w-[560px] self-center md:w-[41%]">
                     <img src={hero} width={1420} height={1100} alt="One torus cut in four bands, each showing a different variable of the same shader" className="h-auto w-full" />
                     {/* As wide as the lower end of each band */}
                     <figcaption className="mt-3 grid grid-cols-[16fr_24fr_25fr_35fr] text-center font-mono text-xs text-muted-foreground sm:text-sm">
