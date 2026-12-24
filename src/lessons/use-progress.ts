@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { Lesson } from './lesson';
 
 const PREFIX = 'shaderhub:lesson:';
 
@@ -20,6 +21,12 @@ function load(slug: string): Progress {
     } catch {
         return { done: [], code: {} };
     }
+}
+
+/** How many steps are finished, counting the challenge as one. */
+export function countDone({ slug, steps, challenge }: Lesson): number {
+    const { done } = load(slug);
+    return [...steps, challenge].filter(({ id }) => done.includes(id)).length;
 }
 
 /** What the reader has done in a lesson, saved in this browser. */

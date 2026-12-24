@@ -11,7 +11,7 @@ A workshop for seeing how a shader works: write it, take it apart, put it on a 3
 - **Mesh passes** with editable vertex and fragment code, four models and an orbit camera.
 - **Channels** that read any pass, or the previous frame of the pass itself.
 - **Inspecting:** see any variable or expression on the canvas, and read its real value at any pixel.
-- **Lessons** with live code, starting with *From normals to light*, and a challenge that measures how close you are.
+- **Lessons** with live code, a list at `/learn`, and a challenge in each one that measures how close you are.
 - **Errors** marked on the exact line, including the ones that come from Common.
 - Shaders are saved in the browser. Nothing is sent to a server.
 
@@ -82,9 +82,10 @@ Press `Alt` and click a name, or press `Cmd/Ctrl + I` with the cursor on it. The
 
 ## Adding a lesson
 
-A lesson is a `Lesson` object: see [`src/lessons/normals-to-light.tsx`](src/lessons/normals-to-light.tsx). Add yours to the list in `src/lessons/index.ts` and it gets its own page at `/learn/<slug>`.
+A lesson is a `Lesson` object: see [`src/lessons/normals-to-light.tsx`](src/lessons/normals-to-light.tsx). Add yours to the list in `src/lessons/index.ts` and it shows up at `/learn`, with its own page at `/learn/<slug>`.
 
 - Every piece of code comes in WGSL and in GLSL. Write only `mainFragment`: the vertex code is added for you.
+- `images` are four small pictures for the list, one per step and one for the challenge.
 - In the text, `<Look>normal</Look>` makes a name or an expression clickable, to see its value on the model. It has to appear in the code exactly like that.
 - The match of a challenge goes from 0%, the starting code, to 100%, the target. It counts as solved from 95%.
 

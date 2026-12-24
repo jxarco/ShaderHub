@@ -4,18 +4,16 @@ import candyTorus from '@/assets/home/candy-torus.jpg';
 import fiveRidges from '@/assets/home/five-ridges.jpg';
 import hero from '@/assets/home/hero.avif';
 import julia from '@/assets/home/julia.jpg';
-import sphereDiffuse from '@/assets/home/sphere-diffuse.jpg';
-import sphereLit from '@/assets/home/sphere-lit.jpg';
-import sphereNormal from '@/assets/home/sphere-normal.jpg';
-import sphereRim from '@/assets/home/sphere-rim.jpg';
 import warpedInk from '@/assets/home/warped-ink.jpg';
+import { LessonRow } from '@/components/lesson-row';
 import { LocalShaders } from '@/components/local-shaders';
 import { Button } from '@/components/ui/button';
 import { createProject, type TemplateId } from '@/format/templates';
 import { preferredLanguage } from '@/hooks/use-language';
 import { useOpenProject } from '@/hooks/use-open-project';
+import { LESSONS, lessonPath } from '@/lessons';
 
-const FIRST_LESSON = '/learn/normals-to-light';
+const [FIRST_LESSON] = LESSONS;
 
 /** The ones without a template are pictures until their shader exists. */
 const FEATURED: { name: string; image: string; template?: TemplateId }[] = [
@@ -40,7 +38,7 @@ export function HomePage() {
                             <Link to="/new">New shader</Link>
                         </Button>
                         <Button asChild size="lg" variant="outline" className="px-3.5">
-                            <Link to={FIRST_LESSON}>Start the first lesson</Link>
+                            <Link to={lessonPath(FIRST_LESSON)}>Start the first lesson</Link>
                         </Button>
                     </div>
                 </div>
@@ -70,19 +68,17 @@ export function HomePage() {
                 </ul>
             </section>
             <section className="border-t bg-card">
-                <div className={`${WIDTH} flex flex-wrap items-center gap-x-14 gap-y-8 py-12`}>
-                    <div className="flex-[1_1_300px]">
-                        <h2 className="mb-2.5 text-[28px] leading-tight font-semibold tracking-tight">From normals to light</h2>
-                        <p className="mb-5 text-base">The first lesson. Three steps on one sphere, then a rim light to match by yourself.</p>
-                        <Button asChild size="lg" variant="outline" className="px-3.5">
-                            <Link to={FIRST_LESSON}>Open the lesson</Link>
-                        </Button>
-                    </div>
-                    <div className="grid min-w-0 flex-[2_1_min(480px,100%)] grid-cols-4 gap-2.5">
-                        {[sphereNormal, sphereDiffuse, sphereLit, sphereRim].map((image) => (
-                            <img key={image} src={image} alt="" loading="lazy" className="aspect-square w-full rounded-xl object-cover" />
-                        ))}
-                    </div>
+                <div className={`${WIDTH} py-12`}>
+                    <LessonRow lesson={FIRST_LESSON} lead="The first lesson.">
+                        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+                            <Button asChild size="lg" variant="outline" className="px-3.5">
+                                <Link to={lessonPath(FIRST_LESSON)}>Open the lesson</Link>
+                            </Button>
+                            <Link to="/learn" className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+                                See all lessons
+                            </Link>
+                        </div>
+                    </LessonRow>
                 </div>
             </section>
         </main>

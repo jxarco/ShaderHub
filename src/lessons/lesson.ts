@@ -6,6 +6,10 @@ import { MESH_VERTEX, type Sources } from '@/format/templates';
 export interface Lesson {
     slug: string;
     title: string;
+    /** For the list of lessons. */
+    summary: string;
+    /** Four pictures: the steps and the challenge. */
+    images: string[];
     intro: ReactNode;
     model: ModelName;
     steps: LessonStep[];

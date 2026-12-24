@@ -1,9 +1,10 @@
-import { Check } from 'lucide-react';
+import { ArrowRight, Check } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { LanguageToggle } from '@/components/language-toggle';
+import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/hooks/use-language';
-import { LESSONS } from '@/lessons';
+import { LESSONS, lessonPath } from '@/lessons';
 import type { Lesson } from '@/lessons/lesson';
 import { LessonChallenge } from '@/lessons/lesson-challenge';
 import { LessonSteps } from '@/lessons/lesson-steps';
@@ -20,6 +21,7 @@ export function LessonPage() {
 
 function LessonView({ lesson }: { lesson: Lesson }) {
     const { steps, challenge } = lesson;
+    const next = LESSONS[LESSONS.indexOf(lesson) + 1];
     const { language, setLanguage } = useLanguage();
     const progress = useProgress(lesson.slug);
     const { done, complete } = progress;
@@ -82,6 +84,18 @@ function LessonView({ lesson }: { lesson: Lesson }) {
                 <section ref={challengeSection} aria-label="Challenge" className="scroll-mt-6 border-t pt-9">
                     <LessonChallenge lesson={lesson} language={language} progress={progress} />
                 </section>
+                <nav aria-label="Lessons" className="flex flex-wrap items-center justify-between gap-4 border-t pt-7">
+                    <Link to="/learn" className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+                        All lessons
+                    </Link>
+                    {next && (
+                        <Button asChild size="lg" variant="outline" className="px-3.5">
+                            <Link to={lessonPath(next)}>
+                                Next: {next.title} <ArrowRight />
+                            </Link>
+                        </Button>
+                    )}
+                </nav>
             </article>
         </main>
     );

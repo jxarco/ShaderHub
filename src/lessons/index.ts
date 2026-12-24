@@ -1,4 +1,8 @@
 import type { Lesson } from './lesson';
 import { normalsToLight } from './normals-to-light';
+import { uvsToStripes } from './uvs-to-stripes';
 
-export const LESSONS: Lesson[] = [normalsToLight];
+/** In reading order. */
+export const LESSONS: Lesson[] = [normalsToLight, uvsToStripes];
+
+export const lessonPath = (lesson: Lesson) => `/learn/${lesson.slug}`;

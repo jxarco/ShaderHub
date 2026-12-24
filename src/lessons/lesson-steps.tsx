@@ -63,8 +63,8 @@ export function LessonSteps({ lesson, language, progress, stepId, onStep, onFini
                     <ShaderCanvas
                         ref={canvas}
                         inPage
-                        label="A sphere drawn with the code of this step"
-                        className="aspect-14/9 max-lg:border-b lg:h-full lg:min-h-72 lg:border-r"
+                        label={`A ${lesson.model} drawn with the code of this step`}
+                        className="min-w-0 max-lg:aspect-14/9 max-lg:border-b lg:min-h-72 lg:border-r"
                         project={project}
                         inspecting={inspection.inspecting}
                         inspectTarget={inspection.target}

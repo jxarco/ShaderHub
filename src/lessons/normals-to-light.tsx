@@ -1,3 +1,7 @@
+import diffuse from '@/assets/lessons/sphere-diffuse.jpg';
+import lit from '@/assets/lessons/sphere-lit.jpg';
+import normal from '@/assets/lessons/sphere-normal.jpg';
+import rim from '@/assets/lessons/sphere-rim.jpg';
 import type { Lesson } from './lesson';
 import { Code, Look } from './look';
 
@@ -7,6 +11,8 @@ const glsl = (body: string) => `vec4 mainFragment(Varyings i) {\n${body}\n}`;
 export const normalsToLight: Lesson = {
     slug: 'normals-to-light',
     title: 'From normals to light',
+    summary: 'Three steps on one sphere, then a rim light to match by yourself.',
+    images: [normal, diffuse, lit, rim],
     model: 'sphere',
     intro: 'A normal is an arrow pointing straight out of the surface. It has no color of its own, but we can paint its three numbers as red, green and blue. Once you can see it, lighting is one line of code.',
     steps: [

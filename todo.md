@@ -150,7 +150,8 @@ Idea técnica: compilar una copia del shader que guarda la expresión en una var
 - [x] Retos de "haz que se parezca a esto", con medida de parecido
 - [x] Usar el debug visual dentro de las lecciones
 - [x] Primera lección: de la normal a la luz
-- [ ] Segunda lección, y con ella una página que las liste (ahora *Learn* abre la primera)
+- [x] Segunda lección: de las UV a las rayas
+- [x] Página *Learn* con la lista y el progreso de cada una
 
 ### Por explorar
 - [ ] Historial de versiones de un shader
@@ -167,7 +168,7 @@ Idea técnica: compilar una copia del shader que guarda la expresión en una var
    *Listo cuando:* editas el shader de un toro, lo giras y lo postprocesas en Image, en WGSL y en GLSL.
 4. ~~**Debug visual** sobre ese prototipo.~~
    *Listo cuando:* pones el cursor en `normal` y la ves sobre el modelo.
-5. ~~**Pantalla de inicio y primera lección**, para comprobar que motor y editor se pueden incrustar.~~
+5. ~~**Pantalla de inicio y primeras lecciones**, para comprobar que motor y editor se pueden incrustar.~~
 6. **Paridad:** compute, canales, uniforms propios, preprocesador y lectura de shaders v1.
 7. **Comunidad:** cuentas, guardar, explorar y perfiles.
 8. **Unity** y modelos propios.

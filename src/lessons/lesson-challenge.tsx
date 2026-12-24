@@ -1,5 +1,5 @@
 import { CircleCheck } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type Ref } from 'react';
 import { Button } from '@/components/ui/button';
 import { ShaderCanvas } from '@/editor/shader-canvas';
 import { useInspecting } from '@/editor/use-inspecting';
@@ -59,14 +59,14 @@ export function LessonChallenge({ lesson, language, progress }: Props) {
                 </div>
                 <div className="grid grid-cols-2 gap-3 sm:gap-4">
                     <figure className="min-w-0">
-                        <TargetView canvas={target} engine={engine} />
+                        <TargetView canvas={target} engine={engine} label={`The ${lesson.model} to match`} />
                         <figcaption className="mt-2 text-sm text-muted-foreground">Target</figcaption>
                     </figure>
                     <figure className="min-w-0">
                         <ShaderCanvas
                             ref={canvas}
                             inPage
-                            label="Your sphere"
+                            label={`Your ${lesson.model}`}
                             className="aspect-square rounded-xl sm:aspect-14/9"
                             project={project}
                             inspecting={inspection.inspecting}
@@ -155,14 +155,14 @@ function useMatch() {
 }
 
 /** Drawn by the engine of the other canvas, so both always share the camera. */
-function TargetView({ canvas, engine }: { canvas: React.Ref<HTMLCanvasElement>; engine: Engine | null }) {
+function TargetView({ canvas, engine, label }: { canvas: Ref<HTMLCanvasElement>; engine: Engine | null; label: string }) {
     const last = useRef<{ x: number; y: number } | null>(null);
     const release = () => (last.current = null);
     return (
         <canvas
             ref={canvas}
             role="img"
-            aria-label="The sphere to match"
+            aria-label={label}
             className="block aspect-square w-full cursor-grab touch-pan-y rounded-xl bg-black active:cursor-grabbing sm:aspect-14/9"
             onPointerDown={(event) => {
                 event.currentTarget.setPointerCapture(event.pointerId);
