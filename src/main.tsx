@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, RouterProvider } from 'react-router';
+import { createBrowserRouter, redirect, RouterProvider } from 'react-router';
 import { SiteLayout } from '@/components/site-layout';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -9,6 +9,7 @@ import { HomePage } from '@/pages/home-page';
 import { LearnPage } from '@/pages/learn-page';
 import { NewPage } from '@/pages/new-page';
 import { NoticePage } from '@/pages/notice-page';
+import { decodeV1Id } from '@/format/v1';
 import './index.css';
 
 const router = createBrowserRouter([
@@ -18,6 +19,8 @@ const router = createBrowserRouter([
             { path: '/', element: <HomePage /> },
             { path: '/new', element: <NewPage /> },
             { path: '/explore', element: <ExplorePage /> },
+            // Links from the first version
+            { path: '/view/:id', loader: ({ params }) => redirect(`/shader/${decodeV1Id(params.id!) ?? params.id}`) },
             { path: '/docs', element: <NoticePage title="The docs are not ready yet" text="The lessons explain the basics while you write a shader." action={{ to: '/learn', label: 'See the lessons' }} /> },
             { path: '/learn', element: <LearnPage /> },
             {

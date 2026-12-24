@@ -37,6 +37,7 @@ interface Props {
     language: Language;
     diagnostics: Diagnostic[];
     inspecting: boolean;
+    readOnly?: boolean;
     onChange: (passId: string, code: string) => void;
     onCursor: (position: { line: number; column: number }) => void;
     /** What to inspect, as the cursor and the code change. */
@@ -47,7 +48,7 @@ interface Props {
 }
 
 /** One view for every pass. Each pass keeps its own cursor and undo history. */
-export function CodeEditor({ pass, language, diagnostics, inspecting, onChange, onCursor, onInspect, onToggleInspecting, selection }: Props) {
+export function CodeEditor({ pass, language, diagnostics, inspecting, readOnly = false, onChange, onCursor, onInspect, onToggleInspecting, selection }: Props) {
     const host = useRef<HTMLDivElement>(null);
     const view = useRef<EditorView>(null);
     const shown = useRef('');
@@ -87,6 +88,7 @@ export function CodeEditor({ pass, language, diagnostics, inspecting, onChange, 
                         drawSelection(),
                         indentUnit.of('    '),
                         EditorState.tabSize.of(4),
+                        EditorState.readOnly.of(readOnly),
                         indentOnInput(),
                         bracketMatching(),
                         closeBrackets(),
@@ -118,7 +120,7 @@ export function CodeEditor({ pass, language, diagnostics, inspecting, onChange, 
             const line = state.doc.lineAt(head);
             callbacks.current.onCursor({ line: line.number, column: head - line.from + 1 });
         }
-    }, [id, code, name, language]);
+    }, [id, code, name, language, readOnly]);
 
     // After the swap above, so it also reaches the pass just shown
     useEffect(() => {

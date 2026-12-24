@@ -13,6 +13,15 @@ describe('templates', () => {
     });
 });
 
+describe('parseProject', () => {
+    it('keeps where a copy comes from, and drops it when it is incomplete', () => {
+        const project = createProject('mesh', 'glsl');
+        const origin = { id: 'a', name: 'Waves', author: 'Ana' };
+        expect(parseProject({ ...project, origin })).toEqual({ ...project, origin });
+        expect(parseProject({ ...project, origin: { id: 'a' } })).toEqual(project);
+    });
+});
+
 describe('sameContent', () => {
     it('ignores ids and dates, but not code, names or channels', () => {
         const project = createProject('post', 'wgsl', 'Candy torus');

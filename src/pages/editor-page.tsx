@@ -8,15 +8,18 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/componen
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Toggle } from '@/components/ui/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { openCommunityShader, type OpenedShader } from '@/data/community';
 import { loadProject, saveThumbnail } from '@/data/local-projects';
 import { Channels } from '@/editor/channels';
 import { CodeEditor } from '@/editor/code-editor';
 import { PassTabs } from '@/editor/pass-tabs';
+import { SavedPicture } from '@/editor/saved-picture';
+import { ShaderDetails } from '@/editor/shader-details';
 import { Preview } from '@/editor/preview';
 import { useInspecting } from '@/editor/use-inspecting';
 import type { Engine } from '@/engine/engine';
 import type { Diagnostic } from '@/engine/types';
-import { addPass, isDrawable, MODELS, nextPassName, outputPass, removePass, restorePass, updatePass, type ModelName, type Pass, type PassType, type Project } from '@/format/project';
+import { addPass, isDrawable, MODELS, nextPassName, outputPass, removePass, restorePass, updatePass, type ModelName, type Origin, type Pass, type PassType, type Project } from '@/format/project';
 import { createPass } from '@/format/templates';
 import { useLocalProject } from '@/hooks/use-local-project';
 import { useMediaQuery } from '@/hooks/use-media-query';
@@ -28,25 +31,66 @@ const INSPECT_SHORTCUT = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘I' : 
 export function EditorPage() {
     const { id = '' } = useParams();
     const project = useMemo(() => loadProject(id), [id]);
-    if (!project) {
+    return project ? <Editor key={id} initial={project} /> : <CommunityEditor key={id} id={id} />;
+}
+
+/** A shader that is not in this browser: it can still be one from the community. */
+function CommunityEditor({ id }: { id: string }) {
+    const [opened, setOpened] = useState<OpenedShader | 'loading' | 'failed' | null>('loading');
+    const [attempt, setAttempt] = useState(0);
+    useEffect(() => {
+        let stale = false;
+        openCommunityShader(id).then(
+            (result) => !stale && setOpened(result),
+            () => !stale && setOpened('failed')
+        );
+        return () => {
+            stale = true;
+        };
+    }, [id, attempt]);
+
+    if (opened === 'loading') {
         return (
-            <main className="grid min-h-dvh place-content-center justify-items-center gap-4 p-6 text-center">
-                <title>Shader not found - ShaderHub</title>
-                <div>
-                    <h1 className="text-xl font-semibold">This shader is not on this device</h1>
-                    <p className="mt-1 text-muted-foreground">For now, shaders are only saved in the browser that created them.</p>
-                </div>
-                <Button asChild>
-                    <Link to="/new">Start a new shader</Link>
-                </Button>
+            <main aria-busy="true" className="grid min-h-dvh place-content-center text-muted-foreground">
+                <title>ShaderHub</title>
+                <p role="status">Opening the shader</p>
             </main>
         );
     }
-    return <Editor key={project.id} initial={project} />;
+    if (opened && opened !== 'failed') return <Editor initial={opened.project} opened={opened} />;
+    return (
+        <main className="grid min-h-dvh place-content-center justify-items-center gap-4 p-6 text-center">
+            <title>{opened ? 'Could not open the shader - ShaderHub' : 'Shader not found - ShaderHub'}</title>
+            <div>
+                <h1 className="text-xl font-semibold">{opened ? 'This shader could not be opened' : 'There is no shader here'}</h1>
+                <p className="mt-1 max-w-md text-muted-foreground">
+                    {opened ? 'Check your connection, or try again in a moment.' : 'It may be private or deleted, or it may only be saved in the browser that created it.'}
+                </p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-2">
+                {opened && (
+                    <Button
+                        onClick={() => {
+                            setOpened('loading');
+                            setAttempt(attempt + 1);
+                        }}
+                    >
+                        Try again
+                    </Button>
+                )}
+                <Button asChild variant={opened ? 'outline' : 'default'}>
+                    <Link to="/explore">Explore shaders</Link>
+                </Button>
+            </div>
+        </main>
+    );
 }
 
-function Editor({ initial }: { initial: Project }) {
-    const { project, update, saved } = useLocalProject(initial);
+function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }) {
+    const origin = useMemo<Origin | undefined>(() => opened && { id: initial.id, name: opened.shader.name, author: opened.shader.author.name }, [initial, opened]);
+    const { project, update, saved, own } = useLocalProject(initial, origin);
+    // Without everything it needs, its result would be wrong: better to show the picture its author saved
+    const blocked = Boolean(opened?.missing.length);
     const [selectedId, setSelectedId] = useState(() => (project.passes.find(isDrawable) ?? project.passes[0]).id);
     const [viewPass, setViewPass] = useState(false);
     const [diagnostics, setDiagnostics] = useState<Diagnostic[]>([]);
@@ -58,11 +102,18 @@ function Editor({ initial }: { initial: Project }) {
     const [showChannels, setShowChannels] = useState(false);
 
     const selected = project.passes.find((pass) => pass.id === selectedId) ?? project.passes[0];
-    const canViewPass = isDrawable(selected) && selected.id !== outputPass(project)?.id;
+    const canViewPass = !blocked && isDrawable(selected) && selected.id !== outputPass(project)?.id;
+
+    // The copy gets its own address. The router would start the editor again, and lose the cursor and the undo history
+    useEffect(() => {
+        if (!opened || !own) return;
+        history.replaceState(history.state, '', `/shader/${project.id}`);
+        toast('This is now your own copy', { description: `It is saved in this browser. The one by ${opened.shader.author.name} stays as it was.` });
+    }, [opened, own, project.id]);
 
     useEffect(() => {
         // Keep the last good picture while the code has errors
-        if (!engine || diagnostics.length) return;
+        if (!own || !engine || diagnostics.length) return;
         const timer = setTimeout(() => {
             const canvas = document.createElement('canvas');
             canvas.width = 480;
@@ -71,7 +122,7 @@ function Editor({ initial }: { initial: Project }) {
             saveThumbnail(project.id, canvas.toDataURL('image/jpeg', 0.8));
         }, THUMBNAIL_DELAY);
         return () => clearTimeout(timer);
-    }, [engine, project, diagnostics]);
+    }, [own, engine, project, diagnostics]);
 
     const changeCode = useCallback((passId: string, code: string) => update((current) => updatePass(current, passId, { code })), [update]);
 
@@ -99,30 +150,34 @@ function Editor({ initial }: { initial: Project }) {
     const errors = diagnostics.length;
     const firstError = diagnostics[0];
 
-    const channels = isDrawable(selected) && (
+    const channels = !blocked && isDrawable(selected) && (
         <Channels project={project} pass={selected} onChange={(channels) => update((current) => updatePass(current, selected.id, { channels }))} />
     );
 
     const preview = (
         <div className="flex h-full min-h-0 flex-col">
-            <Preview
-                project={project}
-                engine={engine}
-                viewedPassId={viewPass && canViewPass ? selected.id : null}
-                inspecting={inspecting}
-                inspectTarget={inspectTarget && project.passes.some((pass) => pass.id === inspectTarget.passId) ? inspectTarget : null}
-                onStopInspecting={() => toggleInspecting(false)}
-                onDiagnostics={setDiagnostics}
-                onEngine={setEngine}
-            />
+            {blocked && opened ? (
+                <SavedPicture opened={opened} />
+            ) : (
+                <Preview
+                    project={project}
+                    engine={engine}
+                    viewedPassId={viewPass && canViewPass ? selected.id : null}
+                    inspecting={inspecting}
+                    inspectTarget={inspectTarget && project.passes.some((pass) => pass.id === inspectTarget.passId) ? inspectTarget : null}
+                    onStopInspecting={() => toggleInspecting(false)}
+                    onDiagnostics={setDiagnostics}
+                    onEngine={setEngine}
+                />
+            )}
             {wide && channels}
         </div>
     );
 
     const code = (
         <section aria-label="Code" className="flex h-full min-h-0 flex-col bg-card">
-            <PassTabs project={project} selectedId={selected.id} diagnostics={diagnostics} engine={engine} onSelect={setSelectedId} onAdd={add} onRemove={remove} />
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b px-3.5 py-2 text-sm text-muted-foreground">
+            <PassTabs project={project} selectedId={selected.id} diagnostics={diagnostics} engine={engine} readOnly={blocked} onSelect={setSelectedId} onAdd={add} onRemove={remove} />
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b px-3.5 py-2 text-sm text-muted-foreground empty:hidden">
                 {!wide && channels && (
                     <ToggleGroup
                         type="single"
@@ -171,9 +226,11 @@ function Editor({ initial }: { initial: Project }) {
                         </ToggleGroup>
                     </div>
                 )}
-                <Toggle size="sm" variant="outline" className="ml-auto data-[state=on]:border-inspect data-[state=on]:text-inspect" pressed={inspecting} onPressedChange={toggleInspecting} title={`Inspect the name under the cursor (${INSPECT_SHORTCUT} or Alt + click)`}>
-                    <Eye /> Inspect
-                </Toggle>
+                {!blocked && (
+                    <Toggle size="sm" variant="outline" className="ml-auto data-[state=on]:border-inspect data-[state=on]:text-inspect" pressed={inspecting} onPressedChange={toggleInspecting} title={`Inspect the name under the cursor (${INSPECT_SHORTCUT} or Alt + click)`}>
+                        <Eye /> Inspect
+                    </Toggle>
+                )}
             </div>
             {!wide && showChannels && channels}
             {/* Hidden, not removed: the editor keeps its cursor and undo history */}
@@ -183,6 +240,7 @@ function Editor({ initial }: { initial: Project }) {
                     language={project.language}
                     diagnostics={diagnostics}
                     inspecting={inspecting}
+                    readOnly={blocked}
                     onChange={changeCode}
                     onCursor={setCursor}
                     onInspect={setInspectTarget}
@@ -226,12 +284,21 @@ function Editor({ initial }: { initial: Project }) {
                         aria-label="Shader name"
                         value={project.name}
                         maxLength={64}
+                        readOnly={blocked}
                         onChange={(event) => update((current) => ({ ...current, name: event.target.value }))}
                         className="field-sizing-content max-w-full min-w-24 rounded-md px-1.5 py-1 text-sm font-semibold outline-none hover:bg-secondary focus-visible:bg-secondary focus-visible:ring-2 focus-visible:ring-ring/50"
                     />
                 </h1>
                 <span className="rounded-md border px-1.5 py-0.5 font-mono text-xs text-muted-foreground uppercase">{project.language}</span>
-                <span className="hidden text-xs text-muted-foreground sm:inline">{saved ? 'Saved on this device' : 'Could not be saved in this browser'}</span>
+                {opened && !own && <ShaderDetails shader={opened.shader} />}
+                {project.origin && (
+                    <Link to={`/shader/${project.origin.id}`} className="hidden min-w-0 truncate text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground md:inline">
+                        Copy of {project.origin.name} by {project.origin.author}
+                    </Link>
+                )}
+                <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
+                    {blocked ? 'Read only' : !own ? 'Edit it to make your own copy' : saved ? 'Saved on this device' : 'Could not be saved in this browser'}
+                </span>
                 <div className="ml-auto">
                     <ThemeToggle />
                 </div>

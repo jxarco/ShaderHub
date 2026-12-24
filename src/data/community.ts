@@ -1,4 +1,5 @@
-import type { Language } from '@/format/project';
+import type { Language, Project } from '@/format/project';
+import { readV1, type MissingFeature, type V1Asset } from '@/format/v1';
 
 /**
  * The shaders of the community, stored in Appwrite by the first version of ShaderHub.
@@ -98,13 +99,38 @@ async function loadShaders(): Promise<CommunityShader[]> {
     });
 }
 
-let shaders: Promise<CommunityShader[]> | null = null;
-
 /** Asks once per visit. A failed attempt can be repeated. */
-export function listCommunityShaders(): Promise<CommunityShader[]> {
-    shaders ??= loadShaders().catch((error: unknown) => {
-        shaders = null;
-        throw error;
-    });
-    return shaders;
+function once<T>(load: () => Promise<T>): () => Promise<T> {
+    let result: Promise<T> | null = null;
+    return () => {
+        result ??= load().catch((error: unknown) => {
+            result = null;
+            throw error;
+        });
+        return result;
+    };
+}
+
+export const listCommunityShaders = once(loadShaders);
+
+/** Textures, sounds and videos that shaders can use. */
+export const listAssets = once(async (): Promise<V1Asset[]> => {
+    const rows = await getAll(documents('assets'), 'documents', []);
+    return rows.map((row) => ({ fileId: text(row.file_id), name: text(row.name), category: text(row.category) }));
+});
+
+export interface OpenedShader {
+    shader: CommunityShader;
+    project: Project;
+    missing: MissingFeature[];
+}
+
+/** Null when there is no public shader with this id. */
+export async function openCommunityShader(id: string): Promise<OpenedShader | null> {
+    const shader = (await listCommunityShaders()).find((shader) => shader.id === id);
+    if (!shader) return null;
+    const [response, assets] = await Promise.all([fetch(fileUrl(shader.fileId)), listAssets()]);
+    if (!response.ok) throw new Error(`Appwrite answered ${response.status}`);
+    const read = readV1(await response.json(), shader, assets);
+    return read && { shader, ...read };
 }

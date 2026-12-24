@@ -37,6 +37,14 @@ export interface Project {
     /** In execution order. The last pass that draws is the final result. */
     passes: Pass[];
     updatedAt: number;
+    /** The shader this one is a copy of. */
+    origin?: Origin;
+}
+
+export interface Origin {
+    id: string;
+    name: string;
+    author: string;
 }
 
 export const createId = () => crypto.randomUUID().slice(0, 8);
@@ -141,12 +149,15 @@ export function parseProject(value: unknown): Project | null {
     }
     if (!passes.some(isDrawable)) return null;
 
+    const { origin } = value;
+    const copied = isRecord(origin) && typeof origin.id === 'string' && typeof origin.name === 'string' && typeof origin.author === 'string';
     return {
         version: 2,
         id: value.id,
         name: typeof value.name === 'string' ? value.name : 'Untitled shader',
         language: value.language,
         passes,
-        updatedAt: typeof value.updatedAt === 'number' ? value.updatedAt : 0
+        updatedAt: typeof value.updatedAt === 'number' ? value.updatedAt : 0,
+        ...(copied && { origin: { id: origin.id as string, name: origin.name as string, author: origin.author as string } })
     };
 }
