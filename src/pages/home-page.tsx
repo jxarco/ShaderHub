@@ -3,12 +3,14 @@ import candyTorus from '@/assets/home/candy-torus.jpg';
 import hero from '@/assets/home/hero.avif';
 import { CommunityCard } from '@/components/community-card';
 import { LessonRow } from '@/components/lesson-row';
+import { LivePicture } from '@/components/live-picture';
 import { LocalShaders } from '@/components/local-shaders';
 import { GRID } from '@/components/shader-grid';
 import { Button } from '@/components/ui/button';
 import { createProject } from '@/format/templates';
 import { useCommunity } from '@/hooks/use-community';
 import { preferredLanguage } from '@/hooks/use-language';
+import { useLivePreview } from '@/hooks/use-live-preview';
 import { useOpenProject } from '@/hooks/use-open-project';
 import { LESSONS, lessonPath } from '@/lessons';
 
@@ -93,14 +95,16 @@ function Featured() {
 /** Made from a template, so it opens in either language and without a connection. */
 function CandyTorus() {
     const open = useOpenProject();
+    const { active, handlers } = useLivePreview();
+    const create = () => createProject('post', preferredLanguage(), 'Candy torus');
     return (
-        <li>
+        <li {...handlers}>
             <button
                 type="button"
-                onClick={() => open(createProject('post', preferredLanguage(), 'Candy torus'), { reuse: true })}
+                onClick={() => open(create(), { reuse: true })}
                 className="group flex w-full flex-col gap-2.5 rounded-xl text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             >
-                <img src={candyTorus} alt="" loading="lazy" className="aspect-video w-full rounded-xl object-cover" />
+                <LivePicture picture={candyTorus} active={active} load={create} />
                 <span className="flex w-full items-center gap-2">
                     <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium group-hover:underline group-hover:underline-offset-4">Candy torus</span>

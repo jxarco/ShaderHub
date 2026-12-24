@@ -1,0 +1,57 @@
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { fileUrl } from '@/data/community';
+import type { Engine } from '@/engine/engine';
+import type { Project } from '@/format/project';
+import { cn } from '@/lib/utils';
+
+interface Props {
+    /** Saved picture, shown until the shader draws, and whenever it cannot run. */
+    picture: string | null;
+    active: boolean;
+    /** The shader to run, or null when it needs something this version does not have. */
+    load: () => Project | null | Promise<Project | null>;
+}
+
+/** The picture of a card, which runs its shader while active. */
+export function LivePicture({ picture, active, load }: Props) {
+    const frame = useRef<HTMLSpanElement>(null);
+    const [drawn, setDrawn] = useState(false);
+    const loadProject = useEffectEvent(load);
+
+    useEffect(() => {
+        if (!active) return;
+        let engine: Engine | null = null;
+        let cancelled = false;
+        const canvas = document.createElement('canvas');
+        canvas.className = 'size-full';
+
+        const stop = () => {
+            cancelled = true;
+            engine?.dispose();
+            engine = null;
+            canvas.remove();
+            setDrawn(false);
+        };
+        const run = async (loading: ReturnType<typeof load>) => {
+            // The engine is only downloaded by who uses it
+            const [{ Engine }, project] = await Promise.all([import('@/engine/engine'), loading]);
+            if (!project || cancelled) return;
+            frame.current!.append(canvas);
+            const created = await Engine.create(canvas, project.language, { onFrame: () => setDrawn(true), onLost: stop }, { ignoreWheel: true, textureUrl: fileUrl });
+            if (cancelled) return created.dispose();
+            engine = created;
+            const errors = await engine.setProject(project);
+            if (errors.length) stop();
+        };
+        // The picture is still there, so there is nothing to tell
+        run(loadProject()).catch(stop);
+        return stop;
+    }, [active]);
+
+    return (
+        <span className="relative block aspect-video w-full overflow-hidden rounded-xl bg-secondary">
+            {picture && <img src={picture} alt="" loading="lazy" className="size-full object-cover" />}
+            {active && <span ref={frame} aria-hidden className={cn('pointer-events-none absolute inset-0 transition-opacity duration-200', !drawn && 'opacity-0')} />}
+        </span>
+    );
+}

@@ -1,13 +1,21 @@
 import { Link } from 'react-router';
 import { AuthorLink } from '@/components/author-link';
-import type { CommunityShader } from '@/data/community';
+import { LivePicture } from '@/components/live-picture';
+import { openCommunityShader, type CommunityShader } from '@/data/community';
+import { useLivePreview } from '@/hooks/use-live-preview';
+
+async function loadRunnable(id: string) {
+    const opened = await openCommunityShader(id);
+    return opened && !opened.missing.length ? opened.project : null;
+}
 
 /** A shader from the community: opens in the editor, and its author leads to their page. */
 export function CommunityCard({ shader }: { shader: CommunityShader }) {
     const { id, name, author, language, picture } = shader;
+    const { active, handlers } = useLivePreview();
     return (
-        <li className="relative flex min-w-0 flex-col gap-2.5">
-            {picture ? <img src={picture} alt="" loading="lazy" className="aspect-video w-full rounded-xl bg-secondary object-cover" /> : <div className="aspect-video rounded-xl bg-secondary" />}
+        <li className="relative flex min-w-0 flex-col gap-2.5" {...handlers}>
+            <LivePicture picture={picture} active={active} load={() => loadRunnable(id)} />
             <div className="flex items-center gap-2">
                 <div className="min-w-0 flex-1">
                     {/* The link covers the whole card, and the author stays above it */}

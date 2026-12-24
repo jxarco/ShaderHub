@@ -102,12 +102,13 @@ src/
 Solo con lectura:
 - [x] Perfil público: avatar, descripción, totales y sus shaders, en la misma dirección que en la v1 (`/user/:nombre`)
 - [x] Ver los comentarios de un shader y sus respuestas, con enlaces, formato y menciones de la v1
-- [ ] Previews en vivo en las tarjetas, al pasar el ratón
+- [x] Previews en vivo en las tarjetas, al pasar el ratón o llegar con el teclado
 - [ ] Docs: rehacer las 14 páginas del manual v1 (`legacy/docs/manual`) y el changelog. Hay enlace, pero la página está vacía
 - [ ] Compartir por enlace e iframe (embed nuevo, sobre el motor común)
 - [ ] Uso en móvil
 
 Necesita escribir en Appwrite (hablarlo antes):
+- [ ] Revisar los permisos de lectura y escritura de cada colección
 - [ ] Registro, login y recuperar contraseña
 - [ ] Editar tu perfil, avatar y visibilidad
 - [ ] Guardar, actualizar, borrar, remix y visibilidad de los shaders
@@ -187,7 +188,7 @@ Idea técnica: compilar una copia del shader que guarda la expresión en una var
    *Listo cuando:* pones el cursor en `normal` y la ves sobre el modelo.
 5. ~~**Pantalla de inicio y primeras lecciones**, para comprobar que motor y editor se pueden incrustar.~~
 6. **Paridad.** Hecho: lectura de shaders v1, texturas, uniforms propios y preprocesador (41 de 51 funcionan). Falta: compute, sonido, vídeo, teclado y cubemaps.
-7. **Comunidad.** Hecho: explorar. Falta: perfiles, comentarios y docs (solo lectura); después, cuentas y guardar.
+7. **Comunidad.** Hecho: explorar, perfiles, comentarios (solo lectura) y previews en vivo. Falta: docs; después, cuentas y guardar.
 8. **Unity** y modelos propios.
 9. **Cambio:** v2 sustituye a v1 y se retira `legacy/`.
 

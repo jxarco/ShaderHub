@@ -2,10 +2,12 @@ import { Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
+import { LivePicture } from '@/components/live-picture';
 import { GRID } from '@/components/shader-grid';
 import { Button } from '@/components/ui/button';
 import { deleteProject, listProjects, loadThumbnail, saveProject, saveThumbnail } from '@/data/local-projects';
 import type { Project } from '@/format/project';
+import { useLivePreview } from '@/hooks/use-live-preview';
 
 /** How many to show before asking for all of them. */
 const FIRST = 4;
@@ -55,11 +57,12 @@ export function LocalShaders({ className }: { className?: string }) {
 
 function ProjectCard({ project, onDelete }: { project: Project; onDelete: () => void }) {
     const thumbnail = loadThumbnail(project.id);
+    const { active, handlers } = useLivePreview();
     const name = project.name || 'Untitled shader';
     return (
-        <li className="flex flex-col gap-2.5">
+        <li className="flex flex-col gap-2.5" {...handlers}>
             <Link to={`/shader/${project.id}`} className="rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50" aria-label={`Open ${name}`}>
-                {thumbnail ? <img src={thumbnail} alt="" className="aspect-video w-full rounded-xl object-cover" /> : <div className="aspect-video rounded-xl bg-secondary" />}
+                <LivePicture picture={thumbnail} active={active} load={() => project} />
             </Link>
             <div className="flex items-center gap-2">
                 <div className="min-w-0 flex-1">
