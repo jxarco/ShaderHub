@@ -15,6 +15,7 @@ A workshop for seeing how a shader works: write it, take it apart, put it on a 3
 - **Profiles** with the public shaders of each author, at the same address as in the first version (`/user/:name`).
 - **Comments** and replies of the first version, next to the details of each shader.
 - **Sign in** with an account of the first version. For now it only shows your avatar and your profile, even when it is private.
+- **Docs** at `/docs`, with every sample in both languages and an index that follows what you read, and a changelog at `/docs/changelog`.
 - **Live previews:** cards run their shader while the mouse rests on them, or when the keyboard reaches them. One at a time, and never when the system asks for less motion.
 - **Inspecting:** see any variable or expression on the canvas, and read its real value at any pixel.
 - **Lessons** with live code, a list at `/learn`, and a challenge in each one that measures how close you are.
@@ -48,6 +49,7 @@ src/
   data/        Where projects are stored
   editor/      Code editor, preview, passes and channels
   lessons/     The lessons, as data, and the blocks that run them
+  docs/        The guide and the changelog, by chapters, and their index
   pages/       One file per route
   components/  shadcn/ui components and shared pieces
 legacy/        The v1 app
@@ -106,6 +108,14 @@ A lesson is a `Lesson` object: see [`src/lessons/normals-to-light.tsx`](src/less
 - `images` are four small pictures for the list, one per step and one for the challenge.
 - In the text, `<Look>normal</Look>` makes a name or an expression clickable, to see its value on the model. It has to appear in the code exactly like that.
 - The match of a challenge goes from 0%, the starting code, to 100%, the target. It counts as solved from 95%.
+
+## Adding a chapter to the docs
+
+The guide is a list of sections, each with its chapters: see [`src/docs/guide-start.tsx`](src/docs/guide-start.tsx). A new chapter shows up in the index on its own.
+
+- `<Code>` takes the sample in WGSL and in GLSL. With `run`, it gets a button that opens it in the editor.
+- `soon` marks a chapter about something that does not work yet. Remove it, and write the chapter, when it does.
+- Add what changes to `src/docs/releases.ts`.
 
 ## License
 

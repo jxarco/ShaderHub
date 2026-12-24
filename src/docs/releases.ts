@@ -1,0 +1,91 @@
+/** What changed in each release, newest first. Releases close to each other are told together. */
+export interface Release {
+    version: string;
+    /** By topic. `Names` between backticks come from the code. */
+    changes: [topic: string, text: string][];
+}
+
+export const RELEASES: Release[] = [
+    {
+        version: '1.0',
+        changes: [
+            ['Mesh passes', 'Vertex and fragment code on a torus, a sphere, a cube or a plane, with an orbit camera. Other passes can read the result.'],
+            ['Inspecting', 'Click a variable, or select an expression, to see it on the canvas and read its value at any pixel.'],
+            ['Lessons', 'The first two, with live code and a challenge that measures how close you are.'],
+            ['Engine', 'A new one runs the editor, the lessons and the previews. WGSL and GLSL have the same features and draw the same pixels.'],
+            ['Editor', 'A new design. Shaders are saved in the browser as you write, without an account, and removing something can be undone. Mistakes in Common are marked in Common, on their line.'],
+            ['Remixing', 'Any shader opens in the same editor. The first change makes a copy of your own, with a link to the original.'],
+            ['Community', 'Every card runs its shader while the mouse is on it, and Explore has filters by language and by tag. Old links keep working.'],
+            ['Preprocessor', 'Also `#undef`, `#ifdef`, `#ifndef` and `#elif`.'],
+            ['Coordinates', '`fragCoord` starts at 0.5, not at 1, and `iMouse` uses the same pixels as `iResolution`.']
+        ]
+    },
+    {
+        version: '0.18 – 0.18.1',
+        changes: [
+            ['Inputs', 'Video channels, texture samplers in WebGL, `iMouse.scroll` and `iRefreshRate`.'],
+            ['Editor', 'Look at the buffers one by one. More suggestions, noise, math and color snippets in WGSL, and a template to write text.'],
+            ['Community', 'Profiles at the name of each user, and previews that follow the mouse.']
+        ]
+    },
+    {
+        version: '0.17 – 0.17.2',
+        changes: [
+            ['Community', 'Collections, a page for the shaders you like, likes from Explore, and better profiles.'],
+            ['Editor', 'Values of uniforms and defines on hover, numbers next to the sliders, and better suggestions in GLSL.'],
+            ['Inputs', '`iDate`, and a texture to draw text, by otaviogood.']
+        ]
+    },
+    {
+        version: '0.16 – 0.16.1',
+        changes: [
+            ['Community', 'Live previews in the home page, view counts, and trending shaders.'],
+            ['Editor', 'A keyboard template, and better snippets and suggestions.']
+        ]
+    },
+    {
+        version: '0.13 – 0.15',
+        changes: [
+            ['Languages', 'Shaders in GLSL, on WebGL. Defines with several lines, and images the right way up in WebGPU.'],
+            ['Editor', 'A snippet library, from fragcoord.xyz by Xor, a compile log, and compiling while you write.'],
+            ['Inputs', 'Mipmaps in textures.'],
+            ['Community', 'Private profiles, and better pages on phones.']
+        ]
+    },
+    {
+        version: '0.10 – 0.12',
+        changes: [
+            ['Community', 'Comments and replies, search with sorting and pages, avatars, and password recovery. Each author chooses who can see and remix a shader.'],
+            ['Inputs', 'Sound channels, and touch on the canvas.'],
+            ['Editor', 'Preprocessor directives.'],
+            ['Design', 'A new logo and a new look.']
+        ]
+    },
+    {
+        version: '0.7 – 0.9',
+        changes: [
+            ['Compute', 'Compute passes, with their directives and storage buffers.'],
+            ['Inputs', 'Cubemaps, and a choice of texture samplers.'],
+            ['Community', 'Private shaders, and exporting the code of yours.'],
+            ['Editor', 'Quick help, better suggestions, and faster loading.']
+        ]
+    },
+    {
+        version: '0.5 – 0.6',
+        changes: [
+            ['Passes', 'Several passes in a shader.'],
+            ['Inputs', 'The keyboard, and more types of uniforms with their own limits.'],
+            ['Community', 'Remixes, likes, filters in Explore, and shaders inside other pages.'],
+            ['Export', 'Recording a shader.'],
+            ['Docs', 'The first ones.']
+        ]
+    },
+    {
+        version: '0.1 – 0.4',
+        changes: [
+            ['Engine', 'WebGPU, with time, resolution, mouse, custom uniforms and the first texture channels.'],
+            ['Editor', 'The first code editor.'],
+            ['Community', 'Accounts, profiles and saved shaders.']
+        ]
+    }
+];
