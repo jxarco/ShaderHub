@@ -41,6 +41,10 @@ const router = createBrowserRouter([
                 path: '/learn/:slug',
                 lazy: async () => ({ Component: (await import('@/pages/lesson-page')).LessonPage })
             },
+            {
+                path: '/snippets',
+                lazy: async () => ({ Component: (await import('@/pages/snippets-page')).SnippetsPage })
+            },
             { path: '*', element: <NoticePage title="Page not found" text="The address may be wrong, or the page may have moved." action={{ to: '/', label: 'Go to the home page' }} /> }
         ]
     },

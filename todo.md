@@ -56,6 +56,7 @@ src/
   pages/     Home, explorar, editor, perfil, lecciones, embed.
   lessons/   Contenido de las lecciones, como datos.
   docs/      Guía y changelog.
+  snippets/  Biblioteca de funciones: código, demos, panel y página.
   unity/     Diálogo para importar de Unity, y sus ejemplos.
 ```
 
@@ -99,7 +100,9 @@ src/
 - [x] Pestañas por pase, compilar al escribir y errores marcados en su línea
 - [ ] Lista completa de errores (ahora se ve el primero y cuántos más hay)
 - [x] Autocompletado básico
-- [ ] Biblioteca de snippets (WGSL y GLSL) y valores al pasar el ratón
+- [x] Biblioteca de snippets en los dos lenguajes, con un dibujo vivo de cada uno. Al escribir el nombre de una función se añade con todo lo que necesita; también desde el panel del editor o en la página `/snippets`
+- [x] Snippets propios: se guardan en el navegador al seleccionar código
+- [ ] Valores al pasar el ratón
 - [ ] Plantillas de la v1 que faltan: Texture, Mouse, Animated y Font
 - [x] Plantillas de compute, sonido, webcam, teclado y cubemap
 - [x] Sitio reservado en New shader, bloqueado: modelos 3D e imágenes propias
@@ -126,6 +129,7 @@ Necesita escribir en Appwrite (hablarlo antes):
 - [ ] Guardar, actualizar, borrar, remix y visibilidad de los shaders
 - [ ] Dar likes, contar visitas, comentar y responder
 - [ ] Colecciones y tags
+- [ ] Compartir los snippets propios, que ahora solo están en el navegador
 
 Hecho:
 - [x] Entrar y salir con las cuentas de la v1, con el avatar arriba a la derecha
@@ -198,7 +202,7 @@ Hecho desde cero en `src/format/unity/`, sin reutilizar el código de `unity-to-
 
 ### Por explorar
 - [ ] Historial de versiones de un shader
-- [ ] Paquetes con `#include`
+- [ ] Paquetes con `#include`. De momento no: los snippets se copian en el shader, donde se pueden editar e inspeccionar
 - [x] Texturas, sonidos y vídeos por URL, declarados en el código como los uniforms
 - [ ] Un proxy para las webs que no dejan leer sus imágenes (CORS)
 - [ ] Clic en cualquier número del código para moverlo con un slider

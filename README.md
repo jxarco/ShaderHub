@@ -126,6 +126,15 @@ Press `Alt` and click a name, or press `Cmd/Ctrl + I` with the cursor on it. The
 
 `Esc` goes back to the result. The shader itself never changes: inspecting runs a copy of the pass that writes to its own texture.
 
+## Adding a snippet
+
+The functions are in [`src/snippets/code/`](src/snippets/code/), once in each language, with the same names and parameters. The comment above each one is its description. WGSL cannot have two functions with the same name, so the ones for 2D end in 2 and the ones for 3D in 3.
+
+- What a function needs is found by reading its code. There is no list to maintain.
+- A card in [`snippets.ts`](src/snippets/snippets.ts) puts functions together, with a demo of a few lines that is written once and works in both languages.
+- Its picture is `src/snippets/pictures/<id>.webp`, 320 by 180.
+- Only add code whose license allows it. The ones that need a notice are in [`LICENSES.md`](src/snippets/LICENSES.md).
+
 ## Adding a lesson
 
 A lesson is a `Lesson` object: see [`src/lessons/normals-to-light.tsx`](src/lessons/normals-to-light.tsx). Add yours to the list in `src/lessons/index.ts` and it shows up at `/learn`, with its own page at `/learn/<slug>`.

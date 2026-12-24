@@ -50,11 +50,11 @@ const highlighting = syntaxHighlighting(
     ])
 );
 
-/** Comments are for people, and for addresses: nothing to suggest there. */
+/** Comments are for people, and for addresses: nothing to suggest there. The same goes for numbers. */
 const inCode =
     (source: CompletionSource): CompletionSource =>
     (context) =>
-        context.state.sliceDoc(context.state.doc.lineAt(context.pos).from, context.pos).includes('//') ? null : source(context);
+        /\/\/|(?<![\w.])[\d.][\w.]*$/.test(context.state.sliceDoc(context.state.doc.lineAt(context.pos).from, context.pos)) ? null : source(context);
 
 function createSupport(language: Language) {
     const parser = createParser(language);

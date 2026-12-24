@@ -1,4 +1,4 @@
-import { Check, CircleAlert, Eye } from 'lucide-react';
+import { BookmarkPlus, Check, CircleAlert, Eye, Library } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -26,6 +26,10 @@ import { createPass } from '@/format/templates';
 import { useLocalProject } from '@/hooks/use-local-project';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
+import { collect, insertion, readDefinitions } from '@/snippets/definitions';
+import { definitionsOf, fullLibrary, snippetFrom, type LocalSnippet } from '@/snippets/local-snippets';
+import { SaveSnippetDialog } from '@/snippets/save-snippet-dialog';
+import { SnippetPanel } from '@/snippets/snippet-panel';
 
 const THUMBNAIL_DELAY = 1500;
 const INSPECT_SHORTCUT = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘I' : 'Ctrl+I';
@@ -95,11 +99,14 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
     const [viewPass, setViewPass] = useState(false);
     const [diagnostics, setDiagnostics] = useState<Diagnostic[]>([]);
     const [engine, setEngine] = useState<Engine | null>(null);
-    const [cursor, setCursor] = useState({ line: 1, column: 1 });
+    const [cursor, setCursor] = useState({ line: 1, column: 1, selected: false });
     const { inspecting, toggle: toggleInspecting, target: inspectTarget, setTarget: setInspectTarget } = useInspecting();
     const wide = useMediaQuery('(min-width: 900px)');
     /** Narrow screens show the code or its inputs, not both. */
     const [showInputs, setShowInputs] = useState(false);
+    const [snippets, setSnippets] = useState(false);
+    /** The code to save as a snippet, while its dialog is open. */
+    const [draft, setDraft] = useState<ReturnType<typeof snippetFrom> | null>(null);
 
     const selected = project.passes.find((pass) => pass.id === selectedId) ?? project.passes[0];
     const canViewPass = isDrawable(selected) && selected.id !== outputPass(project)?.id;
@@ -163,6 +170,31 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
         });
     };
 
+    const { language } = project;
+    const common = project.passes.find(({ type }) => type === 'common');
+    const commonCode = selected === common ? undefined : common?.code;
+    const present = useMemo(() => new Set(commonCode ? readDefinitions(commonCode, language).map(({ name }) => name) : []), [commonCode, language]);
+    const defined = useMemo(() => (snippets ? new Set([...present, ...readDefinitions(selected.code, language).map(({ name }) => name)]) : present), [snippets, present, selected.code, language]);
+
+    const insertNames = (names: string[]) => editor.current?.insert((code, cursor) => insertion(code, cursor, collect(names, fullLibrary(language), defined), language));
+    const insertLocal = (snippet: LocalSnippet) => {
+        const names = definitionsOf(snippet).map(({ name }) => name);
+        if (names.length) {
+            if (names.every((name) => defined.has(name))) toast(`${snippet.name} is already in this shader`);
+            else insertNames(names);
+            return;
+        }
+        // Loose lines go where the cursor is, with its indentation
+        editor.current?.insert((code, cursor) => {
+            const indent = /^[ \t]*/.exec(code.slice(code.lastIndexOf('\n', cursor - 1) + 1, cursor))![0];
+            return { from: cursor, to: cursor, insert: snippet.code.replace(/\n(?=.)/g, `\n${indent}`) };
+        });
+    };
+    const saveSelection = () => {
+        const code = editor.current?.selected() ?? '';
+        if (code.trim()) setDraft(snippetFrom(code, [selected, ...(common ? [common] : [])].flatMap((pass) => readDefinitions(pass.code, language)), language));
+    };
+
     const errors = diagnostics.length;
     const firstError = diagnostics[0];
 
@@ -172,7 +204,7 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
             <Uniforms
                 key={selected.id}
                 pass={selected}
-                common={project.passes.find(({ type }) => type === 'common')}
+                common={common}
                 language={project.language}
                 engine={engine}
                 onEdit={editCode}
@@ -250,26 +282,36 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
                         </ToggleGroup>
                     </div>
                 )}
-                <Toggle size="sm" variant="outline" className="ml-auto data-[state=on]:border-inspect data-[state=on]:text-inspect" pressed={inspecting} onPressedChange={toggleInspecting} title={`Inspect the name under the cursor (${INSPECT_SHORTCUT} or Alt + click)`}>
+                <Toggle size="sm" variant="outline" className="ml-auto" pressed={snippets} onPressedChange={setSnippets}>
+                    <Library /> Snippets
+                </Toggle>
+                <Toggle size="sm" variant="outline" className="-ml-3 data-[state=on]:border-inspect data-[state=on]:text-inspect" pressed={inspecting} onPressedChange={toggleInspecting} title={`Inspect the name under the cursor (${INSPECT_SHORTCUT} or Alt + click)`}>
                     <Eye /> Inspect
                 </Toggle>
             </div>
             {/* Hidden, not removed: the editor keeps its cursor and undo history */}
-            <div className="relative min-h-0 flex-1">
+            <div className="@container relative flex min-h-0 flex-1">
                 {!wide && showInputs && inputs && <div className="absolute inset-0 z-10 overflow-y-auto bg-card">{inputs}</div>}
-                <div className={cn('h-full', !wide && showInputs && inputs && 'invisible')}>
+                <div className={cn('h-full min-w-0 flex-1', !wide && showInputs && inputs && 'invisible')}>
                     <CodeEditor
                         ref={editor}
                         pass={selected}
-                        language={project.language}
+                        language={language}
                         diagnostics={diagnostics}
                         inspecting={inspecting}
+                        present={present}
                         onChange={changeCode}
                         onCursor={setCursor}
                         onInspect={setInspectTarget}
                         onToggleInspecting={toggleInspecting}
                     />
                 </div>
+                {/* Next to the code when both fit, or else over it */}
+                {snippets && (
+                    <div className="absolute inset-0 z-20 @min-[640px]:static @min-[640px]:w-80 @min-[640px]:shrink-0 @min-[640px]:border-l">
+                        <SnippetPanel language={language} defined={defined} onInsert={(name) => insertNames([name])} onInsertLocal={insertLocal} onClose={() => setSnippets(false)} />
+                    </div>
+                )}
             </div>
             <footer className="flex items-center gap-4 border-t px-3.5 py-2 text-xs text-muted-foreground">
                 <p role="status" className="min-w-0 flex-1 truncate">
@@ -289,6 +331,11 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
                         )
                     )}
                 </p>
+                {cursor.selected && (
+                    <button type="button" className="flex shrink-0 items-center gap-1.5 rounded-sm outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50" onClick={saveSelection}>
+                        <BookmarkPlus className="size-3.5" /> Save as a snippet
+                    </button>
+                )}
                 <span className="font-mono tabular-nums">
                     Ln {cursor.line}, Col {cursor.column}
                 </span>
@@ -336,6 +383,7 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
                     <ResizablePanel minSize="25%">{code}</ResizablePanel>
                 </ResizablePanelGroup>
             </main>
+            <SaveSnippetDialog draft={draft} language={language} onClose={() => setDraft(null)} />
         </div>
     );
 }

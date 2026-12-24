@@ -1,26 +1,17 @@
 import { Copy } from 'lucide-react';
 import { createContext, useContext, type ReactNode } from 'react';
-import { toast } from 'sonner';
+import { HighlightedCode } from '@/components/highlighted-code';
 import { IconButton } from '@/components/icon-button';
 import { Button } from '@/components/ui/button';
 import { LANGUAGES, createId, type Language, type Project } from '@/format/project';
 import { createPass, type Sources } from '@/format/templates';
 import { useOpenProject } from '@/hooks/use-open-project';
+import { copyCode } from '@/lib/copy-code';
 import { cn } from '@/lib/utils';
-import { highlight, type TokenKind } from './highlight';
 
 /** The language of every code sample in the page. */
 export const DocsLanguage = createContext<{ language: Language; setLanguage: (language: Language) => void }>({ language: 'wgsl', setLanguage: () => {} });
 export const useDocsLanguage = () => useContext(DocsLanguage).language;
-
-const COLORS: Record<TokenKind, string> = {
-    keyword: 'text-(--code-keyword)',
-    typeName: 'text-(--code-type)',
-    number: 'text-(--code-number)',
-    comment: 'text-(--code-comment)',
-    uniform: 'text-(--code-uniform)',
-    function: 'text-(--code-builtin)'
-};
 
 /** Code in one language, or in both with a switch that changes the whole page. */
 export function Code({ children, run }: { children: Partial<Sources>; run?: { pass: 'image' | 'mesh' | 'compute'; name: string } }) {
@@ -30,11 +21,6 @@ export function Code({ children, run }: { children: Partial<Sources>; run?: { pa
     const language = languages.includes(preferred) ? preferred : languages[0];
     const code = children[language]!.trim();
 
-    const copy = () =>
-        navigator.clipboard.writeText(code).then(
-            () => toast('Code copied'),
-            () => toast.error('This browser did not let ShaderHub copy the code')
-        );
     const openInEditor = () => {
         const { pass, name } = run!;
         const source = `${code}\n`;
@@ -70,19 +56,11 @@ export function Code({ children, run }: { children: Partial<Sources>; run?: { pa
                         Open in editor
                     </Button>
                 )}
-                <IconButton label="Copy the code" size="icon-sm" onClick={() => void copy()}>
+                <IconButton label="Copy the code" size="icon-sm" onClick={() => void copyCode(code)}>
                     <Copy />
                 </IconButton>
             </div>
-            <pre tabIndex={0} className="overflow-x-auto px-4 py-3.5 font-mono text-[13px] leading-[1.7] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
-                <code>
-                    {highlight(code, language).map(({ text, kind }, i) => (
-                        <span key={i} className={kind ? COLORS[kind] : undefined}>
-                            {text}
-                        </span>
-                    ))}
-                </code>
-            </pre>
+            <HighlightedCode code={code} language={language} />
         </figure>
     );
 }

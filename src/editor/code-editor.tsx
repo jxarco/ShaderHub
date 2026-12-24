@@ -10,6 +10,7 @@ import type { Diagnostic } from '@/engine/types';
 import type { InspectTarget } from '@/engine/inspect';
 import type { Edit } from '@/format/declarations';
 import type { Language, Pass } from '@/format/project';
+import { joinsLast, snippetCompletion } from '@/snippets/completion';
 import { controlExtension } from './control-extension';
 import { inspectExtension, inspectField, setInspecting } from './inspect-extension';
 import { shaderLanguage } from './shader-language';
@@ -29,6 +30,12 @@ const theme = EditorView.theme({
     '.cm-tooltip, .cm-panels': { backgroundColor: 'var(--popover)', color: 'var(--popover-foreground)', borderColor: 'var(--border)' },
     '.cm-tooltip-autocomplete > ul': { fontFamily: 'var(--font-mono)' },
     '.cm-tooltip-autocomplete > ul > li[aria-selected]': { backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)' },
+    '.cm-tooltip.cm-completionInfo': { padding: '0', overflow: 'hidden', borderRadius: '10px' },
+    '.cm-snippetField': { backgroundColor: 'color-mix(in srgb, var(--ring) 16%, transparent)', borderRadius: '3px' },
+    '.cm-snippet-info': { width: '240px', whiteSpace: 'normal', fontFamily: 'var(--font-sans)', fontSize: '13px', lineHeight: '1.45' },
+    '.cm-snippet-info img': { display: 'block', width: '100%', aspectRatio: '16 / 9', objectFit: 'cover' },
+    '.cm-snippet-info code': { display: 'block', padding: '8px 10px 0', fontFamily: 'var(--font-mono)', fontSize: '12px', overflowWrap: 'break-word' },
+    '.cm-snippet-info p': { padding: '4px 10px 10px', color: 'var(--muted-foreground)' },
     '.cm-diagnostic': { fontFamily: 'var(--font-sans)', padding: '6px 10px', borderLeft: 'none' },
     '.cm-textfield': { backgroundColor: 'var(--background)', borderColor: 'var(--input)' },
     '.cm-button': { backgroundImage: 'none', backgroundColor: 'var(--secondary)', borderColor: 'var(--border)' }
@@ -42,6 +49,10 @@ export interface CodeEditorHandle {
     edit: (passId: string, change: (code: string) => Edit | null) => boolean;
     /** Selects part of the open pass, and goes there. */
     reveal: (from: number, to: number) => void;
+    /** Changes the open pass, and shows what changed without moving the cursor. False when there is nothing to change. */
+    insert: (change: (code: string, cursor: number) => Edit | null) => boolean;
+    /** The selected code, or an empty text. */
+    selected: () => string;
 }
 
 interface Props {
@@ -50,8 +61,10 @@ interface Props {
     language: Language;
     diagnostics: Diagnostic[];
     inspecting: boolean;
+    /** Names that this pass has without defining them. With this, the editor also suggests the snippet library. */
+    present?: ReadonlySet<string>;
     onChange: (passId: string, code: string) => void;
-    onCursor: (position: { line: number; column: number }) => void;
+    onCursor: (position: { line: number; column: number; selected: boolean }) => void;
     /** What to inspect, as the cursor and the code change. */
     onInspect: (target: InspectTarget | null) => void;
     onToggleInspecting: (on?: boolean) => void;
@@ -60,14 +73,14 @@ interface Props {
 }
 
 /** One view for every pass. Each pass keeps its own cursor and undo history. */
-export function CodeEditor({ ref, pass, language, diagnostics, inspecting, onChange, onCursor, onInspect, onToggleInspecting, selection }: Props) {
+export function CodeEditor({ ref, pass, language, diagnostics, inspecting, present, onChange, onCursor, onInspect, onToggleInspecting, selection }: Props) {
     const host = useRef<HTMLDivElement>(null);
     const view = useRef<EditorView>(null);
     const shown = useRef('');
     const states = useRef(new Map<string, EditorState>());
-    const callbacks = useRef({ onChange, onCursor, onInspect, onToggleInspecting });
+    const callbacks = useRef({ present, onChange, onCursor, onInspect, onToggleInspecting });
     useEffect(() => {
-        callbacks.current = { onChange, onCursor, onInspect, onToggleInspecting };
+        callbacks.current = { present, onChange, onCursor, onInspect, onToggleInspecting };
     });
 
     useEffect(() => {
@@ -101,11 +114,23 @@ export function CodeEditor({ ref, pass, language, diagnostics, inspecting, onCha
         reveal(from, to) {
             view.current?.dispatch({ selection: { anchor: from, head: to }, scrollIntoView: true });
             view.current?.focus();
+        },
+        insert(change) {
+            const editor = view.current;
+            const changes = editor && change(editor.state.doc.toString(), editor.state.selection.main.head);
+            if (!changes) return false;
+            editor.dispatch({ changes, effects: EditorView.scrollIntoView(changes.from, { y: 'start', yMargin: 24 }), userEvent: 'input' });
+            return true;
+        },
+        selected() {
+            const { state } = view.current!;
+            return state.sliceDoc(state.selection.main.from, state.selection.main.to);
         }
     }), []);
 
     // Swap the document when another pass is selected
     const { id, code, name } = pass;
+    const suggesting = Boolean(present);
     useEffect(() => {
         const editor = view.current;
         if (!editor || shown.current === id) return;
@@ -118,7 +143,7 @@ export function CodeEditor({ ref, pass, language, diagnostics, inspecting, onCha
                     extensions: [
                         lineNumbers(),
                         lintGutter(),
-                        history(),
+                        history({ joinToEvent: (transaction, isAdjacent) => isAdjacent || transaction.annotation(joinsLast) === true }),
                         drawSelection(),
                         indentUnit.of('    '),
                         EditorState.tabSize.of(4),
@@ -135,6 +160,7 @@ export function CodeEditor({ ref, pass, language, diagnostics, inspecting, onCha
                         inspectExtension({ onStart: () => callbacks.current.onToggleInspecting(true) }),
                         shaderLanguage(language),
                         controlExtension(language),
+                        suggesting ? snippetCompletion(language, () => callbacks.current.present ?? new Set()) : [],
                         theme,
                         EditorView.contentAttributes.of({ 'aria-label': `${name} pass code` }),
                         EditorView.updateListener.of((update) => {
@@ -150,11 +176,11 @@ export function CodeEditor({ ref, pass, language, diagnostics, inspecting, onCha
         report(editor.state);
 
         function report(state: EditorState) {
-            const head = state.selection.main.head;
+            const { head, empty } = state.selection.main;
             const line = state.doc.lineAt(head);
-            callbacks.current.onCursor({ line: line.number, column: head - line.from + 1 });
+            callbacks.current.onCursor({ line: line.number, column: head - line.from + 1, selected: !empty });
         }
-    }, [id, code, name, language]);
+    }, [id, code, name, language, suggesting]);
 
     // After the swap above, so it also reaches the pass just shown
     useEffect(() => {

@@ -1,6 +1,8 @@
+import { Link } from 'react-router';
 import { C, Code, Key, List, NotYet, Note, Table, Term } from './blocks';
 import type { Section } from './contents';
 
+const LINK = 'underline underline-offset-4 hover:no-underline';
 const MOD = /Mac|iPhone|iPad/.test(navigator.userAgent) ? 'Cmd' : 'Ctrl';
 
 export const TOOLS: Section = {
@@ -31,6 +33,33 @@ export const TOOLS: Section = {
                         <li>Matrices and textures have no value to show.</li>
                     </List>
                     <Note>Your shader does not change. Inspecting runs a copy of the pass that writes to its own texture, so not even feedback notices.</Note>
+                </>
+            )
+        },
+        {
+            id: 'snippets',
+            title: 'Snippets',
+            Body: () => (
+                <>
+                    <p>
+                        Noise, colors, shapes, easing and more, ready to use. Write the name of a function, such as <C>fbm2</C>, and pick it from the suggestions. The call goes where you are, and the function goes above, with everything it needs.
+                    </p>
+                    <List>
+                        <li>
+                            <Key>Tab</Key> goes from one argument to the next.
+                        </li>
+                        <li>What your pass or Common already has is not added again.</li>
+                        <li>It is normal code, in your shader. Change it, or inspect it.</li>
+                        <li>
+                            <Term>Snippets</Term>, above the code, opens the whole library with a picture of each one. It is also <Link to="/snippets" className={LINK}>a page of its own</Link>.
+                        </li>
+                    </List>
+                    <p>
+                        To keep code of your own, select it and choose <Term>Save as a snippet</Term>, below the code. It stays in this browser. If it has functions, they are suggested like the rest.
+                    </p>
+                    <Note>
+                        Ray marching needs to know your scene. Its functions call <C>map</C>, which comes with them as an example: change it for the distance to what you want to draw.
+                    </Note>
                 </>
             )
         },

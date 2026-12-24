@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 const LINKS = [
     { to: '/explore', label: 'Explore' },
     { to: '/learn', label: 'Learn' },
+    { to: '/snippets', label: 'Snippets' },
     { to: '/docs', label: 'Docs' }
 ];
 
@@ -15,12 +16,12 @@ const LINKS = [
 export function SiteLayout() {
     return (
         <>
-            <header className="flex items-center gap-x-3 border-b px-4 py-3 sm:gap-x-7 lg:px-10">
+            <header className="flex items-center gap-x-2 border-b px-3 py-3 sm:gap-x-7 sm:px-4 lg:px-10">
                 <Link to="/" className="flex shrink-0 items-center gap-2.5 rounded-md font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
                     <img src="/favicon.png" alt="" className="size-7" />
                     <span className="max-sm:sr-only">ShaderHub</span>
                 </Link>
-                <nav aria-label="Main" className="flex gap-4 text-sm sm:gap-5.5">
+                <nav aria-label="Main" className="flex min-w-0 gap-2.5 overflow-x-auto text-[13px] sm:gap-5.5 sm:text-sm">
                     {LINKS.map(({ to, label }) => (
                         <NavLink
                             key={to}
@@ -31,7 +32,7 @@ export function SiteLayout() {
                         </NavLink>
                     ))}
                 </nav>
-                <div className="ml-auto flex items-center gap-1 sm:gap-2">
+                <div className="ml-auto flex items-center sm:gap-2">
                     <Button asChild size="lg" className="sm:px-3.5">
                         <Link to="/new">
                             <Plus /> <span className="max-sm:sr-only">New shader</span>
