@@ -1,4 +1,5 @@
 import type { Project } from '@/format/project';
+import type { InspectionRequest, InspectMode, ValueType } from './inspect';
 
 export interface Diagnostic {
     passId: string;
@@ -52,10 +53,22 @@ export interface Backend {
     resize(width: number, height: number): void;
     /** Clears every pass texture. */
     reset(): void;
-    render(frame: FrameState): void;
+    /** With `onlyInspection`, passes stay as they are. */
+    render(frame: FrameState, onlyInspection: boolean): void;
     present(passId: string): void;
+    /** Starts recording a value while its pass runs, without changing that pass. Null stops. */
+    inspect(request: InspectionRequest | null): Promise<InspectionResult>;
+    presentInspection(mode: InspectMode): void;
+    /** Reads a pixel, from the bottom left. Null where nothing was recorded. */
+    readInspection(x: number, y: number): Promise<number[] | null>;
     /** The canvas cannot be reused afterwards. */
     dispose(): void;
 }
+
+/**
+ * - broken: the code does not compile, even without the inspection.
+ * - unsupported: it does, so the expression is something that cannot be recorded, such as a matrix.
+ */
+export type InspectionResult = ValueType | 'broken' | 'unsupported';
 
 export class UnsupportedError extends Error {}

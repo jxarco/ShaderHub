@@ -1,4 +1,5 @@
 import { hasMesh, outputPass, type Language, type Project } from '@/format/project';
+import { createInspection, type InspectMode, type InspectTarget, type ValueType } from './inspect';
 import { OrbitCamera } from './orbit-camera';
 import type { Backend, Diagnostic, MouseState } from './types';
 import { WebGLBackend } from './webgl/backend';
@@ -11,13 +12,29 @@ export interface EngineStats {
     height: number;
 }
 
+/** A canvas pixel, from the top left. */
+export interface Pixel {
+    x: number;
+    y: number;
+}
+
+export interface Probe extends Pixel {
+    /** Null where the inspected code did not run. */
+    values: number[] | null;
+}
+
+export type InspectionOutcome = { status: 'shown'; expression: string; type: ValueType } | { status: 'broken' | 'unsupported'; expression: string };
+
 export interface EngineEvents {
     onStats?: (stats: EngineStats) => void;
+    onProbe?: (probe: Probe | null) => void;
     onLost?: (reason: string) => void;
 }
 
 const MAX_PIXEL_RATIO = 2;
 const STATS_INTERVAL = 200;
+/** Reading back from the GPU is slow, and nobody reads numbers faster than this. */
+const PROBE_INTERVAL = 80;
 const MAX_DELTA = 0.25;
 
 /** Runs a project on a canvas: time, input, camera and the frame loop. Knows nothing about the UI. */
@@ -37,8 +54,16 @@ export class Engine {
     private viewed: string | null = null;
     private request = 0;
     private paused = false;
-    /** Draw once more even if paused. */
-    private dirty = true;
+    /** Draw once more even if paused. The inspection alone can be redrawn without advancing any pass. */
+    private dirty: 'all' | 'inspection' | null = 'all';
+    private inspecting = false;
+    private inspectMode: InspectMode = 'direct';
+    private inspectRequest = 0;
+    private probe: Pixel | null = null;
+    private probeAt = 0;
+    private probeStale = false;
+    private reading = false;
+    private delta = 0;
     private last = performance.now();
     private time = 0;
     private frame = 0;
@@ -70,8 +95,67 @@ export class Engine {
         }
         if (this.abort.signal.aborted) return [];
         this.project = project;
-        this.dirty = true;
+        this.dirty = 'all';
         return diagnostics;
+    }
+
+    /** Shows the value of an expression instead of the result. The project can be newer than the one running. */
+    async inspect(project: Project, target: InspectTarget): Promise<InspectionOutcome | null> {
+        const request = ++this.inspectRequest;
+        const inspection = createInspection(project, target);
+        let result;
+        try {
+            result = inspection ? await this.backend.inspect(inspection) : (void this.backend.inspect(null), 'unsupported' as const);
+        } catch (error) {
+            if (this.abort.signal.aborted) return null;
+            throw error;
+        }
+        if (this.abort.signal.aborted || request !== this.inspectRequest) return null;
+        // Code that is broken for a moment keeps its last picture
+        if (result !== 'broken') this.inspecting = result !== 'unsupported';
+        this.dirty ??= 'inspection';
+        this.probeStale = true;
+        const expression = inspection?.expression ?? '';
+        return typeof result === 'string' ? { status: result, expression } : { status: 'shown', expression, type: result };
+    }
+
+    stopInspecting() {
+        this.inspectRequest++;
+        this.inspecting = false;
+        this.dirty ??= 'inspection';
+        void this.backend.inspect(null);
+    }
+
+    setInspectMode(mode: InspectMode) {
+        this.inspectMode = mode;
+        this.dirty ??= 'inspection';
+    }
+
+    /** Which pixel to read while inspecting. */
+    setProbe(pixel: Pixel | null) {
+        this.probe = pixel;
+        this.probeStale = true;
+        if (!pixel) this.events.onProbe?.(null);
+    }
+
+    private readProbe(now: number) {
+        const { probe, canvas } = this;
+        if (!probe || !this.inspecting || this.reading || !this.probeStale || now - this.probeAt < PROBE_INTERVAL) return;
+        const x = Math.min(canvas.width - 1, Math.max(0, Math.floor(probe.x)));
+        const y = Math.min(canvas.height - 1, Math.max(0, Math.floor(probe.y)));
+        this.reading = true;
+        this.probeStale = false;
+        this.probeAt = now;
+        this.backend
+            .readInspection(x, canvas.height - 1 - y)
+            .then((values) => {
+                if (this.probe && this.inspecting && !this.abort.signal.aborted) this.events.onProbe?.({ x, y, values });
+            })
+            .catch(() => {
+                // The texture was replaced while reading: the next read gets the new one
+                this.probeStale = true;
+            })
+            .finally(() => (this.reading = false));
     }
 
     setPaused(paused: boolean) {
@@ -82,12 +166,12 @@ export class Engine {
         this.time = 0;
         this.frame = 0;
         this.backend.reset();
-        this.dirty = true;
+        this.dirty = 'all';
     }
 
     view(passId: string | null) {
         this.viewed = passId;
-        this.dirty = true;
+        this.dirty = 'all';
     }
 
     /** Copies a pass, or the final result, to a 2D canvas. */
@@ -116,6 +200,7 @@ export class Engine {
     }
 
     private present() {
+        if (this.inspecting) return this.backend.presentInspection(this.inspectMode);
         const viewed = this.project?.passes.some((pass) => pass.id === this.viewed) ? this.viewed : null;
         const id = viewed ?? this.outputId();
         if (id) this.backend.present(id);
@@ -128,24 +213,29 @@ export class Engine {
         this.last = now;
 
         if (this.project && (!this.paused || this.dirty)) {
+            // Paused frames repeat the last step, so nothing drifts while you look
+            if (!this.paused) this.delta = delta;
             const today = new Date();
             this.backend.render({
                 time: this.time,
-                timeDelta: delta,
+                timeDelta: this.delta,
                 frame: this.frame,
                 refreshRate: this.fps,
                 date: [today.getFullYear(), today.getMonth(), today.getDate(), (today.getTime() % 864e5) / 1000],
                 mouse: this.mouse,
                 scene: this.camera.scene(this.canvas.width / this.canvas.height)
-            });
+            }, this.paused && this.dirty === 'inspection');
             this.present();
-            this.dirty = false;
+            this.dirty = null;
+            this.probeStale = true;
             this.mouse.click = -1;
             if (!this.paused) {
                 this.time += delta;
                 this.frame++;
             }
         }
+
+        this.readProbe(now);
 
         this.frames++;
         const elapsed = now - this.statsAt;
@@ -165,7 +255,7 @@ export class Engine {
         this.canvas.width = width;
         this.canvas.height = height;
         this.backend.resize(width, height);
-        this.dirty = true;
+        this.dirty = 'all';
     }
 
     private listen() {
@@ -182,7 +272,7 @@ export class Engine {
             mouse.pos = at(event);
             mouse.start = [...mouse.pos];
             mouse.press = mouse.click = event.button;
-            this.dirty = true;
+            this.dirty = 'all';
         }, options);
 
         canvas.addEventListener('pointermove', (event) => {
@@ -194,14 +284,14 @@ export class Engine {
             }
             this.pointer.x = event.clientX;
             this.pointer.y = event.clientY;
-            this.dirty = true;
+            this.dirty = 'all';
         }, options);
 
         const release = (event: PointerEvent) => {
             if (this.pointer?.id !== event.pointerId) return;
             this.pointer = null;
             mouse.press = -1;
-            this.dirty = true;
+            this.dirty = 'all';
         };
         canvas.addEventListener('pointerup', release, options);
         canvas.addEventListener('pointercancel', release, options);
@@ -210,7 +300,7 @@ export class Engine {
             event.preventDefault();
             mouse.scroll -= event.deltaY * 0.001;
             if (this.project && hasMesh(this.project)) camera.zoom(Math.exp(event.deltaY * 0.001));
-            this.dirty = true;
+            this.dirty = 'all';
         }, { ...options, passive: false });
     }
 }

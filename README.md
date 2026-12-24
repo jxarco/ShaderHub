@@ -10,6 +10,7 @@ A workshop for seeing how a shader works: write it, take it apart, put it on a 3
 - **Passes:** Image, Buffer (with feedback), Mesh and Common.
 - **Mesh passes** with editable vertex and fragment code, four models and an orbit camera.
 - **Channels** that read any pass, or the previous frame of the pass itself.
+- **Inspecting:** see any variable or expression on the canvas, and read its real value at any pixel.
 - **Errors** marked on the exact line, including the ones that come from Common.
 - Shaders are saved in the browser. Nothing is sent to a server.
 
@@ -64,6 +65,18 @@ fn mainFragment(in : Varyings) -> vec4f
 ```
 
 Every pass can read `iTime`, `iTimeDelta`, `iFrame`, `iRefreshRate`, `iResolution`, `iDate`, `iMouse`, `iScene` and `iChannel0` to `iChannel3`. The origin is the bottom left corner, in both languages.
+
+## Inspecting
+
+Press `Alt` and click a name, or press `Cmd/Ctrl + I` with the cursor on it. The canvas shows its value instead of the result.
+
+- Move the cursor to another name, or select an expression such as `normal * 0.5 + 0.5`, to see that instead.
+- Move the pointer over the canvas to read the value at a pixel. Click to pin that pixel, and again to release it.
+- **Direct** shows the value as a color, **Signed** maps -1 to 1, **Fract** keeps the fractional part and **Length** shows the size of a vector.
+- A checkerboard marks the pixels where that code did not run.
+- Inside a loop you see the last time around. Matrices and textures have no value to show.
+
+`Esc` goes back to the result. The shader itself never changes: inspecting runs a copy of the pass that writes to its own texture.
 
 ## License
 

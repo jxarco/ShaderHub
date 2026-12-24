@@ -11,6 +11,7 @@
     --font-sans: 'Geist Variable', system-ui, sans-serif;
     --font-mono: 'Geist Mono Variable', ui-monospace, Menlo, monospace;
     --color-success: var(--success);
+    --color-inspect: var(--inspect);
     --color-ring: var(--ring);
     --color-input: var(--input);
     --color-border: var(--border);
@@ -59,6 +60,9 @@
     --border: #dfdfe4;
     --input: #cfcfd6;
     --ring: #6562d8;
+    /* Only for inspecting: the color of a normal that faces you */
+    --inspect: #5c59d1;
+    --inspect-foreground: #ffffff;
     /* Code */
     --code-keyword: #7a3fb0;
     --code-type: #0b6e99;
@@ -89,6 +93,8 @@
     --border: #2b2b32;
     --input: #3a3a43;
     --ring: #a9a7ff;
+    --inspect: #a9a7ff;
+    --inspect-foreground: #0e0e10;
     /* Code */
     --code-keyword: #c4a7e7;
     --code-type: #7cc7e8;

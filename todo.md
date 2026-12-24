@@ -123,11 +123,14 @@ src/
 - [ ] Cargar modelos propios (glTF primero)
 
 ### Debug visual
-- [ ] Ver en pantalla la variable bajo el cursor o la expresión seleccionada
-- [ ] Leer los valores numéricos de un píxel
-- [ ] Modos de visualización: directo, con signo, `fract`, longitud
-- [ ] Atajos de teclado
-- [ ] Más adelante: comparar dos expresiones, avisos de NaN e infinito, coste por pase
+- [x] Ver en pantalla la variable bajo el cursor o la expresión seleccionada
+- [x] Leer los valores numéricos de un píxel, y poder fijarlo
+- [x] Modos de visualización: directo, con signo, `fract`, longitud
+- [x] Atajos: `Alt` + clic, `Cmd/Ctrl + I` y `Esc`
+- [ ] Más adelante: comparar dos variables
+- [ ] Más adelante: avisar de NaN e infinito
+- [ ] Más adelante: coste por pase
+- [ ] Más adelante: elegir la vuelta de un bucle (ahora se ve la última)
 
 Idea técnica: compilar una copia del shader que guarda la expresión en una variable aparte y la dibuja en otra textura. El shader original sigue igual, así que el feedback no se corrompe. Vale para WGSL y GLSL.
 
@@ -158,7 +161,7 @@ Idea técnica: compilar una copia del shader que guarda la expresión en una var
 2. ~~**Mockups** de las vistas principales.~~
 3. **Prototipo** (hecho en local, falta publicarlo): motor con pases Image, Buffer, Common y Mesh, en WebGPU y WebGL2, editor mínimo y proyecto guardado en local. Sin cuentas. Publicado en `next.shaderhub.dev`.
    *Listo cuando:* editas el shader de un toro, lo giras y lo postprocesas en Image, en WGSL y en GLSL.
-4. **Debug visual** sobre ese prototipo.
+4. ~~**Debug visual** sobre ese prototipo.~~
    *Listo cuando:* pones el cursor en `normal` y la ves sobre el modelo.
 5. **Primera lección**, para comprobar que motor y editor se pueden incrustar.
 6. **Paridad:** compute, canales, uniforms propios, preprocesador y lectura de shaders v1.

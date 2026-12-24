@@ -3,11 +3,13 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirro
 import { bracketMatching, indentOnInput, indentUnit } from '@codemirror/language';
 import { lintGutter, setDiagnostics } from '@codemirror/lint';
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
-import { EditorState } from '@codemirror/state';
+import { EditorState, Prec } from '@codemirror/state';
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view';
 import { useEffect, useRef } from 'react';
 import type { Diagnostic } from '@/engine/types';
+import type { InspectTarget } from '@/engine/inspect';
 import type { Language, Pass } from '@/format/project';
+import { inspectExtension, inspectField, setInspecting } from './inspect-extension';
 import { shaderLanguage } from './shader-language';
 
 const theme = EditorView.theme({
@@ -34,19 +36,23 @@ interface Props {
     pass: Pass;
     language: Language;
     diagnostics: Diagnostic[];
+    inspecting: boolean;
     onChange: (passId: string, code: string) => void;
-    onCursor?: (position: { line: number; column: number }) => void;
+    onCursor: (position: { line: number; column: number }) => void;
+    /** What to inspect, as the cursor and the code change. */
+    onInspect: (target: InspectTarget | null) => void;
+    onToggleInspecting: (on?: boolean) => void;
 }
 
 /** One view for every pass. Each pass keeps its own cursor and undo history. */
-export function CodeEditor({ pass, language, diagnostics, onChange, onCursor }: Props) {
+export function CodeEditor({ pass, language, diagnostics, inspecting, onChange, onCursor, onInspect, onToggleInspecting }: Props) {
     const host = useRef<HTMLDivElement>(null);
     const view = useRef<EditorView>(null);
     const shown = useRef('');
     const states = useRef(new Map<string, EditorState>());
-    const callbacks = useRef({ onChange, onCursor });
+    const callbacks = useRef({ onChange, onCursor, onInspect, onToggleInspecting });
     useEffect(() => {
-        callbacks.current = { onChange, onCursor };
+        callbacks.current = { onChange, onCursor, onInspect, onToggleInspecting };
     });
 
     useEffect(() => {
@@ -87,12 +93,18 @@ export function CodeEditor({ pass, language, diagnostics, onChange, onCursor }: 
                         highlightActiveLineGutter(),
                         highlightSelectionMatches(),
                         keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...completionKeymap, indentWithTab]),
+                        // Above the default keymap, which uses the same shortcut to select code
+                        Prec.high(keymap.of([{ key: 'Mod-i', run: () => (callbacks.current.onToggleInspecting(), true) }])),
+                        inspectExtension({ onStart: () => callbacks.current.onToggleInspecting(true) }),
                         shaderLanguage(language),
                         theme,
                         EditorView.contentAttributes.of({ 'aria-label': `${name} pass code` }),
                         EditorView.updateListener.of((update) => {
                             if (update.docChanged) callbacks.current.onChange(id, update.state.doc.toString());
                             if (update.docChanged || update.selectionSet) report(update.state);
+                            const { on, target } = update.state.field(inspectField);
+                            // Null while on means the inspected code was deleted
+                            if (on && target !== update.startState.field(inspectField).target) callbacks.current.onInspect(target && { passId: id, ...target });
                         })
                     ]
                 })
@@ -102,9 +114,15 @@ export function CodeEditor({ pass, language, diagnostics, onChange, onCursor }: 
         function report(state: EditorState) {
             const head = state.selection.main.head;
             const line = state.doc.lineAt(head);
-            callbacks.current.onCursor?.({ line: line.number, column: head - line.from + 1 });
+            callbacks.current.onCursor({ line: line.number, column: head - line.from + 1 });
         }
     }, [id, code, name, language]);
+
+    // After the swap above, so it also reaches the pass just shown
+    useEffect(() => {
+        const editor = view.current;
+        if (editor && editor.state.field(inspectField, false)?.on !== inspecting) editor.dispatch({ effects: setInspecting.of(inspecting) });
+    }, [inspecting, id]);
 
     useEffect(() => {
         const editor = view.current;

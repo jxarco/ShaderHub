@@ -1,4 +1,4 @@
-import { Check, CircleAlert } from 'lucide-react';
+import { Check, CircleAlert, Eye } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -6,6 +6,7 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Toggle } from '@/components/ui/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { loadProject, saveThumbnail } from '@/data/local-projects';
 import { Channels } from '@/editor/channels';
@@ -13,6 +14,7 @@ import { CodeEditor } from '@/editor/code-editor';
 import { PassTabs } from '@/editor/pass-tabs';
 import { Preview } from '@/editor/preview';
 import type { Engine } from '@/engine/engine';
+import type { InspectTarget } from '@/engine/inspect';
 import type { Diagnostic } from '@/engine/types';
 import { addPass, isDrawable, MODELS, nextPassName, outputPass, removePass, restorePass, updatePass, type ModelName, type Pass, type PassType, type Project } from '@/format/project';
 import { createPass } from '@/format/templates';
@@ -21,6 +23,7 @@ import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 
 const THUMBNAIL_DELAY = 1500;
+const INSPECT_SHORTCUT = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘I' : 'Ctrl+I';
 
 export function EditorPage() {
     const { id = '' } = useParams();
@@ -49,6 +52,8 @@ function Editor({ initial }: { initial: Project }) {
     const [diagnostics, setDiagnostics] = useState<Diagnostic[]>([]);
     const [engine, setEngine] = useState<Engine | null>(null);
     const [cursor, setCursor] = useState({ line: 1, column: 1 });
+    const [inspecting, setInspecting] = useState(false);
+    const [inspectTarget, setInspectTarget] = useState<InspectTarget | null>(null);
     const wide = useMediaQuery('(min-width: 900px)');
     /** Narrow screens show the code or the channels, not both. */
     const [showChannels, setShowChannels] = useState(false);
@@ -68,6 +73,22 @@ function Editor({ initial }: { initial: Project }) {
         }, THUMBNAIL_DELAY);
         return () => clearTimeout(timer);
     }, [engine, project, diagnostics]);
+
+    const toggleInspecting = useCallback((on?: boolean) => setInspecting((current) => on ?? !current), []);
+
+    // The target belongs to one visit: starting again waits for a new one
+    useEffect(() => {
+        if (!inspecting) return;
+        const stop = (event: KeyboardEvent) => {
+            // The editor and the menus use Escape first
+            if (event.key === 'Escape' && !event.defaultPrevented) setInspecting(false);
+        };
+        window.addEventListener('keydown', stop);
+        return () => {
+            window.removeEventListener('keydown', stop);
+            setInspectTarget(null);
+        };
+    }, [inspecting]);
 
     const changeCode = useCallback((passId: string, code: string) => update((current) => updatePass(current, passId, { code })), [update]);
 
@@ -101,7 +122,15 @@ function Editor({ initial }: { initial: Project }) {
 
     const preview = (
         <div className="flex h-full min-h-0 flex-col">
-            <Preview project={project} viewedPassId={viewPass && canViewPass ? selected.id : null} onDiagnostics={setDiagnostics} onEngine={setEngine} />
+            <Preview
+                project={project}
+                viewedPassId={viewPass && canViewPass ? selected.id : null}
+                inspecting={inspecting}
+                inspectTarget={inspectTarget && project.passes.some((pass) => pass.id === inspectTarget.passId) ? inspectTarget : null}
+                onStopInspecting={() => setInspecting(false)}
+                onDiagnostics={setDiagnostics}
+                onEngine={setEngine}
+            />
             {wide && channels}
         </div>
     );
@@ -109,62 +138,72 @@ function Editor({ initial }: { initial: Project }) {
     const code = (
         <section aria-label="Code" className="flex h-full min-h-0 flex-col bg-card">
             <PassTabs project={project} selectedId={selected.id} diagnostics={diagnostics} engine={engine} onSelect={setSelectedId} onAdd={add} onRemove={remove} />
-            {(selected.type === 'mesh' || canViewPass || (!wide && channels)) && (
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b px-3.5 py-2 text-sm text-muted-foreground">
-                    {!wide && channels && (
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b px-3.5 py-2 text-sm text-muted-foreground">
+                {!wide && channels && (
+                    <ToggleGroup
+                        type="single"
+                        variant="outline"
+                        size="sm"
+                        spacing={0}
+                        aria-label="Panel"
+                        value={showChannels ? 'channels' : 'code'}
+                        onValueChange={(value) => value && setShowChannels(value === 'channels')}
+                    >
+                        <ToggleGroupItem value="code">Code</ToggleGroupItem>
+                        <ToggleGroupItem value="channels">Channels</ToggleGroupItem>
+                    </ToggleGroup>
+                )}
+                {selected.type === 'mesh' && (
+                    <div className="flex items-center gap-2">
+                        <label htmlFor="model">Model</label>
+                        <Select value={selected.model} onValueChange={(model) => update((current) => updatePass(current, selected.id, { model: model as ModelName }))}>
+                            <SelectTrigger id="model" size="sm" className="capitalize text-foreground">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {MODELS.map((model) => (
+                                    <SelectItem key={model} value={model} className="capitalize">
+                                        {model}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                )}
+                {canViewPass && (
+                    <div className="flex items-center gap-2">
+                        <span id="preview-label">Preview</span>
                         <ToggleGroup
                             type="single"
                             variant="outline"
                             size="sm"
                             spacing={0}
-                            aria-label="Panel"
-                            value={showChannels ? 'channels' : 'code'}
-                            onValueChange={(value) => value && setShowChannels(value === 'channels')}
+                            aria-labelledby="preview-label"
+                            value={viewPass ? 'pass' : 'result'}
+                            onValueChange={(value) => value && setViewPass(value === 'pass')}
                         >
-                            <ToggleGroupItem value="code">Code</ToggleGroupItem>
-                            <ToggleGroupItem value="channels">Channels</ToggleGroupItem>
+                            <ToggleGroupItem value="result">Final result</ToggleGroupItem>
+                            <ToggleGroupItem value="pass">Only {selected.name}</ToggleGroupItem>
                         </ToggleGroup>
-                    )}
-                    {selected.type === 'mesh' && (
-                        <div className="flex items-center gap-2">
-                            <label htmlFor="model">Model</label>
-                            <Select value={selected.model} onValueChange={(model) => update((current) => updatePass(current, selected.id, { model: model as ModelName }))}>
-                                <SelectTrigger id="model" size="sm" className="capitalize text-foreground">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {MODELS.map((model) => (
-                                        <SelectItem key={model} value={model} className="capitalize">
-                                            {model}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                    )}
-                    {canViewPass && (
-                        <div className="flex items-center gap-2">
-                            <span id="preview-label">Preview</span>
-                            <ToggleGroup
-                                type="single"
-                                variant="outline"
-                                size="sm"
-                                spacing={0}
-                                aria-labelledby="preview-label"
-                                value={viewPass ? 'pass' : 'result'}
-                                onValueChange={(value) => value && setViewPass(value === 'pass')}
-                            >
-                                <ToggleGroupItem value="result">Final result</ToggleGroupItem>
-                                <ToggleGroupItem value="pass">Only {selected.name}</ToggleGroupItem>
-                            </ToggleGroup>
-                        </div>
-                    )}
-                </div>
-            )}
+                    </div>
+                )}
+                <Toggle size="sm" variant="outline" className="ml-auto data-[state=on]:border-inspect data-[state=on]:text-inspect" pressed={inspecting} onPressedChange={toggleInspecting} title={`Inspect the name under the cursor (${INSPECT_SHORTCUT} or Alt + click)`}>
+                    <Eye /> Inspect
+                </Toggle>
+            </div>
             {!wide && showChannels && channels}
             {/* Hidden, not removed: the editor keeps its cursor and undo history */}
             <div className={cn('min-h-0 flex-1', !wide && showChannels && channels && 'invisible')}>
-                <CodeEditor pass={selected} language={project.language} diagnostics={diagnostics} onChange={changeCode} onCursor={setCursor} />
+                <CodeEditor
+                    pass={selected}
+                    language={project.language}
+                    diagnostics={diagnostics}
+                    inspecting={inspecting}
+                    onChange={changeCode}
+                    onCursor={setCursor}
+                    onInspect={setInspectTarget}
+                    onToggleInspecting={toggleInspecting}
+                />
             </div>
             <footer className="flex items-center gap-4 border-t px-3.5 py-2 text-xs text-muted-foreground">
                 <p role="status" className="min-w-0 flex-1 truncate">

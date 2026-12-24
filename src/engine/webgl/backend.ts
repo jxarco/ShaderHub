@@ -1,8 +1,9 @@
 import { isDrawable, type ModelName, type Pass, type Project } from '@/format/project';
 import { dedupe, locate } from '../compose';
 import { createGeometry, VERTEX_FLOATS } from '../geometry';
-import { UnsupportedError, type Backend, type Diagnostic, type FrameState } from '../types';
-import { composeGlsl, parseInfoLog, PRESENT_FRAGMENT, PRESENT_VERTEX, type GlslSources } from './source';
+import { CHECKER_CELL, EMPTY_VALUE, INSPECT_MODES, isEmptyValue, recorder, valueTypes, type InspectionRequest, type InspectMode, type ValueType } from '../inspect';
+import { UnsupportedError, type Backend, type Diagnostic, type FrameState, type InspectionResult } from '../types';
+import { ANY_RECORDER, composeGlsl, composeInspection, parseInfoLog, PRESENT_FRAGMENT, PRESENT_INSPECTION, PRESENT_VERTEX, type GlslSources } from './source';
 
 interface Target {
     texture: WebGLTexture;
@@ -30,6 +31,14 @@ interface Mesh {
     count: number;
 }
 
+interface Inspection {
+    passId: string;
+    program: Program;
+    type: ValueType;
+}
+
+const VALUE_TYPES = valueTypes('glsl');
+
 export class WebGLBackend implements Backend {
     static create(canvas: HTMLCanvasElement, onLost: (reason: string) => void): WebGLBackend {
         const gl = canvas.getContext('webgl2', { alpha: false, antialias: false });
@@ -39,6 +48,8 @@ export class WebGLBackend implements Backend {
 
     /** Half floats where the browser can draw to them, so values are not clamped between passes. */
     private readonly halfFloat: boolean;
+    /** Full precision where possible, so what you read is what the shader computed. */
+    private readonly inspectionFormat: GLenum | null;
     private readonly presentProgram: Program;
     private readonly empty: WebGLTexture;
     private readonly fullscreen: WebGLVertexArrayObject;
@@ -47,6 +58,9 @@ export class WebGLBackend implements Backend {
     private readonly removeListener: () => void;
     private order: PassState[] = [];
     private depth: WebGLRenderbuffer | null = null;
+    private inspection: Inspection | null = null;
+    private inspectionTarget: Target | null = null;
+    private inspectionProgram: Program | null = null;
     private width = 0;
     private height = 0;
 
@@ -58,7 +72,9 @@ export class WebGLBackend implements Backend {
         gl.canvas.addEventListener('webglcontextlost', lost);
         this.removeListener = () => gl.canvas.removeEventListener('webglcontextlost', lost);
 
-        this.halfFloat = Boolean(gl.getExtension('EXT_color_buffer_float') ?? gl.getExtension('EXT_color_buffer_half_float'));
+        const float = gl.getExtension('EXT_color_buffer_float');
+        this.halfFloat = Boolean(float ?? gl.getExtension('EXT_color_buffer_half_float'));
+        this.inspectionFormat = float ? gl.RGBA32F : this.halfFloat ? gl.RGBA16F : null;
         this.fullscreen = gl.createVertexArray();
         this.empty = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D, this.empty);
@@ -148,25 +164,33 @@ export class WebGLBackend implements Backend {
     }
 
     private release(state: PassState) {
-        state.targets?.forEach(({ texture, framebuffer }) => {
-            this.gl.deleteTexture(texture);
-            this.gl.deleteFramebuffer(framebuffer);
-        });
+        state.targets?.forEach((target) => this.releaseTarget(target));
         state.targets = null;
+    }
+
+    private releaseTarget({ texture, framebuffer }: Target) {
+        this.gl.deleteTexture(texture);
+        this.gl.deleteFramebuffer(framebuffer);
     }
 
     private allocate(state: PassState) {
         this.release(state);
-        if (this.width && this.height) state.targets = [this.createTarget(), this.createTarget()];
+        if (this.width && this.height) state.targets = [this.createTarget(this.passFormat), this.createTarget(this.passFormat)];
     }
 
-    private createTarget(): Target {
+    private get passFormat() {
+        return this.halfFloat ? this.gl.RGBA16F : this.gl.RGBA8;
+    }
+
+    private createTarget(format: GLenum): Target {
         const { gl } = this;
+        // Full floats cannot be filtered everywhere
+        const filter = format === gl.RGBA32F ? gl.NEAREST : gl.LINEAR;
         const texture = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.texStorage2D(gl.TEXTURE_2D, 1, this.halfFloat ? gl.RGBA16F : gl.RGBA8, this.width, this.height);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texStorage2D(gl.TEXTURE_2D, 1, format, this.width, this.height);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         const framebuffer = gl.createFramebuffer();
@@ -186,6 +210,8 @@ export class WebGLBackend implements Backend {
         gl.bindRenderbuffer(gl.RENDERBUFFER, this.depth);
         gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, width, height);
         this.order.forEach((state) => this.allocate(state));
+        this.releaseInspectionTarget();
+        if (this.inspection) this.allocateInspectionTarget();
     }
 
     reset() {
@@ -214,35 +240,103 @@ export class WebGLBackend implements Backend {
         return mesh;
     }
 
-    render(frame: FrameState) {
-        const { gl } = this;
-        gl.viewport(0, 0, this.width, this.height);
+    async inspect(request: InspectionRequest | null): Promise<InspectionResult> {
+        if (!request || this.inspectionFormat === null) {
+            this.stopInspection();
+            return 'unsupported';
+        }
+        const { stage } = request;
+        const accepts = (code: { vertex: string; fragment: string }) => this.compiles(stage === 'vertex' ? this.gl.VERTEX_SHADER : this.gl.FRAGMENT_SHADER, code[stage]);
+        const variant = request.variants.find((variant) => accepts(composeInspection(variant(ANY_RECORDER), stage)));
+        if (!variant) {
+            const { pass, common } = request.original;
+            if (!('program' in this.discardable(composeGlsl(pass, common)))) return 'broken';
+            this.stopInspection();
+            return 'unsupported';
+        }
+        // The last type is the best guess: it rarely changes while you type
+        const last = this.inspection?.type;
+        const types = last ? [last, ...VALUE_TYPES.filter((type) => type !== last)] : VALUE_TYPES;
+        for (const type of types) {
+            const code = composeInspection(variant(recorder(type)), stage);
+            if (!accepts(code)) continue;
+            const program = this.link(code.vertex, code.fragment);
+            // The other stage can still fail, when it is the broken one
+            if (!('program' in program)) return 'broken';
+            if (this.inspection) this.gl.deleteProgram(this.inspection.program.program);
+            this.inspection = { passId: request.passId, program, type };
+            if (!this.inspectionTarget) this.allocateInspectionTarget();
+            return type;
+        }
+        this.stopInspection();
+        return 'unsupported';
+    }
 
+    /** Whether a program links, without keeping it. */
+    private discardable({ vertex, fragment }: GlslSources) {
+        const result = this.link(vertex.code, fragment.code);
+        if ('program' in result) this.gl.deleteProgram(result.program);
+        return result;
+    }
+
+    private compiles(type: GLenum, code: string): boolean {
+        const shader = this.gl.createShader(type)!;
+        this.gl.shaderSource(shader, code);
+        this.gl.compileShader(shader);
+        const compiled = this.gl.getShaderParameter(shader, this.gl.COMPILE_STATUS) as boolean;
+        this.gl.deleteShader(shader);
+        return compiled;
+    }
+
+    private stopInspection() {
+        if (this.inspection) this.gl.deleteProgram(this.inspection.program.program);
+        this.inspection = null;
+        this.releaseInspectionTarget();
+    }
+
+    private allocateInspectionTarget() {
+        if (this.width && this.height && this.inspectionFormat !== null) this.inspectionTarget = this.createTarget(this.inspectionFormat);
+    }
+
+    private releaseInspectionTarget() {
+        if (this.inspectionTarget) this.releaseTarget(this.inspectionTarget);
+        this.inspectionTarget = null;
+    }
+
+    render(frame: FrameState, onlyInspection: boolean) {
+        this.gl.viewport(0, 0, this.width, this.height);
         for (const state of this.order) {
             const { pass, program, targets } = state;
-            if (!program || !targets) continue;
+            // Before the pass finishes, so both read the same channels
+            if (this.inspection?.passId === pass.id && this.inspectionTarget) this.draw(pass, this.inspection.program, this.inspectionTarget, frame, EMPTY_VALUE);
+            if (onlyInspection || !program || !targets) continue;
             const back = state.front === 0 ? 1 : 0;
-            gl.bindFramebuffer(gl.FRAMEBUFFER, targets[back].framebuffer);
-            gl.clearColor(0, 0, 0, 0);
-            gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-            gl.useProgram(program.program);
-            this.setUniforms(program, frame);
-            for (let i = 0; i < pass.channels.length; i++) {
-                gl.activeTexture(gl.TEXTURE0 + i);
-                gl.bindTexture(gl.TEXTURE_2D, this.finished(pass.channels[i]?.passId) ?? this.empty);
-                gl.uniform1i(program.location(`iChannel${i}`), i);
-            }
-            if (pass.type === 'mesh') {
-                const mesh = this.mesh(pass.model ?? 'torus');
-                gl.enable(gl.DEPTH_TEST);
-                gl.bindVertexArray(mesh.array);
-                gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0);
-            } else {
-                gl.disable(gl.DEPTH_TEST);
-                gl.bindVertexArray(this.fullscreen);
-                gl.drawArrays(gl.TRIANGLES, 0, 3);
-            }
+            this.draw(pass, program, targets[back], frame, 0);
             state.front = back;
+        }
+    }
+
+    private draw(pass: Pass, program: Program, target: Target, frame: FrameState, clear: number) {
+        const { gl } = this;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+        gl.clearColor(clear, clear, clear, clear);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.useProgram(program.program);
+        this.setUniforms(program, frame);
+        for (let i = 0; i < pass.channels.length; i++) {
+            gl.activeTexture(gl.TEXTURE0 + i);
+            gl.bindTexture(gl.TEXTURE_2D, this.finished(pass.channels[i]?.passId) ?? this.empty);
+            gl.uniform1i(program.location(`iChannel${i}`), i);
+        }
+        if (pass.type === 'mesh') {
+            const mesh = this.mesh(pass.model ?? 'torus');
+            gl.enable(gl.DEPTH_TEST);
+            gl.bindVertexArray(mesh.array);
+            gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0);
+        } else {
+            gl.disable(gl.DEPTH_TEST);
+            gl.bindVertexArray(this.fullscreen);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
         }
     }
 
@@ -273,16 +367,44 @@ export class WebGLBackend implements Backend {
     }
 
     present(passId: string) {
+        this.presentWith(this.presentProgram, this.finished(passId) ?? this.empty);
+    }
+
+    presentInspection(mode: InspectMode) {
+        if (!this.inspection || !this.inspectionTarget) return;
+        if (!this.inspectionProgram) {
+            const program = this.link(PRESENT_VERTEX, PRESENT_INSPECTION);
+            if (!('program' in program)) return;
+            this.inspectionProgram = program;
+        }
+        const { gl, inspectionProgram: program } = this;
+        gl.useProgram(program.program);
+        gl.uniform1i(program.location('mode'), INSPECT_MODES.indexOf(mode));
+        gl.uniform1i(program.location('components'), this.inspection.type.components);
+        gl.uniform1f(program.location('cellSize'), CHECKER_CELL * devicePixelRatio);
+        this.presentWith(program, this.inspectionTarget.texture);
+    }
+
+    private presentWith({ program, location }: Program, texture: WebGLTexture) {
         const { gl } = this;
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
         gl.disable(gl.DEPTH_TEST);
-        gl.useProgram(this.presentProgram.program);
+        gl.useProgram(program);
         gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, this.finished(passId) ?? this.empty);
-        gl.uniform1i(this.presentProgram.location('source'), 0);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.uniform1i(location('source'), 0);
         gl.bindVertexArray(this.fullscreen);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    async readInspection(x: number, y: number): Promise<number[] | null> {
+        const { gl, inspectionTarget } = this;
+        if (!inspectionTarget) return null;
+        const values = new Float32Array(4);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, inspectionTarget.framebuffer);
+        gl.readPixels(x, y, 1, 1, gl.RGBA, gl.FLOAT, values);
+        return isEmptyValue(values) ? null : Array.from(values);
     }
 
     /** Losing the context frees everything it owns. The canvas cannot be used again. */

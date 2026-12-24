@@ -3,8 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 import { IconButton } from '@/components/icon-button';
 import { Engine, type EngineStats } from '@/engine/engine';
 import type { Diagnostic } from '@/engine/types';
+import type { InspectMode, InspectTarget } from '@/engine/inspect';
 import { hasMesh, type Project } from '@/format/project';
 import { cn } from '@/lib/utils';
+import { InspectBar } from './inspect-bar';
+import { useInspection } from './use-inspection';
+import { ValueProbe } from './value-probe';
 
 const COMPILE_DELAY = 200;
 
@@ -12,16 +16,21 @@ interface Props {
     project: Project;
     /** Pass to show instead of the final result. */
     viewedPassId: string | null;
+    inspecting: boolean;
+    inspectTarget: InspectTarget | null;
+    onStopInspecting: () => void;
     onDiagnostics: (diagnostics: Diagnostic[]) => void;
     onEngine: (engine: Engine | null) => void;
 }
 
-export function Preview({ project, viewedPassId, onDiagnostics, onEngine }: Props) {
+export function Preview({ project, viewedPassId, inspecting, inspectTarget, onStopInspecting, onDiagnostics, onEngine }: Props) {
     const frame = useRef<HTMLDivElement>(null);
     const [engine, setEngine] = useState<Engine | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
     const [paused, setPaused] = useState(false);
     const [stats, setStats] = useState<EngineStats | null>(null);
+    const [mode, setMode] = useState<InspectMode>('direct');
+    const { outcome, probe, pinned, setProbe, handlers } = useInspection(engine, project, inspecting ? inspectTarget : null, mode);
     const { language } = project;
 
     useEffect(() => {
@@ -32,7 +41,7 @@ export function Preview({ project, viewedPassId, onDiagnostics, onEngine }: Prop
         canvas.setAttribute('aria-label', 'Shader output');
         canvas.className = 'absolute inset-0 size-full touch-none';
         frame.current!.prepend(canvas);
-        Engine.create(canvas, language, { onStats: setStats, onLost: setProblem }).then(
+        Engine.create(canvas, language, { onStats: setStats, onLost: setProblem, onProbe: setProbe }).then(
             (created) => {
                 if (cancelled) return created.dispose();
                 current = created;
@@ -51,7 +60,7 @@ export function Preview({ project, viewedPassId, onDiagnostics, onEngine }: Prop
             setEngine(null);
             onEngine(null);
         };
-    }, [language, onEngine]);
+    }, [language, onEngine, setProbe]);
 
     // The first compile is immediate. Later ones wait for a pause in typing
     const compiled = useRef<Engine | null>(null);
@@ -75,7 +84,13 @@ export function Preview({ project, viewedPassId, onDiagnostics, onEngine }: Prop
 
     return (
         <section aria-label="Preview" className="flex min-h-0 flex-1 flex-col">
-            <div ref={frame} className={cn('relative min-h-0 flex-1 bg-black', hasMesh(project) && 'cursor-grab active:cursor-grabbing')}>
+            <div
+                ref={frame}
+                className={cn('relative min-h-0 flex-1 overflow-hidden bg-black', inspecting ? 'cursor-crosshair' : hasMesh(project) && 'cursor-grab active:cursor-grabbing')}
+                {...handlers}
+            >
+                {inspecting && <InspectBar outcome={outcome} mode={mode} onMode={setMode} onStop={onStopInspecting} />}
+                {inspecting && probe && stats && outcome?.status === 'shown' && <ValueProbe probe={probe} type={outcome.type} pinned={pinned} width={stats.width} height={stats.height} />}
                 {problem && (
                     <div role="alert" className="absolute inset-0 grid place-content-center gap-1 bg-card p-6 text-center">
                         <p className="font-medium">{problem}</p>

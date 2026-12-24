@@ -1,5 +1,6 @@
 import type { Pass } from '@/format/project';
-import { compose, declaresVaryings, type ComposedSource } from '../compose';
+import { compose, declaresVaryings, type ComposedSource, type SourcePart } from '../compose';
+import { EMPTY_VALUE, recorder, valueTypes, type InspectionCode, type InspectionRequest } from '../inspect';
 
 const HEADER = `#version 300 es
 precision highp float;
@@ -82,25 +83,96 @@ void main() {
     fragColor_ = mainFragment(varyings_);
 }`;
 
+export const ANY_RECORDER = 'inspect_any';
+
 export interface GlslSources {
     vertex: ComposedSource;
     fragment: ComposedSource;
 }
 
-export function composeGlsl(pass: Pass, common: Pass | undefined): GlslSources {
-    const user = [...(common ? [{ text: common.code, passId: common.id }] : []), { text: pass.code, passId: pass.id }];
-    if (pass.type !== 'mesh') {
-        return {
-            vertex: compose([{ text: FULLSCREEN_VERTEX }]),
-            fragment: compose([{ text: HEADER }, { text: PRELUDE }, ...user, { text: FULLSCREEN_FRAGMENT }])
-        };
+// Recording functions. The value goes in the first components and the rest stay at 0
+const RECORDERS = `vec4 inspected_ = vec4(0.0);
+bool wasRecorded_ = false;
+${
+    valueTypes('glsl')
+        .map((type) => {
+            const { name, components } = type;
+            const value = ['vec4(float(v), 0.0, 0.0, 0.0)', 'vec4(vec2(v), 0.0, 0.0)', 'vec4(vec3(v), 0.0)', 'vec4(v)'][components - 1];
+            // The overload accepts every type at once: one compile tells whether a place works
+            return [recorder(type), ANY_RECORDER].map((fn) => `void ${fn}(${name} v) { inspected_ = ${value}; wasRecorded_ = true; }`).join('\n');
+        })
+        .join('\n')
+}`;
+
+const INSPECT_FULLSCREEN = `in vec2 uv_;
+out vec4 fragColor_;
+void main() {
+    mainImage(uv_, uv_ * iResolution);
+    if (!wasRecorded_) discard;
+    fragColor_ = inspected_;
+}`;
+
+const INSPECT_FRAGMENT = `in Varyings varyings_;
+out vec4 fragColor_;
+void main() {
+    mainFragment(varyings_);
+    if (!wasRecorded_) discard;
+    fragColor_ = inspected_;
+}`;
+
+const INSPECT_VERTEX = `layout(location = 0) in vec3 position_;
+layout(location = 1) in vec3 normal_;
+layout(location = 2) in vec2 texcoord_;
+out float recordedVarying_;
+out vec4 inspectedVarying_;
+void main() {
+    gl_Position = mainVertex(VertexInput(position_, normal_, texcoord_)).position;
+    recordedVarying_ = wasRecorded_ ? 1.0 : 0.0;
+    inspectedVarying_ = inspected_;
+}`;
+
+const SHOW_VERTEX_VALUE = `${HEADER}
+in float recordedVarying_;
+in vec4 inspectedVarying_;
+out vec4 fragColor_;
+void main() {
+    if (recordedVarying_ < 0.5) discard;
+    fragColor_ = inspectedVarying_;
+}`;
+
+const userParts = ({ pass, common }: InspectionCode): SourcePart[] => [
+    ...(common ? [{ text: common.code, passId: common.id }] : []),
+    { text: pass.code, passId: pass.id }
+];
+
+function engineParts(mesh: boolean, user: SourcePart[]): SourcePart[] {
+    const parts = [HEADER, PRELUDE];
+    if (mesh) {
+        parts.push(VERTEX_INPUT);
+        if (!user.some(({ text }) => declaresVaryings(text))) parts.push(VARYINGS);
     }
-    const engine = [HEADER, PRELUDE, VERTEX_INPUT];
-    if (!user.some(({ text }) => declaresVaryings(text))) engine.push(VARYINGS);
+    return parts.map((text) => ({ text }));
+}
+
+export function composeGlsl(pass: Pass, common: Pass | undefined): GlslSources {
+    const mesh = pass.type === 'mesh';
+    const user = userParts({ pass, common });
+    const engine = engineParts(mesh, user);
     return {
-        vertex: compose([...engine.map((text) => ({ text })), { text: VERTEX_STAND_INS }, ...user, { text: MESH_VERTEX }]),
-        fragment: compose([...engine.map((text) => ({ text })), ...user, { text: MESH_FRAGMENT }])
+        vertex: mesh ? compose([...engine, { text: VERTEX_STAND_INS }, ...user, { text: MESH_VERTEX }]) : compose([{ text: FULLSCREEN_VERTEX }]),
+        fragment: compose([...engine, ...user, { text: mesh ? MESH_FRAGMENT : FULLSCREEN_FRAGMENT }])
     };
+}
+
+/** The same pass, but it outputs the recorded value instead of its color. */
+export function composeInspection(code: InspectionCode, stage: InspectionRequest['stage']): { vertex: string; fragment: string } {
+    const mesh = code.pass.type === 'mesh';
+    const user = userParts(code);
+    const build = (main: string, standIns = '') => compose([...engineParts(mesh, user), { text: standIns }, { text: RECORDERS }, ...user, { text: main }]).code;
+    if (!mesh) return { vertex: FULLSCREEN_VERTEX, fragment: build(INSPECT_FULLSCREEN) };
+    return stage === 'vertex'
+        ? { vertex: build(INSPECT_VERTEX, VERTEX_STAND_INS), fragment: SHOW_VERTEX_VALUE }
+        : { vertex: build(MESH_VERTEX, VERTEX_STAND_INS), fragment: build(INSPECT_FRAGMENT) };
 }
 
 export const PRESENT_VERTEX = FULLSCREEN_VERTEX;
@@ -110,6 +182,32 @@ in vec2 uv_;
 out vec4 fragColor_;
 void main() {
     fragColor_ = vec4(texture(source, uv_).rgb, 1.0);
+}`;
+
+/** Matches INSPECT_MODES. Pixels with nothing recorded get a checkerboard, so they do not look like a 0. */
+export const PRESENT_INSPECTION = `${HEADER}
+uniform sampler2D source;
+uniform int mode;
+uniform int components;
+uniform float cellSize;
+in vec2 uv_;
+out vec4 fragColor_;
+void main() {
+    ivec2 size = textureSize(source, 0);
+    vec4 value = texelFetch(source, min(ivec2(uv_ * vec2(size)), size - 1), 0);
+    if (value.x < ${EMPTY_VALUE / 10}) {
+        // From the top left, like WebGPU
+        vec2 cell = floor(vec2(gl_FragCoord.x, float(size.y) - gl_FragCoord.y) / cellSize);
+        fragColor_ = vec4(vec3(mod(cell.x + cell.y, 2.0) == 0.0 ? 0.13 : 0.09), 1.0);
+        return;
+    }
+    vec4 shown = value;
+    if (mode == 1) shown = value * 0.5 + 0.5;
+    if (mode == 2) shown = fract(value);
+    if (mode == 3) shown = vec4(length(value));
+    else if (components == 1) shown = shown.xxxx;
+    else if (components == 2) shown = vec4(shown.xy, 0.0, 1.0);
+    fragColor_ = vec4(shown.rgb, 1.0);
 }`;
 
 /** Reads driver logs such as "ERROR: 0:12: 'foo' : undeclared identifier". */
