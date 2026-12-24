@@ -209,6 +209,6 @@ export const TEMPLATES = {
 
 export type TemplateId = keyof typeof TEMPLATES;
 
-export function createProject(template: TemplateId, language: Language): Project {
-    return { version: 2, id: createId(), name: 'Untitled shader', language, passes: TEMPLATES[template].build(language), updatedAt: Date.now() };
+export function createProject(template: TemplateId, language: Language, name = 'Untitled shader'): Project {
+    return { version: 2, id: createId(), name, language, passes: TEMPLATES[template].build(language), updatedAt: Date.now() };
 }

@@ -103,6 +103,19 @@ export function updatePass(project: Project, passId: string, changes: Partial<Om
     return { ...project, passes: project.passes.map((pass) => (pass.id === passId ? { ...pass, ...changes } : pass)) };
 }
 
+/** Whether two projects are the same shader, whatever their ids and dates. */
+export function sameContent(a: Project, b: Project): boolean {
+    const content = ({ name, language, passes }: Project) => {
+        const index = (id: string) => passes.findIndex((pass) => pass.id === id);
+        return JSON.stringify([
+            name,
+            language,
+            passes.map(({ type, name, code, model, channels }) => [type, name, code, model, channels.map((channel) => channel && [channel.kind, index(channel.passId)])])
+        ]);
+    };
+    return content(a) === content(b);
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 const isOneOf = <T extends string>(options: readonly T[], value: unknown): value is T => options.includes(value as T);
 

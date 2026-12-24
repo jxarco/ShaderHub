@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addPass, canAddPass, hasMesh, nextPassName, outputPass, parseProject, removePass, restorePass, updatePass } from './project';
+import { addPass, canAddPass, hasMesh, nextPassName, outputPass, parseProject, removePass, restorePass, sameContent, updatePass } from './project';
 import { createPass, createProject, TEMPLATES, type TemplateId } from './templates';
 
 const types = (project: { passes: { type: string }[] }) => project.passes.map((pass) => pass.type);
@@ -10,6 +10,18 @@ describe('templates', () => {
             const project = createProject(template, language);
             expect(parseProject(JSON.parse(JSON.stringify(project)))).toEqual(project);
         }
+    });
+});
+
+describe('sameContent', () => {
+    it('ignores ids and dates, but not code, names or channels', () => {
+        const project = createProject('post', 'wgsl', 'Candy torus');
+        const mesh = project.passes[1];
+        expect(sameContent(project, { ...createProject('post', 'wgsl', 'Candy torus'), updatedAt: 0 })).toBe(true);
+        expect(sameContent(project, createProject('post', 'glsl', 'Candy torus'))).toBe(false);
+        expect(sameContent(project, { ...project, name: 'Mine' })).toBe(false);
+        expect(sameContent(project, updatePass(project, mesh.id, { code: `${mesh.code} ` }))).toBe(false);
+        expect(sameContent(project, updatePass(project, project.passes[2].id, { channels: mesh.channels }))).toBe(false);
     });
 });
 

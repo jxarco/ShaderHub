@@ -37,7 +37,7 @@ export function EditorPage() {
                     <p className="mt-1 text-muted-foreground">For now, shaders are only saved in the browser that created them.</p>
                 </div>
                 <Button asChild>
-                    <Link to="/">Start a new shader</Link>
+                    <Link to="/new">Start a new shader</Link>
                 </Button>
             </main>
         );
