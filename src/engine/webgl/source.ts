@@ -89,10 +89,13 @@ void main() {
     gl_Position = varyings_.position;
 }`;
 
+// The second output says that the model is there, whatever alpha the code gives
 const MESH_FRAGMENT = `in Varyings varyings_;
-out vec4 fragColor_;
+layout(location = 0) out vec4 fragColor_;
+layout(location = 1) out vec4 coverage_;
 void main() {
     fragColor_ = mainFragment(varyings_);
+    coverage_ = vec4(1.0);
 }`;
 
 export const ANY_RECORDER = 'inspect_any';
@@ -189,12 +192,28 @@ export function composeInspection(code: InspectionCode, stage: InspectionRequest
 }
 
 export const PRESENT_VERTEX = FULLSCREEN_VERTEX;
+/** Nothing shows through the canvas, so the edges of a mesh are mixed with black. */
 export const PRESENT_FRAGMENT = `${HEADER}
 uniform sampler2D source;
+uniform sampler2D coverage;
 in vec2 uv_;
 out vec4 fragColor_;
 void main() {
-    fragColor_ = vec4(texture(source, uv_).rgb, 1.0);
+    fragColor_ = vec4(texture(source, uv_).rgb * texture(coverage, uv_).r, 1.0);
+}`;
+
+/**
+ * Ends the smooth edges of a mesh. There, its color comes mixed with the empty space around it, and this takes that out.
+ * The alpha keeps it, so mixing with a background gives a clean edge.
+ */
+export const FINISH_MESH = `${HEADER}
+uniform sampler2D source;
+uniform sampler2D coverage;
+out vec4 fragColor_;
+void main() {
+    ivec2 pixel = ivec2(gl_FragCoord.xy);
+    vec4 mixed = texelFetch(source, pixel, 0);
+    fragColor_ = vec4(mixed.rgb / max(texelFetch(coverage, pixel, 0).r, 0.001), mixed.a);
 }`;
 
 /** Matches INSPECT_MODES. Pixels with nothing recorded get a checkerboard, so they do not look like a 0. */

@@ -603,9 +603,9 @@ ${
     ${
         [
             'float3 color = lerp(behind, model.rgb, saturate(model.a));',
-            '// The graph already counted its alpha\n    float3 color = behind * (1.0 - saturate(model.a)) + model.rgb;',
+            '// The graph can add light to what is behind\n    float3 color = behind * (1.0 - saturate(model.a)) + model.rgb * model.a;',
             '// This graph adds its light\n    float3 color = behind + model.rgb * model.a;',
-            '// This graph filters what is behind\n    float3 color = model.a > 0.0 ? behind * model.rgb : behind;'
+            '// This graph filters what is behind\n    float3 color = lerp(behind, behind * model.rgb, model.a);'
         ][blending] ?? 'float3 color = lerp(behind, model.rgb, saturate(model.a));'
     }
     return float4(LinearToSRGB(color), 1.0);

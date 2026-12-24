@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FocusEvent, type PointerEvent } from 'react';
+import { getSettings } from '@/data/settings';
 
 /** Long enough to cross a page full of cards without starting any. */
 const DELAY = 150;
@@ -19,7 +20,7 @@ export function useLivePreview() {
         };
         const start = () => {
             clearTimeout(timer.current);
-            if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            if (!getSettings().previews || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
             timer.current = window.setTimeout(() => {
                 if (stopRunning !== stop) stopRunning?.();
                 stopRunning = stop;

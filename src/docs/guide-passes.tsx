@@ -198,8 +198,13 @@ vec4 mainFragment(Varyings i) {
                     <C>position</C> is the only field that must be there, as a <C>{vec4}</C>.
                 </li>
                 <li>Where there is no model, the texture of the pass is empty and its alpha is 0. An Image pass can use that to draw a background.</li>
+                <li>
+                    The edges of the model are smooth. There, the color is the one of the model and the alpha says how much of the pixel it fills, so <C>mix(background, mesh.rgb, mesh.a)</C> is all it takes.
+                </li>
             </List>
-            <Note>For now the edges of the models have no antialiasing.</Note>
+            <Note>
+                Edges that your code draws, for example with <C>step</C> or <C>discard</C>, are not smoothed. For those, look at Antialiasing in the snippets.
+            </Note>
         </>
     );
 }

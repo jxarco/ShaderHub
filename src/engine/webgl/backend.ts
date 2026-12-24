@@ -1,15 +1,24 @@
 import { isDrawable, MAX_CHANNELS, type Channel, type ModelName, type Pass, type Project, type TextureChannel, type VideoChannel } from '@/format/project';
+import { closestSamples, readFormats, samplesFor, type Samples } from '../antialiasing';
 import { dedupe, locate } from '../compose';
 import { createGeometry, VERTEX_FLOATS } from '../geometry';
 import { CHECKER_CELL, EMPTY_VALUE, INSPECT_MODES, isEmptyValue, recorder, valueTypes, type InspectionRequest, type InspectMode, type ValueType } from '../inspect';
 import { inputKey, type InputFrame } from '../inputs';
 import { TextureLibrary, type TextureUrl } from '../textures';
 import { UnsupportedError, type Backend, type Diagnostic, type FrameState, type InspectionResult } from '../types';
-import { ANY_RECORDER, composeGlsl, composeInspection, parseInfoLog, PRESENT_FRAGMENT, PRESENT_INSPECTION, PRESENT_VERTEX, type GlslSources } from './source';
+import { ANY_RECORDER, composeGlsl, composeInspection, FINISH_MESH, parseInfoLog, PRESENT_FRAGMENT, PRESENT_INSPECTION, PRESENT_VERTEX, type GlslSources } from './source';
 
 interface Target {
     texture: WebGLTexture;
     framebuffer: WebGLFramebuffer;
+}
+
+/** Where meshes are drawn before their edges are smooth. The passes take turns to use it. */
+interface SmoothTarget {
+    framebuffer: WebGLFramebuffer;
+    buffers: WebGLRenderbuffer[];
+    /** The color, with one sample for each pixel. */
+    mixed: Target;
 }
 
 interface Program {
@@ -24,6 +33,8 @@ interface PassState {
     diagnostics: Diagnostic[];
     program: Program | null;
     targets: [Target, Target] | null;
+    /** How much of each pixel the model fills. Only meshes with smooth edges have it. */
+    coverage: Target | null;
     /** Index of the last finished texture. */
     front: 0 | 1;
 }
@@ -42,18 +53,24 @@ interface Inspection {
 const VALUE_TYPES = valueTypes('glsl');
 
 export class WebGLBackend implements Backend {
-    static create(canvas: HTMLCanvasElement, onLost: (reason: string) => void, textureUrl: TextureUrl): WebGLBackend {
+    static create(canvas: HTMLCanvasElement, onLost: (reason: string) => void, textureUrl: TextureUrl, samples: number): WebGLBackend {
         const gl = canvas.getContext('webgl2', { alpha: false, antialias: false });
         if (!gl) throw new UnsupportedError('This browser cannot run WebGL 2.');
-        return new WebGLBackend(gl, onLost, textureUrl);
+        return new WebGLBackend(gl, onLost, textureUrl, samples);
     }
 
-    /** Half floats where the browser can draw to them, so values are not clamped between passes. */
-    private readonly halfFloat: boolean;
+    private readonly passFormat: GLenum;
     /** Full precision where possible, so what you read is what the shader computed. */
     private readonly inspectionFormat: GLenum | null;
     private readonly presentProgram: Program;
+    private readonly finishProgram: Program;
     private readonly empty: WebGLTexture;
+    /** The coverage of the passes that fill the canvas. */
+    private readonly full: WebGLTexture;
+    /** How many times each pixel of a mesh is drawn, for smooth edges. 0 when it is only once. */
+    private samples: number;
+    private readonly available: Samples[];
+    private smoothTarget: SmoothTarget | null = null;
     private readonly textures: TextureLibrary<WebGLTexture>;
     private readonly inputs = new Map<string, WebGLTexture>();
     /** By filter and wrap. */
@@ -73,25 +90,36 @@ export class WebGLBackend implements Backend {
     private constructor(
         private readonly gl: WebGL2RenderingContext,
         onLost: (reason: string) => void,
-        textureUrl: TextureUrl
+        textureUrl: TextureUrl,
+        samples: number
     ) {
         const lost = () => onLost('The browser stopped this WebGL context.');
         gl.canvas.addEventListener('webglcontextlost', lost);
         this.removeListener = () => gl.canvas.removeEventListener('webglcontextlost', lost);
 
-        const float = gl.getExtension('EXT_color_buffer_float');
-        this.halfFloat = Boolean(float ?? gl.getExtension('EXT_color_buffer_half_float'));
-        this.inspectionFormat = float ? gl.RGBA32F : this.halfFloat ? gl.RGBA16F : null;
+        const formats = readFormats(gl);
+        this.passFormat = formats.pass;
+        this.inspectionFormat = formats.float ? gl.RGBA32F : formats.halfFloat ? gl.RGBA16F : null;
         this.fullscreen = gl.createVertexArray();
-        this.empty = gl.createTexture();
-        gl.bindTexture(gl.TEXTURE_2D, this.empty);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+        const pixel = (value: number) => {
+            const texture = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, texture);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4).fill(value));
+            return texture;
+        };
+        this.empty = pixel(0);
+        this.full = pixel(255);
+        this.available = samplesFor(gl, [this.passFormat, gl.R8, gl.DEPTH_COMPONENT24]);
+        this.samples = closestSamples(samples, this.available);
 
         this.textures = new TextureLibrary(textureUrl, { image: (bitmap, linear) => this.uploadImage(bitmap, linear), cubemap: (faces) => this.uploadCubemap(faces) });
 
         const present = this.link(PRESENT_VERTEX, PRESENT_FRAGMENT);
+        const finish = this.link(PRESENT_VERTEX, FINISH_MESH);
         if (!('program' in present)) throw new UnsupportedError(present.linkLog || 'WebGL could not start.');
+        if (!('program' in finish)) throw new UnsupportedError(finish.linkLog || 'WebGL could not start.');
         this.presentProgram = present;
+        this.finishProgram = finish;
     }
 
     async setProject(project: Project, onCompiled: () => void): Promise<Diagnostic[]> {
@@ -109,7 +137,7 @@ export class WebGLBackend implements Backend {
         this.order = passes.map((pass) => {
             let state = this.states.get(pass.id);
             if (!state) {
-                state = { pass, attempted: '', diagnostics: [], program: null, targets: null, front: 0 };
+                state = { pass, attempted: '', diagnostics: [], program: null, targets: null, coverage: null, front: 0 };
                 this.states.set(pass.id, state);
                 this.allocate(state);
             }
@@ -241,7 +269,8 @@ export class WebGLBackend implements Backend {
 
     private release(state: PassState) {
         state.targets?.forEach((target) => this.releaseTarget(target));
-        state.targets = null;
+        if (state.coverage) this.releaseTarget(state.coverage);
+        state.targets = state.coverage = null;
     }
 
     private releaseTarget({ texture, framebuffer }: Target) {
@@ -251,11 +280,42 @@ export class WebGLBackend implements Backend {
 
     private allocate(state: PassState) {
         this.release(state);
-        if (this.width && this.height) state.targets = [this.createTarget(this.passFormat), this.createTarget(this.passFormat)];
+        if (!this.width || !this.height) return;
+        state.targets = [this.createTarget(this.passFormat), this.createTarget(this.passFormat)];
     }
 
-    private get passFormat() {
-        return this.halfFloat ? this.gl.RGBA16F : this.gl.RGBA8;
+    private createSmoothTarget(): SmoothTarget {
+        const { gl } = this;
+        const mixed = this.createTarget(this.passFormat);
+        const framebuffer = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+        const buffers = ([[gl.COLOR_ATTACHMENT0, this.passFormat], [gl.COLOR_ATTACHMENT1, gl.R8], [gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24]] as const).map(([attachment, format]) => {
+            const buffer = gl.createRenderbuffer();
+            gl.bindRenderbuffer(gl.RENDERBUFFER, buffer);
+            gl.renderbufferStorageMultisample(gl.RENDERBUFFER, this.samples, format, this.width, this.height);
+            gl.framebufferRenderbuffer(gl.FRAMEBUFFER, attachment, gl.RENDERBUFFER, buffer);
+            return buffer;
+        });
+        gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+        return { framebuffer, buffers, mixed };
+    }
+
+    setSamples(samples: number) {
+        this.samples = closestSamples(samples, this.available);
+        this.releaseSmoothTarget();
+        for (const state of this.order) {
+            if (state.coverage) this.releaseTarget(state.coverage);
+            state.coverage = null;
+        }
+    }
+
+    private releaseSmoothTarget() {
+        if (!this.smoothTarget) return;
+        const { framebuffer, buffers, mixed } = this.smoothTarget;
+        this.gl.deleteFramebuffer(framebuffer);
+        for (const buffer of buffers) this.gl.deleteRenderbuffer(buffer);
+        this.releaseTarget(mixed);
+        this.smoothTarget = null;
     }
 
     private createTarget(format: GLenum): Target {
@@ -285,6 +345,7 @@ export class WebGLBackend implements Backend {
         this.depth = gl.createRenderbuffer();
         gl.bindRenderbuffer(gl.RENDERBUFFER, this.depth);
         gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, width, height);
+        this.releaseSmoothTarget();
         this.order.forEach((state) => this.allocate(state));
         this.releaseInspectionTarget();
         if (this.inspection) this.allocateInspectionTarget();
@@ -387,12 +448,33 @@ export class WebGLBackend implements Backend {
             if (this.inspection?.passId === pass.id && this.inspectionTarget) this.draw(pass, this.inspection.program, this.inspectionTarget, frame, EMPTY_VALUE);
             if (onlyInspection || !program || !targets) continue;
             const back = state.front === 0 ? 1 : 0;
-            this.draw(pass, program, targets[back], frame, 0);
+            if (pass.type === 'mesh' && this.samples) {
+                state.coverage ??= this.createTarget(this.gl.R8);
+                this.smoothTarget ??= this.createSmoothTarget();
+                this.draw(pass, program, this.smoothTarget, frame, 0);
+                this.finish(this.smoothTarget, state.coverage, targets[back]);
+            } else {
+                this.draw(pass, program, targets[back], frame, 0);
+            }
             state.front = back;
         }
     }
 
-    private draw(pass: Pass, program: Program, target: Target, frame: FrameState, clear: number) {
+    /** From several samples for each pixel to one, with clean edges. */
+    private finish({ framebuffer, mixed }: SmoothTarget, coverage: Target, target: Target) {
+        const { gl, width, height } = this;
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, framebuffer);
+        [mixed, coverage].forEach((resolved, i) => {
+            gl.readBuffer(gl.COLOR_ATTACHMENT0 + i);
+            gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, resolved.framebuffer);
+            gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        });
+        gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.DEPTH_ATTACHMENT]);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+        this.copy(this.finishProgram, mixed.texture, coverage.texture);
+    }
+
+    private draw(pass: Pass, program: Program, target: Pick<Target, 'framebuffer'>, frame: FrameState, clear: number) {
         const { gl } = this;
         gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
         gl.clearColor(clear, clear, clear, clear);
@@ -461,7 +543,7 @@ export class WebGLBackend implements Backend {
     }
 
     present(passId: string) {
-        this.presentWith(this.presentProgram, this.finished(passId) ?? this.empty);
+        this.presentWith(this.presentProgram, this.finished(passId) ?? this.empty, this.states.get(passId)?.coverage?.texture);
     }
 
     presentInspection(mode: InspectMode) {
@@ -479,16 +561,25 @@ export class WebGLBackend implements Backend {
         this.presentWith(program, this.inspectionTarget.texture);
     }
 
-    private presentWith({ program, location }: Program, texture: WebGLTexture) {
+    private presentWith(program: Program, texture: WebGLTexture, coverage?: WebGLTexture) {
         const { gl } = this;
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+        this.copy(program, texture, coverage ?? this.full);
+    }
+
+    /** Fills the framebuffer with what a program makes of a texture. */
+    private copy({ program, location }: Program, texture: WebGLTexture, coverage: WebGLTexture) {
+        const { gl } = this;
         gl.disable(gl.DEPTH_TEST);
         gl.useProgram(program);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.bindSampler(0, null);
+        [texture, coverage].forEach((each, i) => {
+            gl.activeTexture(gl.TEXTURE0 + i);
+            gl.bindTexture(gl.TEXTURE_2D, each);
+            gl.bindSampler(i, null);
+        });
         gl.uniform1i(location('source'), 0);
+        gl.uniform1i(location('coverage'), 1);
         gl.bindVertexArray(this.fullscreen);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
     }

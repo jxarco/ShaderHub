@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { imageUrl } from '@/data/images';
+import { getSettings } from '@/data/settings';
 import type { Engine } from '@/engine/engine';
 import type { Project } from '@/format/project';
 import { cn } from '@/lib/utils';
@@ -37,7 +38,8 @@ export function LivePicture({ picture, active, load }: Props) {
             const [{ Engine, isIntrusive }, project] = await Promise.all([import('@/engine/engine'), loading]);
             if (!project || cancelled || isIntrusive(project)) return;
             frame.current!.append(canvas);
-            const created = await Engine.create(canvas, project.language, { onFrame: () => setDrawn(true), onLost: stop }, { ignoreWheel: true, textureUrl: imageUrl });
+            const { antialiasing, resolution } = getSettings();
+            const created = await Engine.create(canvas, project.language, { onFrame: () => setDrawn(true), onLost: stop }, { ignoreWheel: true, textureUrl: imageUrl, samples: antialiasing, resolution });
             if (cancelled) return created.dispose();
             engine = created;
             const errors = await engine.setProject(project);

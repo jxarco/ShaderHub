@@ -282,12 +282,14 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
                         </ToggleGroup>
                     </div>
                 )}
-                <Toggle size="sm" variant="outline" className="ml-auto" pressed={snippets} onPressedChange={setSnippets}>
-                    <Library /> Snippets
-                </Toggle>
-                <Toggle size="sm" variant="outline" className="-ml-3 data-[state=on]:border-inspect data-[state=on]:text-inspect" pressed={inspecting} onPressedChange={toggleInspecting} title={`Inspect the name under the cursor (${INSPECT_SHORTCUT} or Alt + click)`}>
-                    <Eye /> Inspect
-                </Toggle>
+                <div className="ml-auto flex gap-2">
+                    <Toggle size="sm" variant="outline" pressed={snippets} onPressedChange={setSnippets}>
+                        <Library /> Snippets
+                    </Toggle>
+                    <Toggle size="sm" variant="outline" className="data-[state=on]:border-inspect data-[state=on]:text-inspect" pressed={inspecting} onPressedChange={toggleInspecting} title={`Inspect the name under the cursor (${INSPECT_SHORTCUT} or Alt + click)`}>
+                        <Eye /> Inspect
+                    </Toggle>
+                </div>
             </div>
             {/* Hidden, not removed: the editor keeps its cursor and undo history */}
             <div className="@container relative flex min-h-0 flex-1">

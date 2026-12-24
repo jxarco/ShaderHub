@@ -1,4 +1,5 @@
 import { isDrawable, MAX_CHANNELS, MAX_UNIFORMS, type Channel, type ModelName, type Pass, type Project } from '@/format/project';
+import { closestSamples, WEBGPU_SAMPLES } from '../antialiasing';
 import { dedupe, locate } from '../compose';
 import { createGeometry, VERTEX_FLOATS } from '../geometry';
 import { CHECKER_CELL, EMPTY_VALUE, INSPECT_MODES, isEmptyValue, recorder, valueTypes, type InspectionRequest, type InspectMode, type ValueType } from '../inspect';
@@ -6,13 +7,14 @@ import { inputKey, type InputFrame } from '../inputs';
 import { TextureLibrary, type TextureUrl } from '../textures';
 import { UnsupportedError, type Backend, type Diagnostic, type FrameState, type InspectionResult } from '../types';
 import type { EntryPoint, Storage } from './compute';
-import { composeInspection, composeWgsl, CUSTOM_UNIFORMS, DOWNSAMPLE, FIRST_CHANNEL, FIRST_SAMPLER, PRESENT, PRESENT_INSPECTION, SAMPLERS, SCREEN, UNIFORM_SLOT, UNIFORMS, type Size, type WgslModule, type WgslSource } from './source';
+import { composeInspection, composeWgsl, CUSTOM_UNIFORMS, DOWNSAMPLE, FINISH_MESH, FIRST_CHANNEL, FIRST_SAMPLER, PRESENT, PRESENT_INSPECTION, SAMPLERS, SCREEN, UNIFORM_SLOT, UNIFORMS, type Size, type WgslModule, type WgslSource } from './source';
 
 const PASS_FORMAT: GPUTextureFormat = 'rgba16float';
 const IMAGE_FORMAT: GPUTextureFormat = 'rgba8unorm';
 /** Turns colors into light as it reads them. */
 const LINEAR_IMAGE_FORMAT: GPUTextureFormat = 'rgba8unorm-srgb';
 const DEPTH_FORMAT: GPUTextureFormat = 'depth24plus';
+const COVERAGE_FORMAT: GPUTextureFormat = 'r8unorm';
 /** Full precision, so what you read is what the shader computed. */
 const INSPECTION_FORMAT: GPUTextureFormat = 'rgba32float';
 
@@ -24,6 +26,8 @@ interface Program {
     storages: Storage[];
     storageLayout: GPUBindGroupLayout | null;
     render: GPURenderPipeline | null;
+    /** How many times it draws each pixel of a mesh. The one that is running can still have the ones from before. */
+    samples: number;
     compute: { entry: EntryPoint; pipeline: GPUComputePipeline }[];
 }
 
@@ -40,8 +44,19 @@ interface PassState {
     uniforms: GPUBuffer;
     targets: [GPUTexture, GPUTexture] | null;
     views: [GPUTextureView, GPUTextureView] | null;
+    /** How much of each pixel the model fills. Only meshes with smooth edges have it. */
+    coverage: GPUTexture | null;
     /** Index of the last finished texture. */
     front: 0 | 1;
+}
+
+/** Where meshes are drawn before their edges are smooth. The passes take turns to use it. */
+interface SmoothTarget {
+    color: GPUTexture;
+    coverage: GPUTexture;
+    depth: GPUTexture;
+    /** The color, with one sample for each pixel. */
+    mixed: GPUTexture;
 }
 
 interface MeshBuffers {
@@ -59,8 +74,9 @@ interface Inspection {
 const VALUE_TYPES = valueTypes('wgsl');
 
 export class WebGPUBackend implements Backend {
-    static async create(canvas: HTMLCanvasElement, onLost: (reason: string) => void, textureUrl: TextureUrl): Promise<WebGPUBackend> {
-        const adapter = (await navigator.gpu?.requestAdapter()) ?? (await navigator.gpu?.requestAdapter({ featureLevel: 'compatibility' }));
+    static async create(canvas: HTMLCanvasElement, onLost: (reason: string) => void, textureUrl: TextureUrl, samples: number): Promise<WebGPUBackend> {
+        const core = await navigator.gpu?.requestAdapter();
+        const adapter = core ?? (await navigator.gpu?.requestAdapter({ featureLevel: 'compatibility' }));
         const context = adapter && canvas.getContext('webgpu');
         if (!adapter || !context) throw new UnsupportedError('This browser cannot run WebGPU.');
         // Storage can be as big as the canvas, which is more than what every device has to offer
@@ -69,7 +85,7 @@ export class WebGPUBackend implements Backend {
         void device.lost.then(({ reason, message }) => {
             if (reason !== 'destroyed') onLost(message);
         });
-        return new WebGPUBackend(device, context, textureUrl);
+        return new WebGPUBackend(device, context, textureUrl, Boolean(core), samples);
     }
 
     private readonly format = navigator.gpu.getPreferredCanvasFormat();
@@ -89,6 +105,12 @@ export class WebGPUBackend implements Backend {
     private readonly states = new Map<string, PassState>();
     private order: PassState[] = [];
     private depth: GPUTexture | null = null;
+    /** How many times each pixel of a mesh is drawn, for smooth edges. 0 when it is only once. */
+    private samples: number;
+    private smoothTarget: SmoothTarget | null = null;
+    private readonly finishPipeline: GPURenderPipeline;
+    /** The coverage of the passes that fill the canvas. */
+    private readonly full: GPUTextureView;
     private inspection: Inspection | null = null;
     private inspectionTarget: GPUTexture | null = null;
     private inspectionRevision = 0;
@@ -102,8 +124,12 @@ export class WebGPUBackend implements Backend {
     private constructor(
         private readonly device: GPUDevice,
         private readonly context: GPUCanvasContext,
-        textureUrl: TextureUrl
+        textureUrl: TextureUrl,
+        /** Old devices cannot smooth the edges of half floats. */
+        private readonly available: boolean,
+        samples: number
     ) {
+        this.samples = available ? closestSamples(samples, WEBGPU_SAMPLES) : 0;
         context.configure({ device, format: this.format, alphaMode: 'opaque' });
 
         this.uniforms = device.createBuffer({ size: this.uniformData.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
@@ -122,6 +148,12 @@ export class WebGPUBackend implements Backend {
 
         const module = device.createShaderModule({ code: PRESENT });
         this.presentPipeline = device.createRenderPipeline({ layout: 'auto', vertex: { module }, fragment: { module, targets: [{ format: this.format }] } });
+
+        const finish = device.createShaderModule({ code: FINISH_MESH });
+        this.finishPipeline = device.createRenderPipeline({ layout: 'auto', vertex: { module: finish }, fragment: { module: finish, targets: [{ format: PASS_FORMAT }] } });
+        const full = device.createTexture({ size: [1, 1], format: COVERAGE_FORMAT, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+        device.queue.writeTexture({ texture: full }, new Uint8Array([255]), {}, [1, 1]);
+        this.full = full.createView();
 
         const downsample = device.createShaderModule({ code: DOWNSAMPLE });
         const downsampleTo = (format: GPUTextureFormat) => device.createRenderPipeline({ layout: 'auto', vertex: { module: downsample }, fragment: { module: downsample, targets: [{ format }] } });
@@ -146,6 +178,7 @@ export class WebGPUBackend implements Backend {
         for (const [id, state] of this.states) {
             if (passes.some((pass) => pass.id === id)) continue;
             state.targets?.forEach((texture) => texture.destroy());
+            state.coverage?.destroy();
             state.uniforms.destroy();
             this.states.delete(id);
         }
@@ -154,7 +187,7 @@ export class WebGPUBackend implements Backend {
             let state = this.states.get(pass.id);
             if (!state) {
                 const uniforms = this.device.createBuffer({ size: MAX_UNIFORMS * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-                state = { pass, attempted: '', diagnostics: [], program: null, done: new Set(), uniformNames: [], uniforms, targets: null, views: null, front: 0 };
+                state = { pass, attempted: '', diagnostics: [], program: null, done: new Set(), uniformNames: [], uniforms, targets: null, views: null, coverage: null, front: 0 };
                 this.states.set(pass.id, state);
                 this.allocate(state);
             }
@@ -166,11 +199,13 @@ export class WebGPUBackend implements Backend {
         await Promise.all(
             this.order.map(async (state) => {
                 const source = composeWgsl(state.pass, common, this.size);
-                if (source.code === state.attempted) return;
+                // The pipelines of the meshes also have their samples inside
+                const attempt = state.pass.type === 'mesh' ? `${this.samples} ${source.code}` : source.code;
+                if (attempt === state.attempted) return;
                 const uniformNames = (state.pass.uniforms ?? []).map(({ name }) => name);
                 const result = await this.compile(state.pass, source);
                 if (revision !== this.revision) return;
-                state.attempted = source.code;
+                state.attempted = attempt;
                 state.diagnostics = result.diagnostics;
                 if (!result.program) return;
                 Object.assign(state, { program: result.program, uniformNames, done: new Set() });
@@ -286,9 +321,10 @@ export class WebGPUBackend implements Backend {
         const storageLayout = storages.length
             ? this.layout(`storage ${compute} ${storages.length}`, () => storages.map((_, binding) => ({ binding, visibility, buffer: { type: compute ? 'storage' : 'read-only-storage' } })))
             : null;
-        const program = { cubes, layout, storages, storageLayout };
+        const samples = pass.type === 'mesh' && format === PASS_FORMAT ? this.samples : 0;
+        const program = { cubes, layout, storages, storageLayout, samples };
         const pipelineLayout = this.device.createPipelineLayout({ bindGroupLayouts: storageLayout ? [layout, storageLayout] : [layout] });
-        if (!compute) return { ...program, render: await this.createPipeline(pass, module, pipelineLayout, format), compute: [] };
+        if (!compute) return { ...program, render: await this.createPipeline(pass, module, pipelineLayout, format, samples), compute: [] };
         const pipelines = entries.map(async (entry) => ({
             entry,
             pipeline: await this.device.createComputePipelineAsync({ label: `${pass.name} ${entry.name}`, layout: pipelineLayout, compute: { module, entryPoint: entry.name } })
@@ -318,7 +354,7 @@ export class WebGPUBackend implements Backend {
         this.device.queue.submit([encoder.finish()]);
     }
 
-    private createPipeline(pass: Pass, module: GPUShaderModule, layout: GPUPipelineLayout, format: GPUTextureFormat): Promise<GPURenderPipeline> {
+    private createPipeline(pass: Pass, module: GPUShaderModule, layout: GPUPipelineLayout, format: GPUTextureFormat, samples: number): Promise<GPURenderPipeline> {
         const mesh = pass.type === 'mesh';
         return this.device.createRenderPipelineAsync({
             label: pass.name,
@@ -337,7 +373,8 @@ export class WebGPUBackend implements Backend {
                     }]
                     : []
             },
-            fragment: { module, targets: [{ format }] },
+            fragment: { module, targets: [{ format }, ...(samples ? [{ format: COVERAGE_FORMAT }] : [])] },
+            multisample: samples ? { count: samples } : undefined,
             depthStencil: mesh ? { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'less' } : undefined
         });
     }
@@ -389,7 +426,8 @@ export class WebGPUBackend implements Backend {
 
     private allocate(state: PassState) {
         state.targets?.forEach((texture) => texture.destroy());
-        state.targets = state.views = null;
+        state.coverage?.destroy();
+        state.targets = state.views = state.coverage = null;
         if (!this.width || !this.height) return;
         const create = () =>
             this.device.createTexture({
@@ -402,11 +440,34 @@ export class WebGPUBackend implements Backend {
         state.views = [state.targets[0].createView(), state.targets[1].createView()];
     }
 
+    setSamples(samples: number) {
+        this.samples = this.available ? closestSamples(samples, WEBGPU_SAMPLES) : 0;
+    }
+
+    /** Where a mesh leaves its coverage, if its program has smooth edges. */
+    private coverageOf(state: PassState, { samples }: Program): GPUTexture | null {
+        if (samples) return (state.coverage ??= this.device.createTexture({ size: [this.width, this.height], format: COVERAGE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING }));
+        state.coverage?.destroy();
+        return (state.coverage = null);
+    }
+
+    private createSmoothTarget(samples: number): SmoothTarget {
+        const create = (format: GPUTextureFormat, sampleCount: number, usage = 0) =>
+            this.device.createTexture({ label: 'Smooth edges', size: [this.width, this.height], format, sampleCount, usage: GPUTextureUsage.RENDER_ATTACHMENT | usage });
+        return { color: create(PASS_FORMAT, samples), coverage: create(COVERAGE_FORMAT, samples), depth: create(DEPTH_FORMAT, samples), mixed: create(PASS_FORMAT, 1, GPUTextureUsage.TEXTURE_BINDING) };
+    }
+
+    private releaseSmoothTarget() {
+        if (this.smoothTarget) for (const texture of Object.values(this.smoothTarget) as GPUTexture[]) texture.destroy();
+        this.smoothTarget = null;
+    }
+
     resize(width: number, height: number) {
         if (width === this.width && height === this.height) return;
         this.width = width;
         this.height = height;
         this.depth?.destroy();
+        this.releaseSmoothTarget();
         this.depth = this.device.createTexture({ size: [width, height], format: DEPTH_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT });
         this.order.forEach((state) => this.allocate(state));
         this.inspectionTarget?.destroy();
@@ -479,7 +540,7 @@ export class WebGPUBackend implements Backend {
             if (inspected) this.draw(encoder, pass, inspection.program, inspectionTarget.createView(), EMPTY_VALUE);
             if (onlyInspection || !program || !views) continue;
             const back = state.front === 0 ? 1 : 0;
-            if (program.render) this.draw(encoder, pass, program, views[back], 0);
+            if (program.render) this.draw(encoder, pass, program, views[back], 0, this.coverageOf(state, program));
             else this.compute(encoder, state, program, views[back]);
             state.front = back;
         }
@@ -502,12 +563,20 @@ export class WebGPUBackend implements Backend {
         encoded.end();
     }
 
-    private draw(encoder: GPUCommandEncoder, pass: Pass, program: Program, view: GPUTextureView, clear: number) {
+    /** With somewhere to leave its coverage, the edges of a mesh are smooth. */
+    private draw(encoder: GPUCommandEncoder, pass: Pass, program: Program, view: GPUTextureView, clear: number, coverage: GPUTexture | null = null) {
         const mesh = pass.type === 'mesh' ? this.mesh(pass.model ?? 'torus') : null;
+        const smooth = coverage && (this.smoothTarget ??= this.createSmoothTarget(program.samples));
+        const clearValue = [clear, clear, clear, clear];
         const encoded = encoder.beginRenderPass({
             label: pass.name,
-            colorAttachments: [{ view, clearValue: [clear, clear, clear, clear], loadOp: 'clear', storeOp: 'store' }],
-            depthStencilAttachment: mesh ? { view: this.depth!.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' } : undefined
+            colorAttachments: smooth
+                ? [
+                    { view: smooth.color.createView(), resolveTarget: smooth.mixed.createView(), clearValue, loadOp: 'clear', storeOp: 'discard' },
+                    { view: smooth.coverage.createView(), resolveTarget: coverage.createView(), clearValue, loadOp: 'clear', storeOp: 'discard' }
+                ]
+                : [{ view, clearValue, loadOp: 'clear', storeOp: 'store' }],
+            depthStencilAttachment: mesh ? { view: (smooth ? smooth.depth : this.depth!).createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' } : undefined
         });
         encoded.setPipeline(program.render!);
         this.bind(encoded, pass, program);
@@ -519,6 +588,19 @@ export class WebGPUBackend implements Backend {
             encoded.draw(3);
         }
         encoded.end();
+        if (!smooth) return;
+
+        const finish = encoder.beginRenderPass({ colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store' }] });
+        finish.setPipeline(this.finishPipeline);
+        finish.setBindGroup(0, this.device.createBindGroup({
+            layout: this.finishPipeline.getBindGroupLayout(0),
+            entries: [
+                { binding: 0, resource: smooth.mixed.createView() },
+                { binding: 1, resource: coverage.createView() }
+            ]
+        }));
+        finish.draw(3);
+        finish.end();
     }
 
     private bind(encoder: GPURenderPassEncoder | GPUComputePassEncoder, pass: Pass, { cubes, layout, storages, storageLayout }: Program, screen?: GPUTextureView) {
@@ -553,7 +635,8 @@ export class WebGPUBackend implements Backend {
     present(passId: string) {
         this.presentWith(this.presentPipeline, [
             { binding: 0, resource: this.finished(passId) ?? this.empty },
-            { binding: 1, resource: this.samplers[1] }
+            { binding: 1, resource: this.samplers[1] },
+            { binding: 2, resource: this.states.get(passId)?.coverage?.createView() ?? this.full }
         ]);
     }
 

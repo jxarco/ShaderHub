@@ -1,4 +1,5 @@
 import { hasMesh, isDrawable, outputPass, WEBCAM, type Channel, type Language, type Project } from '@/format/project';
+import { DEFAULT_SAMPLES } from './antialiasing';
 import { resolveProject } from './declared';
 import { Inputs } from './inputs';
 import { createInspection, type InspectMode, type InspectTarget, type ValueType } from './inspect';
@@ -45,6 +46,10 @@ export interface EngineOptions {
     ignoreWheel?: boolean;
     /** Where to find the image of a texture channel. */
     textureUrl?: TextureUrl;
+    /** How many times to draw each pixel of a mesh, for smooth edges. The device may do fewer. */
+    samples?: number;
+    /** How much of the resolution of the screen to use, from 0 to 1. */
+    resolution?: number;
 }
 
 const MAX_PIXEL_RATIO = 2;
@@ -66,7 +71,8 @@ export class Engine {
     static async create(canvas: HTMLCanvasElement, language: Language, events: EngineEvents = {}, options: EngineOptions = {}): Promise<Engine> {
         const lost = (reason: string) => events.onLost?.(reason);
         const textureUrl = options.textureUrl ?? ((asset: string) => asset);
-        const backend = language === 'wgsl' ? await WebGPUBackend.create(canvas, lost, textureUrl) : WebGLBackend.create(canvas, lost, textureUrl);
+        const { samples = DEFAULT_SAMPLES } = options;
+        const backend = language === 'wgsl' ? await WebGPUBackend.create(canvas, lost, textureUrl, samples) : WebGLBackend.create(canvas, lost, textureUrl, samples);
         return new Engine(canvas, backend, events, options);
     }
 
@@ -108,7 +114,7 @@ export class Engine {
         private readonly canvas: HTMLCanvasElement,
         private readonly backend: Backend,
         private readonly events: EngineEvents,
-        private readonly options: EngineOptions
+        private options: EngineOptions
     ) {
         this.inputs = new Inputs(options.textureUrl ?? ((asset) => asset));
         this.inputs.subscribe(() => (this.dirty = 'all'));
@@ -209,6 +215,15 @@ export class Engine {
                 this.probeStale = true;
             })
             .finally(() => (this.reading = false));
+    }
+
+    /** Changes how it draws without starting again. Smooth edges need setProject after this. */
+    adjust({ samples = DEFAULT_SAMPLES, resolution = 1 }: Pick<EngineOptions, 'samples' | 'resolution'>) {
+        if (samples !== this.options.samples) this.backend.setSamples(samples);
+        const resized = resolution !== this.options.resolution;
+        this.options = { ...this.options, samples, resolution };
+        if (resized) this.resize();
+        this.dirty = 'all';
     }
 
     setPaused(paused: boolean) {
@@ -317,7 +332,7 @@ export class Engine {
     };
 
     private resize() {
-        const ratio = Math.min(devicePixelRatio, MAX_PIXEL_RATIO);
+        const ratio = Math.min(devicePixelRatio, MAX_PIXEL_RATIO) * (this.options.resolution ?? 1);
         const width = Math.round(this.canvas.clientWidth * ratio);
         const height = Math.round(this.canvas.clientHeight * ratio);
         if (!width || !height) return;

@@ -54,6 +54,8 @@ export interface Backend {
     /** Takes the uniforms of a project without compiling anything. */
     setValues(project: Project): void;
     resize(width: number, height: number): void;
+    /** How many times to draw each pixel of a mesh from now on. It may need the project again. */
+    setSamples(samples: number): void;
     /** What an input shows from now on: the keyboard, a sound or a video. */
     setInput(key: string, frame: InputFrame): void;
     /** Clears every pass texture, and the memory of the compute passes. */

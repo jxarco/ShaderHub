@@ -112,9 +112,14 @@ const MESH_MAIN = `@vertex fn vertexMain_(v : VertexInput) -> Varyings {
     o.position.y = -o.position.y;
     return o;
 }
-@fragment fn fragmentMain_(v : Varyings) -> @location(0) vec4f {
+// The second output says that the model is there, whatever alpha the code gives
+struct Drawn_ {
+    @location(0) color : vec4f,
+    @location(1) coverage : f32,
+}
+@fragment fn fragmentMain_(v : Varyings) -> Drawn_ {
     readUniforms_();
-    return mainFragment(v);
+    return Drawn_(mainFragment(v), 1.0);
 }`;
 
 const COMPUTE_MAIN = `@compute @workgroup_size(16, 16) fn ${MAIN}(@builtin(global_invocation_id) id : vec3u) {
@@ -144,7 +149,7 @@ const INSPECT_FULLSCREEN = `${FULLSCREEN_VERTEX}@fragment fn fragmentMain_(v : F
     return inspected_;
 }`;
 
-const INSPECT_FRAGMENT = `${MESH_MAIN.slice(0, MESH_MAIN.indexOf('@fragment'))}@fragment fn fragmentMain_(v : Varyings) -> @location(0) vec4f {
+const INSPECT_FRAGMENT = `${MESH_MAIN.slice(0, MESH_MAIN.indexOf('// The second output'))}@fragment fn fragmentMain_(v : Varyings) -> @location(0) vec4f {
     readUniforms_();
     _ = mainFragment(v);
     if (!recorded_) { discard; }
@@ -260,8 +265,25 @@ struct Varyings {
     return textureSampleLevel(source, linear, v.uv, 0.0);
 }`;
 
+/**
+ * Ends the smooth edges of a mesh. There, its color comes mixed with the empty space around it, and this takes that out.
+ * The alpha keeps it, so mixing with a background gives a clean edge.
+ */
+export const FINISH_MESH = `@group(0) @binding(0) var color : texture_2d<f32>;
+@group(0) @binding(1) var coverage : texture_2d<f32>;
+@vertex fn vertexMain(@builtin(vertex_index) index : u32) -> @builtin(position) vec4f {
+    return vec4f(f32((index << 1u) & 2u) * 2.0 - 1.0, 1.0 - f32(index & 2u) * 2.0, 0.0, 1.0);
+}
+@fragment fn fragmentMain(@builtin(position) position : vec4f) -> @location(0) vec4f {
+    let pixel = vec2i(position.xy);
+    let mixed = textureLoad(color, pixel, 0);
+    return vec4f(mixed.rgb / max(textureLoad(coverage, pixel, 0).r, 0.001), mixed.a);
+}`;
+
+/** Nothing shows through the canvas, so the edges of a mesh are mixed with black. */
 export const PRESENT = `@group(0) @binding(0) var source : texture_2d<f32>;
 @group(0) @binding(1) var linear : sampler;
+@group(0) @binding(2) var coverage : texture_2d<f32>;
 struct Varyings {
     @builtin(position) position : vec4f,
     @location(0) uv : vec2f,
@@ -271,7 +293,7 @@ struct Varyings {
     return Varyings(vec4f(p * 2.0 - 1.0, 0.0, 1.0), p);
 }
 @fragment fn fragmentMain(v : Varyings) -> @location(0) vec4f {
-    return vec4f(textureSampleLevel(source, linear, v.uv, 0.0).rgb, 1.0);
+    return vec4f(textureSampleLevel(source, linear, v.uv, 0.0).rgb * textureSampleLevel(coverage, linear, v.uv, 0.0).r, 1.0);
 }`;
 
 /** Matches INSPECT_MODES. Pixels with nothing recorded get a checkerboard, so they do not look like a 0. */

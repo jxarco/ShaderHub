@@ -121,6 +121,28 @@ const int STEPS = 32;
             )
         },
         {
+            id: 'settings',
+            title: 'Settings',
+            Body: () => (
+                <>
+                    <p>
+                        In the menu of the theme, at the top right of every page. They stay in this browser, with or without an account, and your shader changes while you choose.
+                    </p>
+                    <List>
+                        <li>
+                            <Term>Antialiasing.</Term> Smooth edges for the models of Mesh passes: off, 2×, 4× or 8×. WebGPU only has 4×, so in WGSL the other numbers are 4× too. In GLSL, it depends on the device.
+                        </li>
+                        <li>
+                            <Term>Resolution.</Term> How many pixels shaders draw. Fewer of them is what helps a slow device the most, and <C>iResolution</C> changes with it.
+                        </li>
+                        <li>
+                            <Term>Previews in cards.</Term> Whether a card runs its shader when the mouse is over it.
+                        </li>
+                    </List>
+                </>
+            )
+        },
+        {
             id: 'importing',
             title: 'Importing',
             soon: true,

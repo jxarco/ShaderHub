@@ -2,6 +2,7 @@ import { Play } from 'lucide-react';
 import { useEffect, useRef, useState, type Ref } from 'react';
 import { Button } from '@/components/ui/button';
 import { imageUrl } from '@/data/images';
+import { getSettings, useSettings } from '@/data/settings';
 import { Engine, type EngineStats } from '@/engine/engine';
 import type { InspectMode, InspectTarget } from '@/engine/inspect';
 import type { Diagnostic } from '@/engine/types';
@@ -38,6 +39,7 @@ export function ShaderCanvas({ ref, project, label, className, inPage = false, i
     const [mode, setMode] = useState<InspectMode>('direct');
     const { outcome, probe, pinned, setProbe, handlers } = useInspection(engine, project, inspecting ? inspectTarget : null, mode);
     const { language } = project;
+    const { antialiasing, resolution } = useSettings();
     const blocked = useBlocked(engine);
 
     const events = useRef({ onEngine, onStats, onFrame });
@@ -63,7 +65,7 @@ export function ShaderCanvas({ ref, project, label, className, inPage = false, i
                 onLost: setProblem,
                 onProbe: setProbe
             },
-            { ignoreWheel: inPage, textureUrl: imageUrl }
+            { ignoreWheel: inPage, textureUrl: imageUrl, samples: getSettings().antialiasing, resolution: getSettings().resolution }
         ).then(
             (created) => {
                 if (cancelled) return created.dispose();
@@ -85,6 +87,8 @@ export function ShaderCanvas({ ref, project, label, className, inPage = false, i
         };
     }, [language, label, inPage, setProbe]);
 
+    useEffect(() => engine?.adjust({ samples: antialiasing, resolution }), [engine, antialiasing, resolution]);
+
     // The first compile is immediate. Later ones wait for a pause in typing
     const compiled = useRef<Engine | null>(null);
     useEffect(() => {
@@ -100,7 +104,7 @@ export function ShaderCanvas({ ref, project, label, className, inPage = false, i
             stale = true;
             clearTimeout(timer);
         };
-    }, [engine, project, onDiagnostics]);
+    }, [engine, project, onDiagnostics, antialiasing]);
 
     // Moving a control should not wait for the compiler
     useEffect(() => engine?.setValues(project), [engine, project]);

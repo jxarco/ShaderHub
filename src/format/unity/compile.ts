@@ -595,7 +595,12 @@ class GraphCompiler {
         }
         const glows = blocks.emission && !/^(SRGBToLinear\()?float3\((0, 0, 0|0\.0, 0\.0, 0\.0)\)\)?$/.test(blocks.emission);
         const total = glows ? `${final} + ${result('emission', blocks.emission!)}` : final;
-        if (this.mixed) lines.push(`    return float4(${total}, ${surface.transparent ? alpha : '1.0'});`);
+        if (this.mixed && surface.transparent && surface.blending === 1) {
+            // The color comes multiplied by its alpha, and the edges of the model need it without it
+            const opacity = `max(${alpha}, 0.001)`;
+            lines.push(`    return float4((${total}) / ${opacity}, ${opacity});`);
+        } else if (this.mixed && surface.transparent && surface.blending === 3) lines.push(`    return float4(${total}, sign(saturate(${alpha})));`);
+        else if (this.mixed) lines.push(`    return float4(${total}, ${surface.transparent ? alpha : '1.0'});`);
         else lines.push(`    return float4(LinearToSRGB(${total}), 1.0);`);
         if (this.scene && surface.kind !== 'fullscreen') scope.lines.unshift('    // What is behind something of the scene cannot be seen', `    clip(SceneEyeDepth(${this.need(scope, 'screen')}.xy / screen.w) + ${this.need(scope, 'viewPosition')}.z);`);
 

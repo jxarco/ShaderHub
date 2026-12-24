@@ -82,7 +82,7 @@ src/
 - [x] Mipmaps, y filtro y wrap por canal en GLSL (en WGSL se elige el sampler en el código)
 - [ ] Probar el modo de compatibilidad de WebGPU en un equipo sin `core` (escrito, sin probar)
 - [x] Backend WebGL2, con el mismo resultado que WebGPU en todas las plantillas, menos la de compute
-- [ ] Antialiasing en los pases Mesh
+- [x] Antialiasing en los pases Mesh: 4 muestras por píxel, y el color del borde sale limpio para ponerlo sobre cualquier fondo. Se cambia en los ajustes
 - [x] Aviso claro cuando algo no está disponible en WebGL
 - [ ] Probar en Safari, en Firefox y en un móvil de verdad: hasta ahora solo en Chrome
 
@@ -109,6 +109,8 @@ src/
 - [x] Plantillas de compute, sonido, webcam, teclado y cubemap
 - [x] Sitio reservado en New shader, bloqueado: modelos 3D e imágenes propias
 - [x] Pausa, reinicio, pantalla completa y FPS
+- [x] Ajustes en el menú del tema, guardados en el navegador: antialiasing, resolución y previews de las tarjetas
+- [ ] Ajuste para poner el código a la izquierda y la preview a la derecha (D9)
 - [x] Ver un pase concreto
 - [ ] Exportar a GIF, PNG y WebM
 - [ ] Explicar líneas con IA: hoy la clave de la API vive en `localStorage`; repensarlo o quitarlo
@@ -186,7 +188,7 @@ Hecho desde cero en `src/format/unity/`, sin reutilizar el código de `unity-to-
 - [x] Cuatro ejemplos en el diálogo (holograma, vértices, postprocesado y *Ripple*), de repos con licencia MIT y con su autor
 - [x] Los postprocesados leen la escena de prueba en `_MainTex`, como la cámara en Unity
 - [x] Probado con 2.355 grafos públicos distintos: todos compilan en Chrome, en WebGPU y en WebGL
-- [ ] Repetir esa prueba: después cambiaron la lectura de `_MainTex` y el motor
+- [ ] Repetir esa prueba: después cambiaron la lectura de `_MainTex`, el motor y las mezclas premultiplicada y multiplicada
 - [ ] Comparar algunos con Unity delante: solo se han revisado a ojo, sin captura de referencia
 - [ ] Texturas 3D y arrays de verdad (ahora ruido, y la primera capa)
 - [ ] Cubemaps de verdad: el motor ya los tiene, pero el importador sigue pintando un cielo

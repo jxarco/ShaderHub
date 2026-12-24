@@ -70,8 +70,10 @@ const MESH: Sources = {
     let light  = normalize(vec3f(0.6, 0.8, 0.5));
     let view   = normalize(iScene.cameraPos - in.worldPos);
 
-    // Candy stripes, twisted around the surface
-    let stripes = step(0.5, fract(uv.x * 12.0 + uv.y * 2.0));
+    // Candy stripes, twisted around the surface. fwidth is the size of a pixel, for a smooth edge
+    let across  = uv.x * 12.0 + uv.y * 2.0;
+    let pixel   = fwidth(across);
+    let stripes = smoothstep(-pixel, pixel, 0.25 - abs(fract(across - 0.25) - 0.5));
     let base    = mix(vec3f(1.0, 0.45, 0.12), vec3f(0.1, 0.16, 0.62), stripes);
 
     let diffuse = max(dot(normal, light), 0.0);
@@ -87,8 +89,10 @@ const MESH: Sources = {
     vec3 light  = normalize(vec3(0.6, 0.8, 0.5));
     vec3 view   = normalize(iScene.cameraPos - i.worldPos);
 
-    // Candy stripes, twisted around the surface
-    float stripes = step(0.5, fract(uv.x * 12.0 + uv.y * 2.0));
+    // Candy stripes, twisted around the surface. fwidth is the size of a pixel, for a smooth edge
+    float across  = uv.x * 12.0 + uv.y * 2.0;
+    float pixel   = fwidth(across);
+    float stripes = smoothstep(-pixel, pixel, 0.25 - abs(fract(across - 0.25) - 0.5));
     vec3  base    = mix(vec3(1.0, 0.45, 0.12), vec3(0.1, 0.16, 0.62), stripes);
 
     float diffuse = max(dot(normal, light), 0.0);
