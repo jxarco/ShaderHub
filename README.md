@@ -104,6 +104,8 @@ uniform int mode;        // 0 {off, wrap, mirror}
 uniform sampler2D photo; // https://example.com/photo.png [nearest clamp]
 ```
 
+A `samplerCube`, or a `texture_cube<f32>`, takes the address of a panorama, of a cross or a row with the six faces, of a `.zip` with them, or six addresses in one: `https://example.com/{px,nx,py,ny,pz,nz}.jpg`. [`cubemap.ts`](src/engine/cubemap.ts) turns all of them into the same thing.
+
 [`declarations.ts`](src/format/declarations.ts) reads and writes them, and [`declared.ts`](src/engine/declared.ts) turns them into the uniforms and channels that the engine knows.
 
 ### Textures

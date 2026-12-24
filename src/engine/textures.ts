@@ -1,5 +1,5 @@
 import type { CubemapChannel, TextureChannel } from '@/format/project';
-import { readCubemap } from './cubemap';
+import { loadCubemap } from './cubemap';
 import type { ResolvedPass } from './declared';
 import type { Diagnostic } from './types';
 
@@ -99,7 +99,7 @@ export class TextureLibrary<T> {
 
     private async fetch(picture: Picture): Promise<T | null> {
         const url = await this.urlOf(picture.asset);
-        const bitmaps = picture.kind === 'texture' ? [await loadImage(url)] : await readCubemap(await (await download(url)).arrayBuffer(), picture.flipped === true);
+        const bitmaps = picture.kind === 'texture' ? [await loadImage(url)] : await loadCubemap(url, picture.flipped === true, download);
         const texture = this.closed ? null : picture.kind === 'texture' ? this.uploads.image(bitmaps[0], picture.linear === true) : this.uploads.cubemap(bitmaps);
         for (const bitmap of bitmaps) bitmap.close();
         return texture;

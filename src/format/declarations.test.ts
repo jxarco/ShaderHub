@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveProject } from '@/engine/declared';
 import { composeGlsl } from '@/engine/webgl/source';
 import { composeWgsl } from '@/engine/webgpu/source';
-import { editRange, editValue, readDeclarations, writeDeclaration, type Edit, type ValueDeclaration } from './declarations';
+import { editRange, editValue, readDeclarations, writeDeclaration, writeImage, type Edit, type ValueDeclaration } from './declarations';
 import { emptyChannels, type Language, type Pass, type Project, type Uniform } from './project';
 
 const read = (code: string, language: Language = 'glsl') => readDeclarations(code, language);
@@ -61,6 +61,24 @@ describe('images', () => {
     });
     it('explains what does not work', () => {
         for (const comment of ['', ' // ', ' // a photo', ' // file:///a.png', ' // javascript:alert(1)', ' // https://']) expect(channel(`uniform sampler2D a;${comment}`)).toMatchObject({ kind: 'broken' });
+    });
+});
+
+describe('cubemaps', () => {
+    const channel = (code: string, language: Language = 'glsl') => {
+        const [declaration] = read(code, language);
+        return declaration.kind === 'image' ? declaration.channel : declaration;
+    };
+    it('reads an address in both languages', () => {
+        const sky = { kind: 'cubemap', asset: 'https://example.com/sky.jpg?a=1' };
+        expect(channel('uniform samplerCube a; // https://example.com/sky.jpg?a=1 the sky')).toEqual(sky);
+        expect(channel('var a : texture_cube < f32 >; //https://example.com/sky.jpg?a=1', 'wgsl')).toEqual(sky);
+        expect(channel('uniform samplerCube a; // https://example.com/{px,nx,py,ny,pz,nz}.png')).toEqual({ kind: 'cubemap', asset: 'https://example.com/{px,nx,py,ny,pz,nz}.png' });
+        expect(channel(writeImage('a', 'https://example.com/sky.jpg?a=1', 'wgsl', 'cubemap'), 'wgsl')).toEqual(sky);
+    });
+    it('explains what does not work', () => {
+        for (const comment of ['', ' // ', ' // webcam', ' // noise', ' // https://']) expect(channel(`uniform samplerCube a;${comment}`)).toMatchObject({ kind: 'broken' });
+        expect(channel('uniform samplerCube a; // https://example.com/sky.HDR?x')).toMatchObject({ problem: expect.stringMatching(/^\.hdr images do not work yet/) });
     });
 });
 
@@ -131,6 +149,13 @@ describe('in a project', () => {
         const { code } = composeWgsl(main, undefined);
         expect(code).toContain('textureLoad(iChannel4, vec2i(n), 0)');
         expect(code).toContain('n = i32(uniforms_[0].x); on = uniforms_[1].x > 0.5;');
+    });
+
+    it('gives cubemaps their own type', () => {
+        const [glsl] = resolveProject(project('glsl', pass('image', 'uniform samplerCube sky; // https://example.com/a.jpg'))).project.passes;
+        expect(composeGlsl(glsl, undefined).fragment.code).toMatch(/uniform samplerCube iChannel4;[^]*#define sky iChannel4/);
+        const [wgsl] = resolveProject(project('wgsl', pass('image', 'var sky : texture_cube<f32>; // https://example.com/a.jpg'))).project.passes;
+        expect(composeWgsl(wgsl, undefined)).toMatchObject({ code: expect.stringMatching(/iChannel4 : texture_cube<f32>/), cubes: expect.arrayContaining([true]) });
     });
 
     it('reports each mistake once, where it is', () => {

@@ -1,8 +1,9 @@
 import { StateField, type EditorState, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
 import { imageUrl } from '@/data/images';
+import { faceAddresses } from '@/engine/cubemap';
 import { editValue, readDeclarations, type ValueDeclaration } from '@/format/declarations';
-import type { Language, TextureChannel } from '@/format/project';
+import type { Channel, Language } from '@/format/project';
 import { fromHex, toHex } from '@/lib/color';
 
 /** A control next to each uniform that the code declares, which writes its value in the code. */
@@ -121,12 +122,20 @@ class ImageWidget extends WidgetType {
     }
 }
 
+/** An image to recognize it by. Of six faces, the front. */
+function pictureOf(channel: NonNullable<Channel>): string | null {
+    if (channel.kind === 'texture') return channel.asset;
+    if (channel.kind !== 'cubemap' || /\.zip([?#]|$)/i.test(channel.asset)) return null;
+    return faceAddresses(channel.asset)?.[4] ?? channel.asset;
+}
+
 function decorate(state: EditorState, language: Language): DecorationSet {
     return Decoration.set(
         readDeclarations(state.doc.toString(), language).flatMap((declaration) => {
             if (declaration.kind === 'broken') return [];
-            if (declaration.kind === 'image' && declaration.channel.kind !== 'texture') return [];
-            const widget = declaration.kind === 'value' ? new ValueWidget(declaration, language) : new ImageWidget((declaration.channel as TextureChannel).asset);
+            const picture = declaration.kind === 'image' ? pictureOf(declaration.channel) : null;
+            if (declaration.kind === 'image' && !picture) return [];
+            const widget = declaration.kind === 'value' ? new ValueWidget(declaration, language) : new ImageWidget(picture!);
             return [Decoration.widget({ widget, side: 1 }).range(declaration.end)];
         })
     );

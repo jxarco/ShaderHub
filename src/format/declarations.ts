@@ -7,8 +7,10 @@ import { BUILTIN_IMAGES, builtinAsset, isUniformName, MICROPHONE, UNIFORM_SIZES,
  *     uniform int mode;        // 0 {off, wrap, mirror}
  *     uniform vec3 tint;       // 1.0, 0.5, 0.2 color
  *     uniform sampler2D photo; // https://example.com/photo.png [nearest repeat]
+ *     uniform samplerCube sky; // https://example.com/panorama.jpg
  *
- * In WGSL they are "var<uniform> speed : f32;" and "var photo : texture_2d<f32>;", with the same comments.
+ * In WGSL they are "var<uniform> speed : f32;", "var photo : texture_2d<f32>;" and "var sky : texture_cube<f32>;",
+ * with the same comments.
  */
 
 interface Place {
@@ -50,17 +52,17 @@ export interface BrokenDeclaration extends Place {
 
 export type Declaration = ValueDeclaration | ImageDeclaration | BrokenDeclaration;
 
-const TYPES: Record<Language, Record<string, UniformType | 'image'>> = {
-    glsl: { float: 'float', int: 'int', bool: 'bool', vec2: 'vec2', vec3: 'vec3', vec4: 'vec4', sampler2D: 'image' },
+const TYPES: Record<Language, Record<string, UniformType | 'image' | 'cubemap'>> = {
+    glsl: { float: 'float', int: 'int', bool: 'bool', vec2: 'vec2', vec3: 'vec3', vec4: 'vec4', sampler2D: 'image', samplerCube: 'cubemap' },
     wgsl: {
         f32: 'float', i32: 'int', bool: 'bool', vec2f: 'vec2', vec3f: 'vec3', vec4f: 'vec4',
-        'vec2<f32>': 'vec2', 'vec3<f32>': 'vec3', 'vec4<f32>': 'vec4', 'texture_2d<f32>': 'image'
+        'vec2<f32>': 'vec2', 'vec3<f32>': 'vec3', 'vec4<f32>': 'vec4', 'texture_2d<f32>': 'image', 'texture_cube<f32>': 'cubemap'
     }
 };
 /** What a declaration looks like in each language, up to its semicolon. */
 const PATTERNS: Record<Language, RegExp> = {
     glsl: /^[ \t]*uniform\s+(?:(?:lowp|mediump|highp)\s+)?(?<type>\w+)\s+(?<name>\w+)\s*(?:=\s*(?<initial>[^;]+))?;/,
-    wgsl: /^[ \t]*var\s*(?:<\s*uniform\s*>\s*)?(?<name>\w+)\s*:\s*(?<type>texture_2d\s*<\s*f32\s*>|(?<=<\s*uniform\s*>\s*\w+\s*:\s*)[\w<>\s]+?)\s*;/
+    wgsl: /^[ \t]*var\s*(?:<\s*uniform\s*>\s*)?(?<name>\w+)\s*:\s*(?<type>texture_(?:2d|cube)\s*<\s*f32\s*>|(?<=<\s*uniform\s*>\s*\w+\s*:\s*)[\w<>\s]+?)\s*;/
 };
 
 const NUMBER = String.raw`[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?f?`;
@@ -85,6 +87,8 @@ function rangeFor(type: UniformType, value: number[], labels?: string[]): [numbe
 const VIDEO = /\.(mp4|webm|ogv|mov)$/i;
 const SOUND = /\.(mp3|ogg|oga|wav|m4a|aac|flac|opus)$/i;
 
+const ADDRESS = /^(https?:\/\/[^\s/]+|data:image\/)/i;
+
 /** Says what to read: an address, or the name of something that has none. The options can go in any order. */
 function readImage(source: string): NonNullable<Channel> | string {
     const [, address = '', options = ''] = /^\s*(\S*)(?:\s*\[([^\]]*)\])?/.exec(source) ?? [];
@@ -94,7 +98,7 @@ function readImage(source: string): NonNullable<Channel> | string {
     if (address === WEBCAM) return { kind: 'video', asset: WEBCAM, filter: 'linear', wrap: 'clamp' };
     const asset = Object.hasOwn(BUILTIN_IMAGES, address) ? builtinAsset(address as keyof typeof BUILTIN_IMAGES) : address;
     if (!asset) return 'Write where the image is after the declaration, such as // https://example.com/photo.png';
-    if (asset === address && !/^(https?:\/\/[^\s/]+|data:image\/)/i.test(address)) return `"${address}" is not an address. It has to start with https://`;
+    if (asset === address && !ADDRESS.test(address)) return `"${address}" is not an address. It has to start with https://`;
     const path = address.replace(/[?#].*$/, '');
     if (SOUND.test(path)) return { kind: 'sound', asset };
     return {
@@ -104,6 +108,15 @@ function readImage(source: string): NonNullable<Channel> | string {
         filter: words.includes('nearest') ? 'nearest' : words.includes('linear') && !words.includes('mipmap') ? 'linear' : 'mipmap',
         wrap: words.includes('clamp') ? 'clamp' : 'repeat'
     };
+}
+
+function readCubemap(source: string): NonNullable<Channel> | string {
+    const [asset] = /\S*/.exec(source.trimStart())!;
+    if (!asset) return 'Write where the cubemap is after the declaration, such as // https://example.com/panorama.jpg';
+    if (!ADDRESS.test(asset)) return `"${asset}" is not an address. It has to start with https://`;
+    const [, extension] = /\.(hdr|exr)$/i.exec(asset.replace(/[?#].*$/, '')) ?? [];
+    if (extension) return `.${extension.toLowerCase()} images do not work yet. Use the same one as .jpg or .png`;
+    return { kind: 'cubemap', asset };
 }
 
 /** Every declaration of a code, in order. The ones inside of a comment do not count. */
@@ -146,8 +159,8 @@ function readLine(match: RegExpExecArray, text: string, start: number, line: num
     const at = slashes === -1 ? end : slashes + 2;
     const comment = slashes === -1 ? '' : text.slice(at);
 
-    if (type === 'image') {
-        const read = readImage(comment);
+    if (type === 'image' || type === 'cubemap') {
+        const read = type === 'image' ? readImage(comment) : readCubemap(comment);
         if (typeof read === 'string') return [{ ...place, kind: 'broken', problem: read }];
         return [{ ...place, kind: 'image', channel: read }];
     }
@@ -264,4 +277,9 @@ export function writeDeclaration(uniform: Uniform, language: Language): string {
     return `${code} // ${value.map((number) => writeNumber(number, uniform)).join(', ')}${range}${type === 'color' ? ' color' : ''}`;
 }
 
-export const writeImage = (name: string, source: string, language: Language) => `${language === 'glsl' ? `uniform sampler2D ${name};` : `var ${name} : texture_2d<f32>;`} // ${source}`;
+const PICTURES: Record<Language, Record<'image' | 'cubemap', string>> = {
+    glsl: { image: 'sampler2D', cubemap: 'samplerCube' },
+    wgsl: { image: 'texture_2d<f32>', cubemap: 'texture_cube<f32>' }
+};
+export const writeImage = (name: string, source: string, language: Language, kind: 'image' | 'cubemap' = 'image') =>
+    `${language === 'glsl' ? `uniform ${PICTURES.glsl[kind]} ${name};` : `var ${name} : ${PICTURES.wgsl[kind]};`} // ${source}`;

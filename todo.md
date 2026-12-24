@@ -90,7 +90,9 @@ src/
 - [x] Texturas de la v1, y unas básicas propias: colores planos, rejilla, ruido, degradado y normal plana
 - [ ] Imágenes propias. Ya se guardan en el navegador (IndexedDB) al importar de Unity; falta el botón para subirlas en *Channels*
 - [x] Cubemaps, con mipmaps
-- [ ] Cubemaps a partir de una panorámica o de una URL
+- [x] Cubemaps por URL, declarados en el código: panorámica, cruz, tira, seis imágenes o `.zip`
+- [ ] Más adelante: soportar HDR. Panorámicas `.hdr` (y quizá `.exr`) con su luz de verdad, en 16 bits, para que los reflejos brillen
+- [ ] Panorámicas desde el ordenador: va con el botón de subir imágenes propias
 - [x] Sonido y vídeo, con play, rebobinar y silenciar. También micrófono, webcam y URLs, con un aviso claro si el navegador los bloquea
 - [ ] Probar el micrófono con uno de verdad (la webcam ya está probada)
 - [x] Teclado y sus utilidades, en WGSL y GLSL

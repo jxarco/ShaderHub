@@ -98,6 +98,7 @@ export function Uniforms({ pass, common, language, engine, onChange, onEdit, onR
                                 </DropdownMenuItem>
                             ))}
                             <DropdownMenuItem onSelect={() => declare(writeImage(freeName('iImage', allCode), 'https://', language), 'https://')}>Image from an address</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => declare(writeImage(freeName('iSky', allCode), 'https://', language, 'cubemap'), 'https://')}>Cubemap from an address</DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 )}

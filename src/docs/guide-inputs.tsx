@@ -256,6 +256,32 @@ vec3 blurred = textureLod(iChannel0, reflect(ray, normal), 5.0).rgb;`
                 }}
             </Code>
             <p>Its small mipmaps are blurred, which is an easy way to get a rough surface. The Cubemap template has a sky and a model that reflects it.</p>
+            <p>
+                The library has some in the list of a channel. You can also declare one from any address, like an image. In the panel, it is <Term>Add</Term>, <Term>Cubemap from an address</Term>.
+            </p>
+            <Code>
+                {{
+                    wgsl: `var sky : texture_cube<f32>; // https://example.com/panorama.jpg`,
+                    glsl: `uniform samplerCube sky; // https://example.com/panorama.jpg`
+                }}
+            </Code>
+            <Table
+                head={['What it can be', 'How it is known']}
+                rows={[
+                    ['A panorama', 'Twice as wide as high'],
+                    ['Six faces in a cross', '4 by 3, or 3 by 4'],
+                    ['Six faces in a row or a column', 'Right, left, top, bottom, front and back'],
+                    ['Six images', <C>{'https://example.com/{px,nx,py,ny,pz,nz}.jpg'}</C>],
+                    [<>A <C>.zip</C></>, <>With <C>px</C>, <C>nx</C>, <C>py</C>, <C>ny</C>, <C>pz</C> and <C>nz</C> as images</>]
+                ]}
+            />
+            <List>
+                <li>The names between braces can be any six, always in that order: right, left, top, bottom, front and back.</li>
+                <li>The middle of the panorama, or the front face, is where the camera looks at first: towards -z.</li>
+                <li>
+                    HDR files, such as <C>.hdr</C> and <C>.exr</C>, do not work yet.
+                </li>
+            </List>
             <Note>Shaders from the first version see their cubemaps upside down, because that is how they were written.</Note>
         </>
     );
