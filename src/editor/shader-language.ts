@@ -1,4 +1,4 @@
-import { completeAnyWord, completeFromList, type Completion } from '@codemirror/autocomplete';
+import { completeAnyWord, completeFromList, type Completion, type CompletionSource } from '@codemirror/autocomplete';
 import { HighlightStyle, LanguageSupport, StreamLanguage, syntaxHighlighting, type StringStream } from '@codemirror/language';
 import { tags } from '@lezer/highlight';
 import type { Language } from '@/format/project';
@@ -50,6 +50,12 @@ const highlighting = syntaxHighlighting(
     ])
 );
 
+/** Comments are for people, and for addresses: nothing to suggest there. */
+const inCode =
+    (source: CompletionSource): CompletionSource =>
+    (context) =>
+        context.state.sliceDoc(context.state.doc.lineAt(context.pos).from, context.pos).includes('//') ? null : source(context);
+
 function createSupport(language: Language) {
     const parser = createParser(language);
     const { keywords, types, functions } = VOCABULARY[language];
@@ -61,8 +67,8 @@ function createSupport(language: Language) {
     ];
     return new LanguageSupport(parser, [
         highlighting,
-        parser.data.of({ autocomplete: completeFromList(options) }),
-        parser.data.of({ autocomplete: completeAnyWord })
+        parser.data.of({ autocomplete: inCode(completeFromList(options)) }),
+        parser.data.of({ autocomplete: inCode(completeAnyWord) })
     ]);
 }
 

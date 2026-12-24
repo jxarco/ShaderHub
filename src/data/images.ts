@@ -122,6 +122,7 @@ const urls = new Map<string, Promise<string>>();
 
 /** Where to read an image from. */
 export function imageUrl(asset: string): string | Promise<string> {
+    if (/^(https?:|data:)/i.test(asset)) return asset;
     if (!asset.startsWith(LOCAL) && !asset.startsWith(BUILTIN)) return fileDataUrl(asset);
     let url = urls.get(asset);
     if (!url) {

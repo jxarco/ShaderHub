@@ -1,5 +1,6 @@
 import { MAX_CHANNELS, type Pass, type UniformType } from '@/format/project';
 import { compose, declaresVaryings, type ComposedSource, type SourcePart } from '../compose';
+import type { ResolvedPass } from '../declared';
 import { EMPTY_VALUE, recorder, valueTypes, type InspectionCode, type InspectionRequest } from '../inspect';
 
 const HEADER = `#version 300 es
@@ -32,8 +33,8 @@ uniform MouseData iMouse;
 uniform SceneData iScene;
 ${Array.from({ length: MAX_CHANNELS }, (_, i) => `uniform sampler2D iChannel${i};`).join('\n')}`;
 
-const UNIFORM_TYPES: Record<UniformType, string> = { float: 'float', vec2: 'vec2', vec3: 'vec3', vec4: 'vec4', color: 'vec3' };
-const customUniforms = ({ uniforms = [] }: Pass) => uniforms.map(({ name, type }) => `uniform ${UNIFORM_TYPES[type]} ${name};`).join('\n');
+const UNIFORM_TYPES: Record<UniformType, string> = { float: 'float', int: 'int', bool: 'bool', vec2: 'vec2', vec3: 'vec3', vec4: 'vec4', color: 'vec3' };
+const customUniforms = ({ uniforms = [], aliases = '' }: ResolvedPass) => [...uniforms.map(({ name, type }) => `uniform ${UNIFORM_TYPES[type]} ${name};`), aliases].join('\n');
 
 const VERTEX_INPUT = `struct VertexInput {
     vec3 position;

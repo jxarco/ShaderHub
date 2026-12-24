@@ -128,7 +128,7 @@ export class WebGPUBackend implements Backend {
         this.inspectionOptions = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     }
 
-    async setProject(project: Project): Promise<Diagnostic[]> {
+    async setProject(project: Project, onCompiled: () => void): Promise<Diagnostic[]> {
         const revision = ++this.revision;
         const common = project.passes.find((pass) => pass.type === 'common');
         const passes = project.passes.filter(isDrawable);
@@ -165,6 +165,7 @@ export class WebGPUBackend implements Backend {
                 if (result.pipeline) Object.assign(state, { pipeline: result.pipeline, uniformNames });
             })
         );
+        onCompiled();
         const missing = await loading;
         return dedupe([...this.order.flatMap((state) => state.diagnostics), ...missing]);
     }

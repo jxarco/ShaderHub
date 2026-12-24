@@ -70,7 +70,7 @@ src/
 - [x] Pases Image, Buffer (con feedback) y Common
 - [ ] Pase Compute
 - [x] Uniforms por defecto: `iTime`, `iTimeDelta`, `iFrame`, `iRefreshRate`, `iResolution`, `iDate`, `iMouse`
-- [x] Uniforms propios: números, vectores y color, con rango
+- [x] Uniforms propios: números, enteros con opciones, interruptores, vectores y color, con rango. Se declaran en el código, con su valor en el comentario, y el control sale en la propia línea
 - [x] Preprocesador: `#define` (también multilínea), `#if / #elseif / #else / #endif`
 - [ ] Directivas de compute: `#workgroup_count`, `#dispatch_once`, `#storage`
 - [ ] Storage buffers y texturas de salida en compute
@@ -190,7 +190,9 @@ Hecho desde cero en `src/format/unity/`, sin reutilizar el código de `unity-to-
 ### Por explorar
 - [ ] Historial de versiones de un shader
 - [ ] Paquetes con `#include`
-- [ ] Texturas por URL
+- [x] Texturas por URL, declaradas en el código como los uniforms
+- [ ] Un proxy para las webs que no dejan leer sus imágenes (CORS)
+- [ ] Clic en cualquier número del código para moverlo con un slider
 
 ---
 

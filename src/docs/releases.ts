@@ -11,6 +11,7 @@ export const RELEASES: Release[] = [
         changes: [
             ['Mesh passes', 'Vertex and fragment code on a torus, a sphere, a cube or a plane, with an orbit camera. Other passes can read the result.'],
             ['Unity', 'Import a Shader Graph from Unity 2018 to Unity 6, in WGSL or in GLSL, with its subgraphs, functions, properties and images.'],
+            ['Uniforms and images in the code', 'Declare a uniform and its comment gives it a value, a range and a control, right on its line. Images work the same way, from any address.'],
             ['Inspecting', 'Click a variable, or select an expression, to see it on the canvas and read its value at any pixel.'],
             ['Lessons', 'The first two, with live code and a challenge that measures how close you are.'],
             ['Engine', 'A new one runs the editor, the lessons and the previews. WGSL and GLSL have the same features and draw the same pixels.'],

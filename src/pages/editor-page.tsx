@@ -1,5 +1,5 @@
 import { Check, CircleAlert, Eye } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { AccountMenu } from '@/components/account-menu';
@@ -12,7 +12,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { openCommunityShader, type OpenedShader } from '@/data/community';
 import { loadProject, saveThumbnail } from '@/data/local-projects';
 import { Channels } from '@/editor/channels';
-import { CodeEditor } from '@/editor/code-editor';
+import { CodeEditor, type CodeEditorHandle } from '@/editor/code-editor';
 import { PassTabs } from '@/editor/pass-tabs';
 import { SavedPicture } from '@/editor/saved-picture';
 import { ShaderDetails } from '@/editor/shader-details';
@@ -21,6 +21,7 @@ import { Uniforms } from '@/editor/uniforms';
 import { useInspecting } from '@/editor/use-inspecting';
 import type { Engine } from '@/engine/engine';
 import type { Diagnostic } from '@/engine/types';
+import type { Edit } from '@/format/declarations';
 import { addPass, isDrawable, MODELS, nextPassName, outputPass, removePass, restorePass, updatePass, type ModelName, type Origin, type Pass, type PassType, type Project } from '@/format/project';
 import { createPass } from '@/format/templates';
 import { useLocalProject } from '@/hooks/use-local-project';
@@ -128,6 +129,22 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
 
     const changeCode = useCallback((passId: string, code: string) => update((current) => updatePass(current, passId, { code })), [update]);
 
+    const editor = useRef<CodeEditorHandle>(null);
+    const editCode = (passId: string, change: (code: string) => Edit | null) => {
+        if (editor.current?.edit(passId, change)) return;
+        update((current) => {
+            const pass = current.passes.find(({ id }) => id === passId);
+            const edit = pass && change(pass.code);
+            return edit ? updatePass(current, passId, { code: pass.code.slice(0, edit.from) + edit.insert + pass.code.slice(edit.to) }) : current;
+        });
+    };
+    const reveal = (passId: string, from: number, to: number) => {
+        setSelectedId(passId);
+        setShowInputs(false);
+        // Once that pass is in the editor
+        requestAnimationFrame(() => editor.current?.reveal(from, to));
+    };
+
     const add = (type: PassType) => {
         const pass = createPass(type, nextPassName(project, type), project.language);
         update((current) => addPass(current, pass));
@@ -158,6 +175,10 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
             <Uniforms
                 key={selected.id}
                 pass={selected}
+                common={project.passes.find(({ type }) => type === 'common')}
+                language={project.language}
+                onEdit={editCode}
+                onReveal={reveal}
                 onChange={(change) => update((current) => updatePass(current, selected.id, { uniforms: change(current.passes.find(({ id }) => id === selected.id)?.uniforms ?? []) }))}
             />
         </div>
@@ -246,6 +267,7 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
                 {!wide && showInputs && inputs && <div className="absolute inset-0 z-10 overflow-y-auto bg-card">{inputs}</div>}
                 <div className={cn('h-full', !wide && showInputs && inputs && 'invisible')}>
                     <CodeEditor
+                        ref={editor}
                         pass={selected}
                         language={project.language}
                         diagnostics={diagnostics}

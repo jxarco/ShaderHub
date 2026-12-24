@@ -11,7 +11,8 @@ A workshop for seeing how a shader works: write it, take it apart, put it on a 3
 - **Mesh passes** with editable vertex and fragment code, four models and an orbit camera.
 - **Unity Shader Graph:** import a `.shadergraph`, from Unity 2018 to Unity 6, or a whole `.unitypackage`. It becomes WGSL or GLSL to read and change, with its properties as controls.
 - **Channels** that read any pass, the previous frame of the pass itself, or a texture from the library.
-- **Uniforms** of your own, with sliders and color pickers.
+- **Uniforms** declared in the code, whose comments give them a value, a range and a control on their own line.
+- **Images from any address**, declared the same way.
 - **Explore** the shaders of the first version, with search, filters and sorting. 41 of the 51 public ones run here. The rest need compute, sound, video, cubemaps or the keyboard, and show the picture their author saved.
 - **Profiles** with the public shaders of each author, at the same address as in the first version (`/user/:name`).
 - **Comments** and replies of the first version, next to the details of each shader.
@@ -81,7 +82,23 @@ Every pass can read `iTime`, `iTimeDelta`, `iFrame`, `iRefreshRate`, `iResolutio
 
 ### Uniforms
 
-Add them under the preview and use their names in the code of that pass. A pass can have 64.
+Declare them in the code. The comment has the value, the range and how to show it, and moving the control writes the new value there. The ones in Common reach every pass.
+
+```wgsl
+var<uniform> speed : f32;    // 1.0, [0.0, 5.0]
+var<uniform> tint : vec3f;   // 1.0, 0.5, 0.2 color
+var<uniform> mode : i32;     // 0 {off, wrap, mirror}
+var photo : texture_2d<f32>; // https://example.com/photo.png
+```
+
+```glsl
+uniform float speed;     // 1.0, [0.0, 5.0]
+uniform vec3 tint;       // 1.0, 0.5, 0.2 color
+uniform int mode;        // 0 {off, wrap, mirror}
+uniform sampler2D photo; // https://example.com/photo.png [nearest clamp]
+```
+
+[`declarations.ts`](src/format/declarations.ts) reads and writes them, and [`declared.ts`](src/engine/declared.ts) turns them into the uniforms and channels that the engine knows.
 
 ### Textures
 

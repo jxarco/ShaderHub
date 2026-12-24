@@ -5,10 +5,12 @@ import { lintGutter, setDiagnostics } from '@codemirror/lint';
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
 import { EditorState, Prec } from '@codemirror/state';
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view';
-import { useEffect, useRef } from 'react';
+import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import type { Diagnostic } from '@/engine/types';
 import type { InspectTarget } from '@/engine/inspect';
+import type { Edit } from '@/format/declarations';
 import type { Language, Pass } from '@/format/project';
+import { controlExtension } from './control-extension';
 import { inspectExtension, inspectField, setInspecting } from './inspect-extension';
 import { shaderLanguage } from './shader-language';
 
@@ -18,7 +20,7 @@ const theme = EditorView.theme({
     '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '1.7' },
     '.cm-content': { padding: '10px 0', caretColor: 'var(--foreground)' },
     '.cm-cursor': { borderLeftColor: 'var(--foreground)' },
-    '.cm-gutters': { backgroundColor: 'transparent', color: 'var(--muted-foreground)', border: 'none' },
+    '.cm-gutters': { backgroundColor: 'var(--card)', color: 'var(--muted-foreground)', border: 'none' },
     '.cm-lineNumbers .cm-gutterElement': { minWidth: '36px', paddingRight: '12px' },
     '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'color-mix(in srgb, var(--foreground) 5%, transparent)' },
     '.cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': { backgroundColor: 'color-mix(in srgb, var(--ring) 30%, transparent)' },
@@ -32,7 +34,18 @@ const theme = EditorView.theme({
     '.cm-button': { backgroundImage: 'none', backgroundColor: 'var(--secondary)', borderColor: 'var(--border)' }
 });
 
+export interface CodeEditorHandle {
+    /**
+     * Changes the code of a pass, open or not, as one more step that can be undone. Several in a row are the same step.
+     * False when that pass was never opened, so nobody but the project has its code.
+     */
+    edit: (passId: string, change: (code: string) => Edit | null) => boolean;
+    /** Selects part of the open pass, and goes there. */
+    reveal: (from: number, to: number) => void;
+}
+
 interface Props {
+    ref?: Ref<CodeEditorHandle>;
     pass: Pass;
     language: Language;
     diagnostics: Diagnostic[];
@@ -48,7 +61,7 @@ interface Props {
 }
 
 /** One view for every pass. Each pass keeps its own cursor and undo history. */
-export function CodeEditor({ pass, language, diagnostics, inspecting, readOnly = false, onChange, onCursor, onInspect, onToggleInspecting, selection }: Props) {
+export function CodeEditor({ ref, pass, language, diagnostics, inspecting, readOnly = false, onChange, onCursor, onInspect, onToggleInspecting, selection }: Props) {
     const host = useRef<HTMLDivElement>(null);
     const view = useRef<EditorView>(null);
     const shown = useRef('');
@@ -69,6 +82,28 @@ export function CodeEditor({ pass, language, diagnostics, inspecting, readOnly =
             shown.current = '';
         };
     }, []);
+
+    useImperativeHandle(ref, () => ({
+        edit(passId, change) {
+            const open = view.current && shown.current === passId;
+            const state = open ? view.current!.state : states.current.get(passId);
+            if (!state) return false;
+            const changes = change(state.doc.toString());
+            if (!changes) return true;
+            if (open) {
+                view.current!.dispatch({ changes });
+            } else {
+                const next = state.update({ changes }).state;
+                states.current.set(passId, next);
+                callbacks.current.onChange(passId, next.doc.toString());
+            }
+            return true;
+        },
+        reveal(from, to) {
+            view.current?.dispatch({ selection: { anchor: from, head: to }, scrollIntoView: true });
+            view.current?.focus();
+        }
+    }), []);
 
     // Swap the document when another pass is selected
     const { id, code, name } = pass;
@@ -101,6 +136,7 @@ export function CodeEditor({ pass, language, diagnostics, inspecting, readOnly =
                         Prec.high(keymap.of([{ key: 'Mod-i', run: () => (callbacks.current.onToggleInspecting(), true) }])),
                         inspectExtension({ onStart: () => callbacks.current.onToggleInspecting(true) }),
                         shaderLanguage(language),
+                        controlExtension(language),
                         theme,
                         EditorView.contentAttributes.of({ 'aria-label': `${name} pass code` }),
                         EditorView.updateListener.of((update) => {

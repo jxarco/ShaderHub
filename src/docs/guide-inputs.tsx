@@ -10,18 +10,7 @@ export const INPUTS: Section = {
         {
             id: 'your-uniforms',
             title: 'Your own uniforms',
-            Body: () => (
-                <>
-                    <p>
-                        Add a uniform under the result to get a slider or a color picker, and use its name in the code of that pass. Changing the value does not compile anything, so it is instant.
-                    </p>
-                    <List>
-                        <li>The types are a number, two, three or four numbers, and a color.</li>
-                        <li>Each one has its own lowest and highest value, and its step.</li>
-                        <li>A pass can have 64. They belong to that pass only.</li>
-                    </List>
-                </>
-            )
+            Body: YourUniforms
         },
         {
             id: 'channels',
@@ -65,6 +54,7 @@ export const INPUTS: Section = {
             )
         },
         { id: 'textures', title: 'Textures', Body: Textures },
+        { id: 'images-by-address', title: 'Images from an address', Body: Images },
         {
             id: 'keyboard',
             title: 'Keyboard',
@@ -108,6 +98,98 @@ function BuiltIn() {
                     [<C>iChannel0</C>, <C>{wgsl ? 'texture_2d<f32>' : 'sampler2D'}</C>, 'To iChannel3. See Channels']
                 ]}
             />
+        </>
+    );
+}
+
+function YourUniforms() {
+    const wgsl = useDocsLanguage() === 'wgsl';
+    return (
+        <>
+            <p>
+                Declare a uniform in the code and it gets a control, both next to its line and under the result. Its comment says where it starts and how far it goes. Moving the control writes the new value there, so it goes wherever the code goes.
+            </p>
+            <Code run={{ pass: 'image', name: 'Uniforms with controls' }}>
+                {{
+                    wgsl: `var<uniform> speed : f32;   // 1.0, [0.0, 5.0]
+var<uniform> tint : vec3f;  // 1.0, 0.5, 0.2 color
+var<uniform> shape : i32;   // 0 {stripes, rings}
+var<uniform> invert : bool; // false
+
+fn mainImage(fragUV : vec2f, fragCoord : vec2f) -> vec4f {
+    let place = select(fragUV.x, distance(fragUV, vec2f(0.5)) * 2.0, shape == 1);
+    var wave  = 0.5 + 0.5 * sin(place * 20.0 - iTime * speed);
+    if (invert) { wave = 1.0 - wave; }
+    return vec4f(tint * wave, 1.0);
+}`,
+                    glsl: `uniform float speed;  // 1.0, [0.0, 5.0]
+uniform vec3 tint;    // 1.0, 0.5, 0.2 color
+uniform int shape;    // 0 {stripes, rings}
+uniform bool invert;  // false
+
+vec4 mainImage(vec2 fragUV, vec2 fragCoord) {
+    float place = shape == 1 ? distance(fragUV, vec2(0.5)) * 2.0 : fragUV.x;
+    float wave  = 0.5 + 0.5 * sin(place * 20.0 - iTime * speed);
+    if (invert) wave = 1.0 - wave;
+    return vec4(tint * wave, 1.0);
+}`
+                }}
+            </Code>
+            <Table
+                head={['In the comment', 'What it does']}
+                rows={[
+                    [<C>1.0</C>, 'The value. Several numbers for a vector, and one is enough when all are the same'],
+                    [<C>[0.0, 5.0]</C>, 'The lowest and the highest. A third number is the step'],
+                    [<C>color</C>, 'A color picker, for three numbers'],
+                    [<C>{'{stripes, rings}'}</C>, 'Names for the values of a whole number, from 0']
+                ]}
+            />
+            <List>
+                <li>
+                    The types are {wgsl ? <><C>f32</C>, <C>i32</C>, <C>bool</C>, <C>vec2f</C>, <C>vec3f</C> and <C>vec4f</C></> : <><C>float</C>, <C>int</C>, <C>bool</C>, <C>vec2</C>, <C>vec3</C> and <C>vec4</C></>}. After all that, the comment can say anything else.
+                </li>
+                <li>The ones in Common reach every pass, with the same value.</li>
+                <li>Add, under the result, writes the line for you. A pass can have 64.</li>
+                <li>Changing a value does not compile anything, so it is instant.</li>
+            </List>
+        </>
+    );
+}
+
+function Images() {
+    const wgsl = useDocsLanguage() === 'wgsl';
+    return (
+        <>
+            <p>Declare a texture with an address in its comment, and read it by its name. It does not take any of the four channels.</p>
+            <Code>
+                {{
+                    wgsl: `var photo : texture_2d<f32>; // https://example.com/photo.png
+
+fn mainImage(fragUV : vec2f, fragCoord : vec2f) -> vec4f {
+    return textureSample(photo, bilinearSampler, fragUV);
+}`,
+                    glsl: `uniform sampler2D photo; // https://example.com/photo.png [linear clamp]
+
+vec4 mainImage(vec2 fragUV, vec2 fragCoord) {
+    return texture(photo, fragUV);
+}`
+                }}
+            </Code>
+            <List>
+                {!wgsl && (
+                    <li>
+                        Between brackets go its filter, <C>nearest</C>, <C>linear</C> or <C>mipmap</C>, and its wrap, <C>clamp</C> or <C>repeat</C>. Without them it is <C>mipmap</C> and <C>repeat</C>.
+                    </li>
+                )}
+                <li>
+                    <Term>Not every site allows it.</Term> Browsers only let a page read an image when the site of that image agrees. Wikimedia, Imgur and the raw files of GitHub do. When one does not, its line says so.
+                </li>
+                <li>
+                    A basic image works too, by its name: <C>white</C>, <C>grey</C>, <C>black</C>, <C>red</C>, <C>normal</C>, <C>noise</C>, <C>ramp</C> or <C>grid</C>.
+                </li>
+                <li>A pass can read 12 images and channels in total.</li>
+            </List>
+            <Note>Whoever opens the shader downloads the image from that address, so the shader needs it to stay there.</Note>
         </>
     );
 }
@@ -172,7 +254,9 @@ function Textures() {
                     In GLSL the filter and the wrap are options of the channel: linear, nearest or mipmap, and clamp or repeat. Read the texture with <C>texture</C>, or <C>textureLod</C> to choose the mipmap.
                 </p>
             )}
-            <Note>For now your own images only come with a Unity graph.</Note>
+            <Note>
+                To use a picture of your own, put it somewhere with an address: see <a href="#images-by-address" className="underline underline-offset-4 hover:no-underline">Images from an address</a>.
+            </Note>
         </>
     );
 }

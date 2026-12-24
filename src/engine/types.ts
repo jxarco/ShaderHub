@@ -48,8 +48,8 @@ export interface FrameState {
  * - `present` copies one of those textures to the canvas.
  */
 export interface Backend {
-    /** Compiles what changed. A pass that fails keeps drawing its last working version. */
-    setProject(project: Project): Promise<Diagnostic[]>;
+    /** Compiles what changed. A pass that fails keeps drawing its last working version. `onCompiled` comes before waiting for its images. */
+    setProject(project: Project, onCompiled: () => void): Promise<Diagnostic[]>;
     /** Takes the uniforms of a project without compiling anything. */
     setValues(project: Project): void;
     resize(width: number, height: number): void;

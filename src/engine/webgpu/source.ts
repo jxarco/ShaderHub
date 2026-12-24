@@ -1,5 +1,6 @@
 import { MAX_CHANNELS, MAX_UNIFORMS, UNIFORM_SIZES, type Pass, type UniformType } from '@/format/project';
 import { compose, declaresVaryings, type ComposedSource, type SourcePart } from '../compose';
+import type { ResolvedPass } from '../declared';
 import { EMPTY_VALUE, recorder, valueTypes, type InspectionCode, type InspectionRequest } from '../inspect';
 import type { Diagnostic } from '../types';
 import { preprocess } from './preprocess';
@@ -44,7 +45,7 @@ ${UNIFORMS.map(({ name, type }, i) => `@group(0) @binding(${i}) var<uniform> ${n
 ${CHANNELS.map((name, i) => `@group(0) @binding(${FIRST_CHANNEL + i}) var ${name} : texture_2d<f32>;`).join('\n')}
 ${SAMPLERS.map((name, i) => `@group(0) @binding(${FIRST_SAMPLER + i}) var ${name} : sampler;`).join('\n')}`;
 
-const UNIFORM_TYPES: Record<UniformType, string> = { float: 'f32', vec2: 'vec2f', vec3: 'vec3f', vec4: 'vec4f', color: 'vec3f' };
+const UNIFORM_TYPES: Record<UniformType, string> = { float: 'f32', int: 'i32', bool: 'bool', vec2: 'vec2f', vec3: 'vec3f', vec4: 'vec4f', color: 'vec3f' };
 
 /**
  * Every entry point starts by copying the uniforms of the pass to variables with plain names.
@@ -52,13 +53,13 @@ const UNIFORM_TYPES: Record<UniformType, string> = { float: 'f32', vec2: 'vec2f'
  */
 function customUniforms({ uniforms = [] }: Pass): { directives: string; code: string } {
     if (!uniforms.length) return { directives: '', code: 'fn readUniforms_() {}' };
-    const fields = ['x', 'xy', 'xyz', 'xyzw'];
+    const read = (type: UniformType, from: string) => ({ int: `i32(${from}.x)`, bool: `${from}.x > 0.5` })[type as string] ?? `${from}.${'xyzw'.slice(0, UNIFORM_SIZES[type])}`;
     return {
         directives: 'diagnostic(off, derivative_uniformity);',
         code: [
             `@group(0) @binding(${CUSTOM_UNIFORMS}) var<uniform> uniforms_ : array<vec4f, ${MAX_UNIFORMS}>;`,
             ...uniforms.map(({ name, type }) => `var<private> ${name} : ${UNIFORM_TYPES[type]};`),
-            `fn readUniforms_() { ${uniforms.map(({ name, type }, i) => `${name} = uniforms_[${i}].${fields[UNIFORM_SIZES[type] - 1]};`).join(' ')} }`
+            `fn readUniforms_() { ${uniforms.map(({ name, type }, i) => `${name} = ${read(type, `uniforms_[${i}]`)};`).join(' ')} }`
         ].join('\n')
     };
 }
@@ -146,8 +147,8 @@ const INSPECT_VERTEX = `@vertex fn vertexMain_(v : VertexInput) -> Varyings {
     return v.inspected_;
 }`;
 
-const userParts = ({ pass, common }: InspectionCode) =>
-    preprocess([...(common ? [{ text: common.code, passId: common.id }] : []), { text: pass.code, passId: pass.id }]);
+const userParts = ({ pass, common }: { pass: ResolvedPass; common?: Pass }) =>
+    preprocess([{ text: pass.aliases ?? '' }, ...(common ? [{ text: common.code, passId: common.id }] : []), { text: pass.code, passId: pass.id }]);
 
 function engineCode(pass: Pass, user: SourcePart[]): string {
     const { directives, code } = customUniforms(pass);

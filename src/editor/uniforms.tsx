@@ -1,36 +1,49 @@
-import { Plus, SlidersHorizontal, X } from 'lucide-react';
-import { useState } from 'react';
+import { CodeXml, Plus, SlidersHorizontal, X } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { IconButton } from '@/components/icon-button';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Slider } from '@/components/ui/slider';
-import { isUniformName, MAX_UNIFORMS, UNIFORM_SIZES, type Pass, type Uniform, type UniformType } from '@/format/project';
+import { editRange, editValue, insertDeclaration, readDeclarations, removeDeclaration, writeDeclaration, writeImage, type Declaration, type Edit, type ValueDeclaration } from '@/format/declarations';
+import { isUniformName, MAX_UNIFORMS, UNIFORM_SIZES, type Language, type Pass, type Uniform, type UniformType } from '@/format/project';
+import { fromHex, toHex } from '@/lib/color';
 
-const TYPES: Record<UniformType, string> = { float: 'Number', color: 'Color', vec2: '2 numbers', vec3: '3 numbers', vec4: '4 numbers' };
+const TYPES: Record<UniformType, string> = { float: 'Number', int: 'Whole number', bool: 'Switch', color: 'Color', vec2: '2 numbers', vec3: '3 numbers', vec4: '4 numbers' };
 const COMPONENTS = ['x', 'y', 'z', 'w'];
 
-const toHex = (color: number[]) => `#${color.map((value) => Math.round(Math.min(1, Math.max(0, value)) * 255).toString(16).padStart(2, '0')).join('')}`;
-const fromHex = (hex: string) => [1, 3, 5].map((at) => Number((parseInt(hex.slice(at, at + 2), 16) / 255).toFixed(4)));
-
-function createUniform(type: UniformType, taken: string[]): Uniform {
-    const base = type === 'color' ? 'iColor' : 'iValue';
+/** A name that nothing in the code has. */
+function freeName(base: string, code: string): string {
     let name = base;
-    for (let i = 2; taken.includes(name); i++) name = `${base}${i}`;
-    return { name, type, value: Array<number>(UNIFORM_SIZES[type]).fill(type === 'color' ? 1 : 0.5), min: 0, max: 1 };
+    for (let i = 2; new RegExp(`\\b${name}\\b`).test(code); i++) name = `${base}${i}`;
+    return name;
+}
+
+function createUniform(type: UniformType, code: string): Uniform {
+    const start = { float: 0.5, int: 1, bool: 1, vec2: 0.5, vec3: 0.5, vec4: 0.5, color: 1 }[type];
+    return { name: freeName(type === 'color' ? 'iColor' : 'iValue', code), type, value: Array<number>(UNIFORM_SIZES[type]).fill(start), min: 0, max: type === 'int' ? 10 : 1 };
 }
 
 interface Props {
     pass: Pass;
-    /** Receives a function, so moving two controls at once does not lose either. */
+    /** What it declares reaches this pass too. */
+    common?: Pass;
+    language: Language;
+    /** For the uniforms that are not in the code. Receives a function, so moving two controls at once does not lose either. */
     onChange: (change: (uniforms: Uniform[]) => Uniform[]) => void;
+    /** Changes the code of a pass. */
+    onEdit: (passId: string, change: (code: string) => Edit | null) => void;
+    /** Goes to a part of the code of a pass. */
+    onReveal: (passId: string, from: number, to: number) => void;
 }
 
 /** Values of the pass that you can change without touching the code. */
-export function Uniforms({ pass, onChange }: Props) {
+export function Uniforms({ pass, common, language, onChange, onEdit, onReveal }: Props) {
     const { uniforms = [] } = pass;
+    const declared = [common, pass].flatMap((owner) => (owner ? readDeclarations(owner.code, language).filter(({ kind }) => kind !== 'broken').map((declaration) => ({ owner, declaration })) : []));
     const names = uniforms.map(({ name }) => name);
     const replace = (name: string, next: Uniform) => onChange((current) => current.map((uniform) => (uniform.name === name ? next : uniform)));
 
@@ -42,31 +55,55 @@ export function Uniforms({ pass, onChange }: Props) {
         });
     };
 
+    /** The menu takes the focus back when it closes, so going to the code has to wait for that. */
+    const afterMenu = useRef<(() => void) | null>(null);
+    const declare = (text: string, select?: string) => {
+        const edit = insertDeclaration(pass.code, readDeclarations(pass.code, language), text);
+        onEdit(pass.id, (code) => insertDeclaration(code, readDeclarations(code, language), text));
+        if (!select) return;
+        const at = edit.from + edit.insert.indexOf(select);
+        afterMenu.current = () => onReveal(pass.id, at, at + select.length);
+    };
+    const allCode = `${common?.code ?? ''}\n${pass.code}\n${names.join(' ')}`;
+
     return (
         <section aria-label="Uniforms" className="flex flex-col gap-2 border-t p-4">
             <div className="flex items-center justify-between gap-3">
                 <h2 className="text-sm font-medium">
                     Uniforms <span className="font-normal text-muted-foreground">of {pass.name}</span>
                 </h2>
-                {uniforms.length < MAX_UNIFORMS && (
+                {uniforms.length + declared.length < MAX_UNIFORMS && (
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <Button variant="outline" size="sm">
                                 <Plus /> Add
                             </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
+                        <DropdownMenuContent
+                            align="end"
+                            className="w-auto"
+                            onCloseAutoFocus={(event) => {
+                                if (!afterMenu.current) return;
+                                event.preventDefault();
+                                afterMenu.current();
+                                afterMenu.current = null;
+                            }}
+                        >
                             {(Object.keys(TYPES) as UniformType[]).map((type) => (
-                                <DropdownMenuItem key={type} onSelect={() => onChange((current) => [...current, createUniform(type, names)])}>
+                                <DropdownMenuItem key={type} onSelect={() => declare(writeDeclaration(createUniform(type, allCode), language))}>
                                     {TYPES[type]}
                                 </DropdownMenuItem>
                             ))}
+                            <DropdownMenuItem onSelect={() => declare(writeImage(freeName('iImage', allCode), 'https://', language), 'https://')}>Image from an address</DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 )}
             </div>
-            {uniforms.length ? (
+            {uniforms.length + declared.length ? (
                 <ul className="flex flex-col gap-1.5">
+                    {declared.map(({ owner, declaration }) => (
+                        <DeclaredRow key={`${owner.id} ${declaration.name}`} declaration={declaration} owner={owner} shared={owner === common} language={language} onEdit={onEdit} onReveal={onReveal} />
+                    ))}
                     {uniforms.map((uniform) => (
                         <li key={uniform.name} className="flex items-start gap-2">
                             <NameField uniform={uniform} taken={names} onRename={(name) => replace(uniform.name, { ...uniform, name })} />
@@ -75,6 +112,15 @@ export function Uniforms({ pass, onChange }: Props) {
                             </div>
                             <div className="flex shrink-0">
                                 {uniform.type !== 'color' && <Limits uniform={uniform} onChange={(next) => replace(uniform.name, next)} />}
+                                <IconButton
+                                    label="Write it in the code"
+                                    onClick={() => {
+                                        declare(writeDeclaration(uniform, language));
+                                        onChange((current) => current.filter(({ name }) => name !== uniform.name));
+                                    }}
+                                >
+                                    <CodeXml />
+                                </IconButton>
                                 <IconButton label={`Remove ${uniform.name}`} onClick={() => remove(uniform)}>
                                     <X />
                                 </IconButton>
@@ -83,10 +129,71 @@ export function Uniforms({ pass, onChange }: Props) {
                     ))}
                 </ul>
             ) : (
-                <p className="text-sm text-muted-foreground">Add a value to change it with a control, and use its name in the code.</p>
+                <p className="text-sm text-muted-foreground">Add a value to change it with a control. It is one more line of the code, so you can also write it yourself.</p>
             )}
         </section>
     );
+}
+
+interface RowProps extends Pick<Props, 'language' | 'onEdit' | 'onReveal'> {
+    declaration: Declaration;
+    owner: Pass;
+    shared: boolean;
+}
+
+/** What a line of the code declares. Its name only changes there, where everything that uses it is. */
+function DeclaredRow({ declaration, owner, shared, language, onEdit, onReveal }: RowProps) {
+    const { name, kind } = declaration;
+    const change = (edit: (current: ValueDeclaration) => Edit) =>
+        onEdit(owner.id, (code) => {
+            const current = readDeclarations(code, language).find((other) => other.name === name);
+            return current?.kind === 'value' ? edit(current) : null;
+        });
+    const remove = () => {
+        const { code } = owner;
+        const { from, to } = removeDeclaration(code, declaration);
+        const line = code.slice(from, to);
+        onEdit(owner.id, (code) => {
+            const current = readDeclarations(code, language).find((other) => other.name === name);
+            return current ? removeDeclaration(code, current) : null;
+        });
+        toast(`${name} removed from the code`, { action: { label: 'Undo', onClick: () => onEdit(owner.id, (code) => ({ from: Math.min(from, code.length), to: Math.min(from, code.length), insert: line })) } });
+    };
+
+    let control: ReactNode = null;
+    if (declaration.kind === 'value') control = <ValueControl uniform={declaration.uniform} onChange={(value) => change((current) => editValue(current, value, language))} />;
+    if (declaration.kind === 'image') control = <p className="flex h-8 items-center truncate text-xs text-muted-foreground" title={declaration.channel.asset}>{placeOf(declaration.channel.asset)}</p>;
+    const limits = declaration.kind === 'value' && declaration.uniform.type !== 'color' && declaration.uniform.type !== 'bool' && !declaration.uniform.labels;
+    return (
+        <li className="flex items-start gap-2">
+            <button
+                type="button"
+                title={`Go to its line${shared ? ', in Common' : ''}`}
+                onClick={() => onReveal(owner.id, declaration.from, declaration.end)}
+                className="h-8 w-28 shrink-0 truncate rounded-md px-1.5 text-left font-mono text-xs outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring/50 sm:w-32"
+            >
+                {name}
+            </button>
+            <div className="flex min-w-0 flex-1 flex-col">{control}</div>
+            <div className="flex shrink-0">
+                {limits && kind === 'value' && <Limits uniform={declaration.uniform} onChange={(next) => change((current) => editRange(current, next, language))} />}
+                <IconButton label={`Remove ${name}`} onClick={remove}>
+                    <X />
+                </IconButton>
+            </div>
+        </li>
+    );
+}
+
+/** The site that an image comes from. */
+function placeOf(asset: string): string {
+    if (asset.startsWith('builtin:')) return 'Basic image';
+    if (asset.startsWith('data:')) return 'Inside of the code';
+    try {
+        return new URL(asset).host;
+    } catch {
+        return asset;
+    }
 }
 
 /** The name only changes when you finish writing it: half a name would break the code. */
@@ -120,7 +227,31 @@ function NameField({ uniform, taken, onRename }: { uniform: Uniform; taken: stri
     );
 }
 
-function ValueControl({ uniform: { name, type, value, min, max, step }, onChange }: { uniform: Uniform; onChange: (value: number[]) => void }) {
+function ValueControl({ uniform: { name, type, value, min, max, step, labels }, onChange }: { uniform: Uniform; onChange: (value: number[]) => void }) {
+    if (type === 'bool') {
+        return (
+            <label className="flex h-8 items-center gap-2 text-xs text-muted-foreground">
+                <input type="checkbox" aria-label={name} checked={value[0] !== 0} onChange={(event) => onChange([Number(event.target.checked)])} className="size-4 accent-primary" />
+                {value[0] ? 'On' : 'Off'}
+            </label>
+        );
+    }
+    if (labels) {
+        return (
+            <Select value={String(value[0])} onValueChange={(next) => onChange([Number(next)])}>
+                <SelectTrigger size="sm" aria-label={name} className="w-full">
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    {labels.map((label, i) => (
+                        <SelectItem key={i} value={String(i)}>
+                            {label}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+        );
+    }
     if (type === 'color') {
         return (
             <label className="flex h-8 items-center gap-2.5 font-mono text-xs text-muted-foreground">

@@ -1,4 +1,5 @@
 import { isDrawable, outputPass, type Language, type Pass, type Project } from '@/format/project';
+import { resolveCode } from './declared';
 
 /**
  * Finds what to inspect in the code of a pass, and builds copies of that code that also record its value.
@@ -41,17 +42,21 @@ const TYPE_NAME = /^(array|atomic|bool|f16|f32|i32|u32|float|int|uint|ptr|sample
 /** Built-in textures and samplers: they are read through functions and have no value of their own. */
 const RESOURCE_NAME = /^(iChannel\d|(nearest|bilinear|trilinear)(Repeat)?Sampler)$/;
 
+/** The images that the code declares, which are the same. */
+const DECLARED_IMAGE = /\buniform\s+(?:\w+\s+)?sampler\w+\s+(\w+)|\bvar\s+(\w+)\s*:\s*texture_/g;
+
 /** Names, with their fields, that can be inspected: "uv", "in.normal". Not types, keywords, calls or textures. */
 export function inspectableNames(code: string): Range[] {
     const masked = maskComments(code);
     const functions = findFunctions(masked);
+    const images = new Set([...masked.matchAll(DECLARED_IMAGE)].map(([, glsl, wgsl]) => glsl ?? wgsl));
     const ranges: Range[] = [];
     for (const match of masked.matchAll(/(?<![\w.#@])[A-Za-z_]\w*(\s*\.\s*[A-Za-z_]\w*)*/g)) {
         const [text] = match;
         const from = match.index;
         const to = from + text.length;
         const root = /^\w+/.exec(text)![0];
-        if (TYPE_NAME.test(root) || RESOURCE_NAME.test(root) || (NOT_VALUES.has(root) && root === text) || /^\s*\(/.test(masked.slice(to))) continue;
+        if (TYPE_NAME.test(root) || RESOURCE_NAME.test(root) || images.has(root) || (NOT_VALUES.has(root) && root === text) || /^\s*\(/.test(masked.slice(to))) continue;
         if (functions.some((fn) => from >= fn.from && to <= fn.to && !(from < fn.body && root === fn.name))) ranges.push({ from, to });
     }
     return ranges;
@@ -143,11 +148,11 @@ export function createInspection(project: Project, target: InspectTarget): Inspe
         passId: host.id,
         stage: host.type === 'mesh' && fn.name === 'mainVertex' ? 'vertex' : 'fragment',
         expression,
-        original: { pass: host, common },
+        original: resolveCode({ pass: host, common }, project.language),
         variants: recordingPoints(masked, fn, target).map((at) => (call) => {
             // No line breaks, so the rest of the code keeps its line numbers
             const code = `${owner.code.slice(0, at)} ${call}(${expression}); ${owner.code.slice(at)}`;
-            return owner === host ? { pass: { ...host, code }, common } : { pass: host, common: { ...owner, code } };
+            return resolveCode(owner === host ? { pass: { ...host, code }, common } : { pass: host, common: { ...owner, code } }, project.language);
         })
     };
 }

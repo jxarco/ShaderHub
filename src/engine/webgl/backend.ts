@@ -92,7 +92,7 @@ export class WebGLBackend implements Backend {
         this.presentProgram = present;
     }
 
-    async setProject(project: Project): Promise<Diagnostic[]> {
+    async setProject(project: Project, onCompiled: () => void): Promise<Diagnostic[]> {
         const common = project.passes.find((pass) => pass.type === 'common');
         const passes = project.passes.filter(isDrawable);
 
@@ -126,6 +126,7 @@ export class WebGLBackend implements Backend {
             }
         }
         const compiled = this.order.flatMap((state) => state.diagnostics);
+        onCompiled();
         return dedupe([...compiled, ...(await this.textures.load(passes))]);
     }
 
@@ -364,9 +365,10 @@ export class WebGLBackend implements Backend {
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.useProgram(program.program);
         this.setUniforms(program, frame);
-        for (const { name, value } of pass.uniforms ?? []) {
+        for (const { name, type, value } of pass.uniforms ?? []) {
             const location = program.location(name);
-            if (value.length === 1) gl.uniform1fv(location, value);
+            if (type === 'int' || type === 'bool') gl.uniform1i(location, value[0]);
+            else if (value.length === 1) gl.uniform1fv(location, value);
             else if (value.length === 2) gl.uniform2fv(location, value);
             else if (value.length === 3) gl.uniform3fv(location, value);
             else gl.uniform4fv(location, value);

@@ -1,4 +1,5 @@
 import { hasMesh, outputPass, type Language, type Project } from '@/format/project';
+import { resolveProject } from './declared';
 import { createInspection, type InspectMode, type InspectTarget, type ValueType } from './inspect';
 import { OrbitCamera } from './orbit-camera';
 import type { TextureUrl } from './textures';
@@ -49,6 +50,8 @@ const STATS_INTERVAL = 200;
 /** Reading back from the GPU is slow, and nobody reads numbers faster than this. */
 const PROBE_INTERVAL = 80;
 const MAX_DELTA = 0.25;
+/** How long to wait for the images of a project before showing it without them. */
+const IMAGE_PATIENCE = 600;
 
 /** Runs a project on a canvas: time, input, camera and the frame loop. Knows nothing about the UI. */
 export class Engine {
@@ -103,24 +106,31 @@ export class Engine {
 
     async setProject(project: Project): Promise<Diagnostic[]> {
         const request = ++this.projectRequest;
+        const resolved = resolveProject(project);
         let diagnostics: Diagnostic[];
+        let patience = 0;
+        const show = () => {
+            if (this.abort.signal.aborted || request !== this.projectRequest) return;
+            this.project = project;
+            this.dirty = 'all';
+        };
         try {
-            diagnostics = await this.backend.setProject(project);
+            diagnostics = await this.backend.setProject(resolved.project, () => (patience = window.setTimeout(show, IMAGE_PATIENCE)));
         } catch (error) {
             // Disposing the engine interrupts any compile still running
             if (this.abort.signal.aborted) return [];
             throw error;
         }
+        clearTimeout(patience);
         // A slow image can make an old project finish after a newer one
         if (this.abort.signal.aborted || request !== this.projectRequest) return [];
-        this.project = project;
-        this.dirty = 'all';
-        return diagnostics;
+        show();
+        return [...resolved.diagnostics, ...diagnostics];
     }
 
     /** Shows new values for the uniforms right away. The code still needs setProject. */
     setValues(project: Project) {
-        this.backend.setValues(project);
+        this.backend.setValues(resolveProject(project).project);
         this.dirty = 'all';
     }
 

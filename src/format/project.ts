@@ -41,8 +41,8 @@ export type Channel = PassChannel | TextureChannel | null;
 /** The pass that a channel reads, if it reads one. */
 export const channelPass = (channel: Channel | undefined): string | null => (channel?.kind === 'pass' ? channel.passId : null);
 
-/** How many numbers each type of uniform has. A color is a vec3 with another control. */
-export const UNIFORM_SIZES = { float: 1, vec2: 2, vec3: 3, vec4: 4, color: 3 } as const;
+/** How many numbers each type of uniform has. A color is a vec3 with another control, and a bool is 0 or 1. */
+export const UNIFORM_SIZES = { float: 1, int: 1, bool: 1, vec2: 2, vec3: 3, vec4: 4, color: 3 } as const;
 export type UniformType = keyof typeof UNIFORM_SIZES;
 export const MAX_UNIFORMS = 64;
 
@@ -55,6 +55,8 @@ export interface Uniform {
     min: number;
     max: number;
     step?: number;
+    /** Names for the values of an int, from 0. */
+    labels?: string[];
 }
 
 export const isUniformName = (name: string) => /^[A-Za-z]\w{0,63}$/.test(name) && !name.endsWith('_');
