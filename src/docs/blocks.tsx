@@ -14,7 +14,7 @@ export const DocsLanguage = createContext<{ language: Language; setLanguage: (la
 export const useDocsLanguage = () => useContext(DocsLanguage).language;
 
 /** Code in one language, or in both with a switch that changes the whole page. */
-export function Code({ children, run }: { children: Partial<Sources>; run?: { pass: 'image' | 'mesh' | 'compute'; name: string } }) {
+export function Code({ children, run }: { children: Partial<Sources>; run?: { pass: 'image' | 'mesh' | 'volume' | 'compute'; name: string } }) {
     const { language: preferred, setLanguage } = useContext(DocsLanguage);
     const open = useOpenProject();
     const languages = LANGUAGES.filter((language) => children[language] !== undefined);
@@ -24,7 +24,7 @@ export function Code({ children, run }: { children: Partial<Sources>; run?: { pa
     const openInEditor = () => {
         const { pass, name } = run!;
         const source = `${code}\n`;
-        const passes = [createPass(pass, pass === 'mesh' ? 'Mesh' : 'Image', language, { code: { wgsl: source, glsl: source } })];
+        const passes = [createPass(pass, { image: 'Image', mesh: 'Mesh', volume: 'Volume', compute: 'Compute' }[pass], language, { code: { wgsl: source, glsl: source } })];
         const project: Project = { version: 2, id: createId(), name, language, passes, updatedAt: Date.now() };
         open(project, { reuse: true });
     };

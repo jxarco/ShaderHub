@@ -7,8 +7,9 @@ A workshop for seeing how a shader works: write it, take it apart, put it on a 3
 ## What works today
 
 - **WGSL on WebGPU** and **GLSL on WebGL 2**, with the same features and the same results.
-- **Passes:** Image, Buffer (with feedback), Mesh, Compute (only in WGSL) and Common.
+- **Passes:** Image, Buffer (with feedback), Mesh, Volume, Compute (only in WGSL) and Common.
 - **Mesh passes** with editable vertex and fragment code, four models and an orbit camera.
+- **Volume passes** that fill a 3D texture for the others to read, with memory and up to 128 voxels on each side.
 - **Unity Shader Graph:** import a `.shadergraph`, from Unity 2018 to Unity 6, or a whole `.unitypackage`. It becomes WGSL or GLSL to read and change, with its properties as controls.
 - **Channels** that read any pass, the previous frame of the pass itself, a texture, a cubemap, a sound, a video, the keyboard, the microphone or the webcam.
 - **Uniforms** declared in the code, whose comments give them a value, a range and a control on their own line.
@@ -80,6 +81,12 @@ fn mainFragment(in : Varyings) -> vec4f
 ```
 
 Every pass can read `iTime`, `iTimeDelta`, `iFrame`, `iRefreshRate`, `iResolution`, `iDate`, `iMouse`, `iScene` and `iChannel0` to `iChannel3`. The origin is the bottom left corner, in both languages.
+
+Volume passes define `mainVolume`, which runs for every voxel. The passes that read one get a `texture_3d<f32>`, or a `sampler3D` in GLSL, and `VOLUME_SIZE` is how many voxels it has on each side.
+
+```wgsl
+fn mainVolume(uvw : vec3f, voxel : vec3i) -> vec4f
+```
 
 Compute passes define `mainCompute`, or functions with `@compute`. They write in `screen`, and `#storage`, `#workgroup_count` and `#dispatch_once` do what they did in the first version.
 

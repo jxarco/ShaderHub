@@ -432,6 +432,377 @@ const SKY: Sources = {
 `
 };
 
+/** Grows from its middle, one layer at a time. */
+const CRYSTAL: Sources = {
+    wgsl: `// iChannel0 is this same volume, one frame ago. Each voxel has a color, and in w the turn
+// when it was born. It is 0 in the empty ones
+fn born(voxel : vec3i) -> i32 {
+    if (any(voxel < vec3i(0)) || any(voxel >= vec3i(VOLUME_SIZE))) { return 0; }
+    return i32(textureLoad(iChannel0, voxel, 0).w);
+}
+
+fn mainVolume(uvw : vec3f, voxel : vec3i) -> vec4f {
+    // It grows until it touches the sides, waits, and goes back
+    const GROWN = VOLUME_SIZE / 2;
+    let turn = i32(iTime * 10.0) % (GROWN * 3);
+    let old  = textureLoad(iChannel0, voxel, 0);
+    if (turn == 0) { return select(vec4f(0.0), vec4f(1.0), all(voxel == vec3i(GROWN))); }
+    if (old.w > f32(GROWN * 3 - turn)) { return vec4f(0.0); }
+    if (old.w > 0.0 || turn >= GROWN) { return old; }
+
+    // An empty voxel fills up when it touches only one of the others
+    var sides  = array(vec3i(1, 0, 0), vec3i(0, 1, 0), vec3i(0, 0, 1));
+    var touching = 0;
+    for (var i = 0; i < 3; i++) {
+        for (var side = -1; side <= 1; side += 2) {
+            let other = born(voxel + sides[i] * side);
+            if (other > 0 && other <= turn) { touching++; }
+        }
+    }
+    if (touching != 1) { return vec4f(0.0); }
+
+    let color = 0.55 + 0.45 * cos(6.283 * (f32(turn) / f32(GROWN) * 0.8 + vec3f(0.0, 0.2, 0.45)));
+    return vec4f(color, f32(turn + 1));
+}
+`,
+    glsl: `// iChannel0 is this same volume, one frame ago. Each voxel has a color, and in w the turn
+// when it was born. It is 0 in the empty ones
+int born(ivec3 voxel) {
+    if (any(lessThan(voxel, ivec3(0))) || any(greaterThanEqual(voxel, ivec3(VOLUME_SIZE)))) return 0;
+    return int(texelFetch(iChannel0, voxel, 0).w);
+}
+
+vec4 mainVolume(vec3 uvw, ivec3 voxel) {
+    // It grows until it touches the sides, waits, and goes back
+    const int GROWN = VOLUME_SIZE / 2;
+    int  turn = int(iTime * 10.0) % (GROWN * 3);
+    vec4 old  = texelFetch(iChannel0, voxel, 0);
+    if (turn == 0) return voxel == ivec3(GROWN) ? vec4(1.0) : vec4(0.0);
+    if (old.w > float(GROWN * 3 - turn)) return vec4(0.0);
+    if (old.w > 0.0 || turn >= GROWN) return old;
+
+    // An empty voxel fills up when it touches only one of the others
+    ivec3 sides[3] = ivec3[](ivec3(1, 0, 0), ivec3(0, 1, 0), ivec3(0, 0, 1));
+    int touching = 0;
+    for (int i = 0; i < 3; i++) {
+        for (int side = -1; side <= 1; side += 2) {
+            int other = born(voxel + sides[i] * side);
+            if (other > 0 && other <= turn) touching++;
+        }
+    }
+    if (touching != 1) return vec4(0.0);
+
+    vec3 color = 0.55 + 0.45 * cos(6.283 * (float(turn) / float(GROWN) * 0.8 + vec3(0.0, 0.2, 0.45)));
+    return vec4(color, float(turn + 1));
+}
+`
+};
+
+/** Goes through a volume from voxel to voxel. */
+const CUBES: Sources = {
+    wgsl: `struct Hit {
+    distance : f32, // -1 when there is nothing
+    voxel : vec3i,
+    normal : vec3f,
+}
+
+// iChannel0 is the volume. The w of its voxels is 0 in the empty ones
+fn full(voxel : vec3i) -> f32 {
+    let size = vec3i(textureDimensions(iChannel0));
+    if (any(voxel < vec3i(0)) || any(voxel >= size)) { return 0.0; }
+    return step(0.5, textureLoad(iChannel0, voxel, 0).w);
+}
+
+// Follows a ray from voxel to voxel, until it finds a full one
+fn walk(start : vec3f, ray : vec3f) -> Hit {
+    let size = vec3f(textureDimensions(iChannel0));
+
+    // Where it enters the volume, and where it leaves
+    let a     = -start / ray;
+    let b     = (size - start) / ray;
+    let near  = min(a, b);
+    let far   = max(a, b);
+    let enter = max(max(near.x, max(near.y, near.z)), 0.0);
+    let leave = min(far.x, min(far.y, far.z));
+
+    var hit  = Hit(enter, vec3i(floor(start + ray * (enter + 0.001))), -sign(ray) * step(vec3f(enter), near));
+    var next = (vec3f(hit.voxel) + step(vec3f(0.0), ray) - start) / ray;
+    for (var i = 0; i < 400 && hit.distance < leave; i++) {
+        if (full(hit.voxel) > 0.0) { return hit; }
+        // The closest side of this voxel
+        hit.distance = min(next.x, min(next.y, next.z));
+        let side = step(next, vec3f(hit.distance));
+        hit.normal = -side * sign(ray);
+        hit.voxel -= vec3i(hit.normal);
+        next += side / abs(ray);
+    }
+    hit.distance = -1.0;
+    return hit;
+}
+
+fn mainImage(fragUV : vec2f, fragCoord : vec2f) -> vec4f {
+    // Where the camera looks through this pixel. Drag to turn it
+    let place = (fragUV * 2.0 - 1.0) / vec2f(iScene.projection[0][0], iScene.projection[1][1]);
+    let ray   = normalize((transpose(iScene.view) * vec4f(place, -1.0, 0.0)).xyz);
+
+    // Counting in voxels, with the volume in the middle of the scene
+    let size = f32(textureDimensions(iChannel0).x);
+    let start = (iScene.cameraPos / 3.0 + 0.5) * size;
+    let sky  = mix(vec3f(0.1, 0.1, 0.17), vec3f(0.2, 0.23, 0.36), fragUV.y);
+    let hit  = walk(start, ray);
+    if (hit.distance < 0.0) { return vec4f(sky, 1.0); }
+
+    let at     = start + ray * hit.distance;
+    let sun    = normalize(vec3f(0.5, 0.9, 0.35));
+    let direct = max(dot(hit.normal, sun), 0.0) * step(walk(at + hit.normal * 0.01, sun).distance, 0.0);
+
+    // Corners get less light: the voxels around the face cover them
+    let front  = hit.voxel + vec3i(hit.normal);
+    let u      = abs(hit.normal.yzx);
+    let v      = abs(hit.normal.zxy);
+    let inside = at - vec3f(hit.voxel);
+    let x      = dot(inside, u);
+    let y      = dot(inside, v);
+    let covered = max(
+        max(full(front + vec3i(u)) * x * x, full(front - vec3i(u)) * (1.0 - x) * (1.0 - x)),
+        max(full(front + vec3i(v)) * y * y, full(front - vec3i(v)) * (1.0 - y) * (1.0 - y))
+    );
+    let around = (0.45 + 0.25 * hit.normal.y) * (1.0 - 0.7 * covered);
+
+    let color = textureLoad(iChannel0, hit.voxel, 0).rgb;
+    return vec4f(sqrt(color * color * (direct * vec3f(1.3, 1.2, 1.0) + around * vec3f(0.5, 0.6, 0.9))), 1.0);
+}
+`,
+    glsl: `struct Hit {
+    float distance; // -1 when there is nothing
+    ivec3 voxel;
+    vec3 normal;
+};
+
+// iChannel0 is the volume. The w of its voxels is 0 in the empty ones
+float full(ivec3 voxel) {
+    ivec3 size = textureSize(iChannel0, 0);
+    if (any(lessThan(voxel, ivec3(0))) || any(greaterThanEqual(voxel, size))) return 0.0;
+    return step(0.5, texelFetch(iChannel0, voxel, 0).w);
+}
+
+// Follows a ray from voxel to voxel, until it finds a full one
+Hit walk(vec3 start, vec3 ray) {
+    vec3 size = vec3(textureSize(iChannel0, 0));
+
+    // Where it enters the volume, and where it leaves
+    vec3  a     = -start / ray;
+    vec3  b     = (size - start) / ray;
+    vec3  near  = min(a, b);
+    vec3  far   = max(a, b);
+    float enter = max(max(near.x, max(near.y, near.z)), 0.0);
+    float leave = min(far.x, min(far.y, far.z));
+
+    Hit  hit  = Hit(enter, ivec3(floor(start + ray * (enter + 0.001))), -sign(ray) * step(vec3(enter), near));
+    vec3 next = (vec3(hit.voxel) + step(vec3(0.0), ray) - start) / ray;
+    for (int i = 0; i < 400 && hit.distance < leave; i++) {
+        if (full(hit.voxel) > 0.0) return hit;
+        // The closest side of this voxel
+        hit.distance = min(next.x, min(next.y, next.z));
+        vec3 side = step(next, vec3(hit.distance));
+        hit.normal = -side * sign(ray);
+        hit.voxel -= ivec3(hit.normal);
+        next += side / abs(ray);
+    }
+    hit.distance = -1.0;
+    return hit;
+}
+
+vec4 mainImage(vec2 fragUV, vec2 fragCoord) {
+    // Where the camera looks through this pixel. Drag to turn it
+    vec2 place = (fragUV * 2.0 - 1.0) / vec2(iScene.projection[0][0], iScene.projection[1][1]);
+    vec3 ray   = normalize((transpose(iScene.view) * vec4(place, -1.0, 0.0)).xyz);
+
+    // Counting in voxels, with the volume in the middle of the scene
+    float size = float(textureSize(iChannel0, 0).x);
+    vec3  start = (iScene.cameraPos / 3.0 + 0.5) * size;
+    vec3  sky  = mix(vec3(0.1, 0.1, 0.17), vec3(0.2, 0.23, 0.36), fragUV.y);
+    Hit   hit  = walk(start, ray);
+    if (hit.distance < 0.0) return vec4(sky, 1.0);
+
+    vec3  at     = start + ray * hit.distance;
+    vec3  sun    = normalize(vec3(0.5, 0.9, 0.35));
+    float direct = max(dot(hit.normal, sun), 0.0) * step(walk(at + hit.normal * 0.01, sun).distance, 0.0);
+
+    // Corners get less light: the voxels around the face cover them
+    ivec3 front  = hit.voxel + ivec3(hit.normal);
+    vec3  u      = abs(hit.normal.yzx);
+    vec3  v      = abs(hit.normal.zxy);
+    vec3  inside = at - vec3(hit.voxel);
+    float x      = dot(inside, u);
+    float y      = dot(inside, v);
+    float covered = max(
+        max(full(front + ivec3(u)) * x * x, full(front - ivec3(u)) * (1.0 - x) * (1.0 - x)),
+        max(full(front + ivec3(v)) * y * y, full(front - ivec3(v)) * (1.0 - y) * (1.0 - y))
+    );
+    float around = (0.45 + 0.25 * hit.normal.y) * (1.0 - 0.7 * covered);
+
+    vec3 color = texelFetch(iChannel0, hit.voxel, 0).rgb;
+    return vec4(sqrt(color * color * (direct * vec3(1.3, 1.2, 1.0) + around * vec3(0.5, 0.6, 0.9))), 1.0);
+}
+`
+};
+
+/** Noise for clouds, that repeats without edges. */
+const PUFFS: Sources = {
+    wgsl: `// Nothing here changes with time, so the volume is only filled once
+
+// Three random numbers for each cell. They repeat, so one side of the volume continues in the other
+fn random(cell : vec3i, count : i32) -> vec3f {
+    var n = vec3u((cell + count) % count) * 1664525u + 1013904223u;
+    n.x += n.y * n.z; n.y += n.z * n.x; n.z += n.x * n.y;
+    n ^= n >> vec3u(16u);
+    n.x += n.y * n.z; n.y += n.z * n.x; n.z += n.x * n.y;
+    return vec3f(n >> vec3u(8u)) / 16777216.0;
+}
+
+// Round shapes: 1 in a point of each cell, and less as it gets far from all of them
+fn puffs(uvw : vec3f, count : i32) -> f32 {
+    let p    = uvw * f32(count);
+    let cell = vec3i(floor(p));
+    var closest = 1.0;
+    for (var i = 0; i < 27; i++) {
+        let next   = vec3i(i % 3, i / 3 % 3, i / 9) - 1;
+        let toward = vec3f(cell + next) + random(cell + next, count) - p;
+        closest = min(closest, dot(toward, toward));
+    }
+    return 1.0 - sqrt(closest);
+}
+
+fn mainVolume(uvw : vec3f, voxel : vec3i) -> vec4f {
+    let noise = puffs(uvw, 4) * 0.55 + puffs(uvw, 8) * 0.3 + puffs(uvw, 16) * 0.15;
+    return vec4f(vec3f(noise), 1.0);
+}
+`,
+    glsl: `// Nothing here changes with time, so the volume is only filled once
+
+// Three random numbers for each cell. They repeat, so one side of the volume continues in the other
+vec3 random(ivec3 cell, int count) {
+    uvec3 n = uvec3((cell + count) % count) * 1664525u + 1013904223u;
+    n.x += n.y * n.z; n.y += n.z * n.x; n.z += n.x * n.y;
+    n ^= n >> 16u;
+    n.x += n.y * n.z; n.y += n.z * n.x; n.z += n.x * n.y;
+    return vec3(n >> 8u) / 16777216.0;
+}
+
+// Round shapes: 1 in a point of each cell, and less as it gets far from all of them
+float puffs(vec3 uvw, int count) {
+    vec3  p    = uvw * float(count);
+    ivec3 cell = ivec3(floor(p));
+    float closest = 1.0;
+    for (int i = 0; i < 27; i++) {
+        ivec3 next   = ivec3(i % 3, i / 3 % 3, i / 9) - 1;
+        vec3  toward = vec3(cell + next) + random(cell + next, count) - p;
+        closest = min(closest, dot(toward, toward));
+    }
+    return 1.0 - sqrt(closest);
+}
+
+vec4 mainVolume(vec3 uvw, ivec3 voxel) {
+    float noise = puffs(uvw, 4) * 0.55 + puffs(uvw, 8) * 0.3 + puffs(uvw, 16) * 0.15;
+    return vec4(vec3(noise), 1.0);
+}
+`
+};
+
+const CLOUD: Sources = {
+    wgsl: `var<uniform> size : f32;  // 0.6, [0.0, 1.0]
+var<uniform> wind : f32;  // 0.04, [0.0, 0.2]
+
+// iChannel0 is the noise. How much cloud there is in a place of the scene
+fn density(p : vec3f) -> f32 {
+    let shape = 1.0 - length(p * vec3f(0.62, select(0.95, 2.4, p.y < 0.0), 0.8));
+    if (shape + size < 0.35) { return 0.0; }
+    let drift = vec3f(iTime * wind, 0.0, 0.0);
+    let big   = textureSampleLevel(iChannel0, bilinearRepeatSampler, p * 0.3 + drift, 0.0).x;
+    let small = textureSampleLevel(iChannel0, bilinearRepeatSampler, p * 1.1 + drift * 2.0, 0.0).x;
+    return clamp((shape + size + big * 1.6 + small * 0.4 - 2.0) * 4.0, 0.0, 1.0);
+}
+
+fn mainImage(fragUV : vec2f, fragCoord : vec2f) -> vec4f {
+    // Where the camera looks through this pixel. Drag to turn it, and scroll to go in
+    let place = (fragUV * 2.0 - 1.0) / vec2f(iScene.projection[0][0], iScene.projection[1][1]);
+    let ray   = normalize((transpose(iScene.view) * vec4f(place, -1.0, 0.0)).xyz);
+
+    let sun  = normalize(vec3f(0.6, 0.5, 0.4));
+    let glow = max(dot(ray, sun), 0.0);
+    let sky  = mix(vec3f(0.94, 0.62, 0.5), vec3f(0.22, 0.36, 0.64), smoothstep(-0.95, 0.15, ray.y)) + vec3f(1.0, 0.7, 0.4) * pow(glow, 60.0) * 0.6;
+
+    // Each pixel starts in a different place, which hides the steps
+    const STEP = 0.07;
+    let start = length(iScene.cameraPos) - 2.4;
+    var along = max(start, 0.0) + STEP * fract(52.98 * fract(dot(fragCoord, vec2f(0.0671, 0.00584))));
+    var light = vec3f(0.0);
+    var clear = 1.0; // How much of what is behind can be seen
+    for (var i = 0; i < 70 && clear > 0.02; i++) {
+        let p     = iScene.cameraPos + ray * along;
+        let cloud = density(p);
+        if (cloud > 0.0) {
+            // How much cloud there is from here to the sun
+            var shade = 0.0;
+            for (var j = 1; j <= 5; j++) { shade += density(p + sun * 0.12 * f32(j)) * 0.12; }
+            let lit  = vec3f(0.78, 0.6, 0.44) * exp(-shade * 7.0) + vec3f(0.38, 0.37, 0.5) * (0.8 + 0.4 * p.y);
+            let kept = exp(-cloud * STEP * 9.0);
+            light += lit * clear * (1.0 - kept);
+            clear *= kept;
+        }
+        along += STEP;
+    }
+    return vec4f(light + sky * clear, 1.0);
+}
+`,
+    glsl: `uniform float size;  // 0.6, [0.0, 1.0]
+uniform float wind;  // 0.04, [0.0, 0.2]
+
+// iChannel0 is the noise. How much cloud there is in a place of the scene
+float density(vec3 p) {
+    float shape = 1.0 - length(p * vec3(0.62, p.y < 0.0 ? 2.4 : 0.95, 0.8));
+    if (shape + size < 0.35) return 0.0;
+    vec3  drift = vec3(iTime * wind, 0.0, 0.0);
+    float big   = textureLod(iChannel0, p * 0.3 + drift, 0.0).x;
+    float small = textureLod(iChannel0, p * 1.1 + drift * 2.0, 0.0).x;
+    return clamp((shape + size + big * 1.6 + small * 0.4 - 2.0) * 4.0, 0.0, 1.0);
+}
+
+vec4 mainImage(vec2 fragUV, vec2 fragCoord) {
+    // Where the camera looks through this pixel. Drag to turn it, and scroll to go in
+    vec2 place = (fragUV * 2.0 - 1.0) / vec2(iScene.projection[0][0], iScene.projection[1][1]);
+    vec3 ray   = normalize((transpose(iScene.view) * vec4(place, -1.0, 0.0)).xyz);
+
+    vec3  sun  = normalize(vec3(0.6, 0.5, 0.4));
+    float glow = max(dot(ray, sun), 0.0);
+    vec3  sky  = mix(vec3(0.94, 0.62, 0.5), vec3(0.22, 0.36, 0.64), smoothstep(-0.95, 0.15, ray.y)) + vec3(1.0, 0.7, 0.4) * pow(glow, 60.0) * 0.6;
+
+    // Each pixel starts in a different place, which hides the steps
+    const float STEP = 0.07;
+    float start = length(iScene.cameraPos) - 2.4;
+    float along = max(start, 0.0) + STEP * fract(52.98 * fract(dot(fragCoord, vec2(0.0671, 0.00584))));
+    vec3  light = vec3(0.0);
+    float clear = 1.0; // How much of what is behind can be seen
+    for (int i = 0; i < 70 && clear > 0.02; i++) {
+        vec3  p     = iScene.cameraPos + ray * along;
+        float cloud = density(p);
+        if (cloud > 0.0) {
+            // How much cloud there is from here to the sun
+            float shade = 0.0;
+            for (int j = 1; j <= 5; j++) shade += density(p + sun * 0.12 * float(j)) * 0.12;
+            vec3  lit  = vec3(0.78, 0.6, 0.44) * exp(-shade * 7.0) + vec3(0.38, 0.37, 0.5) * (0.8 + 0.4 * p.y);
+            float kept = exp(-cloud * STEP * 9.0);
+            light += lit * clear * (1.0 - kept);
+            clear *= kept;
+        }
+        along += STEP;
+    }
+    return vec4(light + sky * clear, 1.0);
+}
+`
+};
+
 const NEON: Sources = {
     wgsl: `var cam : texture_2d<f32>;    // webcam
 var<uniform> strength : f32;  // 1.5, [0.0, 4.0]
@@ -685,7 +1056,7 @@ export interface Template {
     build: (language: Language) => Pass[];
 }
 
-export type TemplateId = 'fullscreen' | 'mesh' | 'post' | 'feedback' | 'texture' | 'text' | 'mouse' | 'keyboard' | 'sound' | 'webcam' | 'cubemap' | 'compute';
+export type TemplateId = 'fullscreen' | 'mesh' | 'post' | 'feedback' | 'texture' | 'text' | 'mouse' | 'keyboard' | 'sound' | 'webcam' | 'cubemap' | 'voxels' | 'clouds' | 'compute';
 
 export const TEMPLATES: Record<TemplateId, Template> = {
     fullscreen: {
@@ -755,6 +1126,23 @@ export const TEMPLATES: Record<TemplateId, Template> = {
         build: (language) => {
             const mesh = createPass('mesh', 'Mesh', language, { code: MIRROR, channels: [PLACE] });
             return [mesh, createPass('image', 'Image', language, { code: SKY, channels: [from(mesh), PLACE] })];
+        }
+    },
+    voxels: {
+        title: 'Voxels',
+        description: 'A crystal of little cubes that grows',
+        build: (language) => {
+            const crystal = createPass('volume', 'Crystal', language, { code: CRYSTAL });
+            crystal.channels[0] = from(crystal);
+            return [crystal, createPass('image', 'Image', language, { code: CUBES, channels: [from(crystal)] })];
+        }
+    },
+    clouds: {
+        title: 'Clouds',
+        description: 'Soft shapes made of noise in 3D',
+        build: (language) => {
+            const noise = createPass('volume', 'Noise', language, { code: PUFFS });
+            return [noise, createPass('image', 'Image', language, { code: CLOUD, channels: [{ kind: 'pass', passId: noise.id, wrap: 'repeat' }] })];
         }
     },
     compute: {

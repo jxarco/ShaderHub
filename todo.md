@@ -33,7 +33,7 @@ Cerradas el 24-12-2026.
 - Pases Compute, y con ellos `#workgroup_count`, `#dispatch_once` y `#storage`
 - Storage buffers y texturas de escritura
 
-En un proyecto GLSL esas opciones aparecen desactivadas con el motivo. Image, Buffer, Common, Mesh, canales, uniforms propios y debug visual van en los dos.
+En un proyecto GLSL esas opciones aparecen desactivadas con el motivo. Image, Buffer, Common, Mesh, Volume, canales, uniforms propios y debug visual van en los dos.
 
 ### Por hacer
 - [x] Publicar la v2 en `shaderhub-next.pages.dev`
@@ -72,6 +72,9 @@ src/
 ### Motor
 - [x] Pases Image, Buffer (con feedback) y Common
 - [x] Pase Compute (solo WGSL: WebGL no tiene)
+- [x] Pase Volume: rellena una textura 3D de 32, 64 o 128 voxels por lado, que los demás leen con `texture_3d` o `sampler3D`. Con memoria, y si nada cambia se calcula una sola vez
+- [ ] Más adelante: arrays de texturas (`texture_2d_array` y `sampler2DArray`)
+- [ ] Más adelante: escribir en un volumen desde un pase Compute, para mover partículas dentro
 - [x] Uniforms por defecto: `iTime`, `iTimeDelta`, `iFrame`, `iRefreshRate`, `iResolution`, `iDate`, `iMouse`
 - [x] Uniforms propios: números, enteros con opciones, interruptores, vectores y color, con rango. Se declaran en el código, con su valor en el comentario, y el control sale en la propia línea
 - [x] Preprocesador: `#define` (también multilínea), `#undef`, `#if / #ifdef / #ifndef / #elif / #elseif / #else / #endif`
@@ -105,7 +108,7 @@ src/
 - [x] Biblioteca de snippets en los dos lenguajes, con un dibujo vivo de cada uno. Al escribir el nombre de una función se añade con todo lo que necesita; también desde el panel del editor o en la página `/snippets`
 - [x] Snippets propios: se guardan en el navegador al seleccionar código
 - [ ] Valores al pasar el ratón
-- [x] Plantillas de textura, texto, ratón, teclado, sonido, webcam, cubemap y compute. La de Animated de la v1 no vuelve: `iTime` ya sale en casi todas
+- [x] Plantillas de textura, texto, ratón, teclado, sonido, webcam, cubemap, voxels, nubes y compute. La de Animated de la v1 no vuelve: `iTime` ya sale en casi todas
 - [x] Sitio reservado en New shader, bloqueado: modelos 3D e imágenes propias
 - [x] Pausa, reinicio, pantalla completa y FPS
 - [x] Ajustes en el engranaje de la cabecera, guardados en el navegador: tema, lado de la preview, antialiasing, resolución y previews de las tarjetas
@@ -169,6 +172,7 @@ Hecho:
 - [x] Leer los valores numéricos de un píxel, y poder fijarlo
 - [x] Modos de visualización: directo, con signo, `fract`, longitud
 - [x] Atajos: `Alt` + clic, `Cmd/Ctrl + I` y `Esc`
+- [x] Inspeccionar también los pases Volume, en la capa que se está viendo
 - [ ] Más adelante: comparar dos variables
 - [ ] Más adelante: avisar de NaN e infinito
 - [ ] Más adelante: coste por pase
@@ -190,7 +194,7 @@ Hecho desde cero en `src/format/unity/`, sin reutilizar el código de `unity-to-
 - [x] Probado con 2.355 grafos públicos distintos: todos compilan en Chrome, en WebGPU y en WebGL
 - [ ] Repetir esa prueba: después cambiaron la lectura de `_MainTex`, el motor y las mezclas premultiplicada y multiplicada
 - [ ] Comparar algunos con Unity delante: solo se han revisado a ojo, sin captura de referencia
-- [ ] Texturas 3D y arrays de verdad (ahora ruido, y la primera capa)
+- [ ] Texturas 3D y arrays de verdad (ahora ruido, y la primera capa). El motor ya tiene volúmenes: falta leer las `Texture3D` de Unity y meterlas en uno
 - [ ] Cubemaps de verdad: el motor ya los tiene, pero el importador sigue pintando un cielo
 - [ ] Imágenes TGA, PSD y EXR: el navegador no las abre
 - [ ] Sombras y varias luces

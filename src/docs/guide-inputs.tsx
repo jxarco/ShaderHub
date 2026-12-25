@@ -77,7 +77,7 @@ function BuiltIn() {
                     [<C>iResolution</C>, <C>{vec2}</C>, 'Size of the canvas, in pixels'],
                     [<C>iDate</C>, <C>{vec4}</C>, 'Year, month from 0 to 11, day, and seconds since midnight'],
                     [<C>iMouse</C>, <C>MouseData</C>, 'See Mouse'],
-                    [<C>iScene</C>, <C>SceneData</C>, 'The camera. See Mesh'],
+                    [<C>iScene</C>, <C>SceneData</C>, 'The camera. See Mesh and Volume'],
                     [<C>iChannel0</C>, <C>{wgsl ? 'texture_2d<f32>' : 'sampler2D'}</C>, 'To iChannel3. See Channels']
                 ]}
             />

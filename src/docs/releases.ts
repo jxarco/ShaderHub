@@ -10,6 +10,7 @@ export const RELEASES: Release[] = [
         version: '1.0',
         changes: [
             ['Mesh passes', 'Vertex and fragment code on a torus, a sphere, a cube or a plane, with an orbit camera and smooth edges. Other passes can read the result.'],
+            ['Volume passes', 'A texture in 3D, with up to 128 voxels on each side, that other passes can read. It has memory, you can go through its slices, and there are templates for voxels and for clouds.'],
             ['Unity', 'Import a Shader Graph from Unity 2018 to Unity 6, in WGSL or in GLSL, with its subgraphs, functions, properties and images.'],
             ['Compute', 'Compute passes share their storage with the other passes, and it can be a struct, or as big as the canvas.'],
             ['Inputs', 'The keyboard, sounds, videos and cubemaps work in GLSL too. Also the microphone, the webcam, and any address.'],

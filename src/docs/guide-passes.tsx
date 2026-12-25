@@ -17,6 +17,7 @@ export const PASSES: Section = {
                             ['Image', 'One', 'The final result, over the whole canvas'],
                             ['Buffer', 'Any', 'A picture for other passes, or for its own next frame'],
                             ['Mesh', 'Any', 'A 3D model with its own vertex and fragment code'],
+                            ['Volume', 'Any', 'A 3D texture for other passes, or for its own next frame'],
                             ['Compute', 'Any', 'Code that writes wherever it wants. Only in WGSL'],
                             ['Common', 'One', 'Code that every other pass can use']
                         ]}
@@ -48,6 +49,7 @@ export const PASSES: Section = {
             )
         },
         { id: 'mesh', title: 'Mesh', Body: Mesh },
+        { id: 'volume', title: 'Volume', Body: Volume },
         {
             id: 'common',
             title: 'Common',
@@ -79,6 +81,66 @@ vec2 rotate(vec2 p, float angle) {
         { id: 'compute', title: 'Compute', Body: Compute }
     ]
 };
+
+function Volume() {
+    const wgsl = useDocsLanguage() === 'wgsl';
+    return (
+        <>
+            <p>
+                A volume is a texture in 3D: a cube with 32, 64 or 128 voxels on each side. <C>mainVolume</C> runs for every one of them and gives the four numbers to keep there, which can be a color, how much smoke there is, or anything else.
+            </p>
+            <Code run={{ pass: 'volume', name: 'A ball of voxels' }}>
+                {{
+                    wgsl: `fn mainVolume(uvw : vec3f, voxel : vec3i) -> vec4f {
+    // uvw goes from 0 to 1, and voxel counts from 0
+    let radius = 0.35 + 0.05 * sin(uvw.y * 20.0 + iTime * 3.0);
+    let ball   = step(length(uvw - 0.5), radius);
+    return vec4f(uvw * ball, ball);
+}`,
+                    glsl: `vec4 mainVolume(vec3 uvw, ivec3 voxel) {
+    // uvw goes from 0 to 1, and voxel counts from 0
+    float radius = 0.35 + 0.05 * sin(uvw.y * 20.0 + iTime * 3.0);
+    float ball   = step(length(uvw - 0.5), radius);
+    return vec4(uvw * ball, ball);
+}`
+                }}
+            </Code>
+            <p>
+                On its own you see it one slice at a time, with a slider to go through them. To draw it in 3D, choose it in a channel of another pass. That <C>iChannel</C> becomes a <C>{wgsl ? 'texture_3d<f32>' : 'sampler3D'}</C>, and you read it with three coordinates:
+            </p>
+            <Code>
+                {{
+                    wgsl: `let between = textureSampleLevel(iChannel0, bilinearSampler, uvw, 0.0); // Between voxels
+let exact   = textureLoad(iChannel0, voxel, 0);                         // Only one`,
+                    glsl: `vec4 between = texture(iChannel0, uvw);         // Between voxels
+vec4 exact   = texelFetch(iChannel0, voxel, 0); // Only one`
+                }}
+            </Code>
+            <List>
+                <li>
+                    <Term>Memory.</Term> A volume that reads itself gets its previous frame, like a Buffer. That is enough for smoke, or for something that grows.
+                </li>
+                <li>
+                    <Term>The camera.</Term> With a Volume pass you can drag the canvas and use the wheel, as with a Mesh. An Image pass finds its rays in <C>iScene</C>: the Voxels and Clouds templates start that way.
+                </li>
+                <li>
+                    <Term>Only once.</Term> When the code uses no channels, and nothing that changes such as <C>iTime</C> or <C>iMouse</C>, the volume is filled once and not in every frame. Noise that takes long to calculate fits well here.
+                </li>
+                <li>
+                    <C>VOLUME_SIZE</C> is how many voxels there are on each side, as a constant. It only exists in the code of the volume. Others can use <C>{wgsl ? 'textureDimensions(iChannel0)' : 'textureSize(iChannel0, 0)'}</C>.
+                </li>
+                {wgsl ? (
+                    <li>
+                        There are no pixels here, so <C>textureSample</C> does not work inside of a volume. Use <C>textureSampleLevel</C>.
+                    </li>
+                ) : (
+                    <li>Its channel has a filter and a wrap, like the one of an image. With Repeat, noise can go on without end.</li>
+                )}
+            </List>
+            <Note>With 128 voxels on each side there are two million, and they take 32 MB. Start with 64, and use more only if you miss the detail.</Note>
+        </>
+    );
+}
 
 function Compute() {
     return (
