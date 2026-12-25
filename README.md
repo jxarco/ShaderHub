@@ -52,6 +52,7 @@ src/
   unity/       The dialog to import a graph, and its examples
   data/        Where projects are stored
   editor/      Code editor, preview, passes and channels
+  export/      Pictures, GIFs and videos of a shader
   lessons/     The lessons, as data, and the blocks that run them
   docs/        The guide and the changelog, by chapters, and their index
   pages/       One file per route

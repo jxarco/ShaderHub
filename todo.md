@@ -111,7 +111,8 @@ src/
 - [x] Ajustes en el engranaje de la cabecera, guardados en el navegador: tema, lado de la preview, antialiasing, resolución y previews de las tarjetas
 - [x] Ajuste para poner el código a la izquierda y la preview a la derecha (D9)
 - [x] Ver un pase concreto
-- [ ] Exportar a GIF, PNG y WebM
+- [x] Exportar a PNG (hasta 4K), GIF, MP4 y WebM, fotograma a fotograma o en directo con sonido
+- [ ] Probar la exportación en Safari y en Firefox
 - [ ] Explicar líneas con IA: hoy la clave de la API vive en `localStorage`; repensarlo o quitarlo
 
 ### Comunidad

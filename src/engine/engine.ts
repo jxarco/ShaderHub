@@ -17,6 +17,11 @@ export interface EngineStats {
     height: number;
 }
 
+export interface Size {
+    width: number;
+    height: number;
+}
+
 /** A canvas pixel, from the top left. */
 export interface Pixel {
     x: number;
@@ -50,6 +55,8 @@ export interface EngineOptions {
     samples?: number;
     /** How much of the resolution of the screen to use, from 0 to 1. */
     resolution?: number;
+    /** A fixed size, in pixels, for a canvas that is not in the page. It has no loop: use `drawAt`. */
+    size?: Size;
 }
 
 const MAX_PIXEL_RATIO = 2;
@@ -101,6 +108,7 @@ export class Engine {
     private probeStale = false;
     private reading = false;
     private delta = 0;
+    private readonly born = Date.now();
     private last = performance.now();
     private time = 0;
     private frame = 0;
@@ -108,6 +116,8 @@ export class Engine {
     private frames = 0;
     private statsAt = performance.now();
     private touched = false;
+    /** Who wants every frame, right after it is drawn. */
+    private readonly watchers = new Set<() => void>();
     private pointer: { id: number; x: number; y: number } | null = null;
 
     private constructor(
@@ -119,8 +129,9 @@ export class Engine {
         this.inputs = new Inputs(options.textureUrl ?? ((asset) => asset));
         this.inputs.subscribe(() => (this.dirty = 'all'));
         this.observer = new ResizeObserver(() => this.resize());
-        this.observer.observe(canvas);
         this.resize();
+        if (options.size) return;
+        this.observer.observe(canvas);
         this.listen();
         this.request = requestAnimationFrame(this.tick);
     }
@@ -256,14 +267,77 @@ export class Engine {
     /** Copies a pass, or the final result, to a 2D canvas. */
     capture(target: HTMLCanvasElement, passId?: string) {
         const id = passId ?? this.outputId();
-        const context = target.getContext('2d');
-        if (!id || !context || !this.canvas.width) return;
+        if (!id || !this.canvas.width) return;
         // The canvas can only be read in the same task that draws it
         this.backend.present(id);
+        this.copyTo(target);
+        this.present();
+    }
+
+    /** Copies what the canvas shows, whatever it is, to a 2D canvas. */
+    snapshot(target: HTMLCanvasElement) {
+        this.present();
+        this.copyTo(target);
+    }
+
+    private copyTo(target: HTMLCanvasElement) {
+        const context = target.getContext('2d');
+        if (!context) return;
         const scale = Math.max(target.width / this.canvas.width, target.height / this.canvas.height);
         const [width, height] = [this.canvas.width * scale, this.canvas.height * scale];
         context.imageSmoothingQuality = 'high';
         context.drawImage(this.canvas, (target.width - width) / 2, (target.height - height) / 2, width, height);
+    }
+
+    get size(): Size {
+        return { width: this.canvas.width, height: this.canvas.height };
+    }
+
+    /** The moment of the last frame, in seconds. */
+    get moment() {
+        return this.time;
+    }
+
+    /** Calls back after each frame, when `snapshot` can copy it. Returns how to stop. */
+    watch(watcher: () => void): () => void {
+        this.watchers.add(watcher);
+        return () => void this.watchers.delete(watcher);
+    }
+
+    /** Looks at the same thing as another engine, from the same place. */
+    follow(other: Engine) {
+        this.camera.copy(other.camera);
+        this.viewed = other.viewed;
+        this.inputs.follow(other.inputs);
+        this.mouse.scroll = other.mouse.scroll;
+        if (!other.touched) return;
+        this.touched = true;
+        const place = ([x, y]: [number, number]): [number, number] => [(x / other.canvas.width) * this.canvas.width, (y / other.canvas.height) * this.canvas.height];
+        this.mouse.pos = place(other.mouse.pos);
+        this.mouse.start = place(other.mouse.start);
+    }
+
+    /** Draws one frame at an exact moment. */
+    drawAt(time: number, delta: number, frame: number) {
+        this.time = time;
+        this.delta = delta;
+        this.frame = frame;
+        this.fps = Math.round(1 / delta);
+        this.draw(this.born + time * 1000);
+    }
+
+    private draw(now: number, onlyInspection = false) {
+        for (const [key, frame] of this.inputs.frames()) this.backend.setInput(key, frame);
+        const today = new Date(now);
+        this.backend.render({
+            time: this.time,
+            timeDelta: this.delta,
+            frame: this.frame,
+            refreshRate: this.fps,
+            date: [today.getFullYear(), today.getMonth(), today.getDate(), (today.getTime() % 864e5) / 1000],
+            mouse: this.mouse,
+            scene: this.camera.scene(this.canvas.width / this.canvas.height)
+        }, onlyInspection);
         this.present();
     }
 
@@ -296,18 +370,8 @@ export class Engine {
         if (this.project && (!this.paused || this.dirty)) {
             // Paused frames repeat the last step, so nothing drifts while you look
             if (!this.paused) this.delta = delta;
-            for (const [key, frame] of this.inputs.frames()) this.backend.setInput(key, frame);
-            const today = new Date();
-            this.backend.render({
-                time: this.time,
-                timeDelta: this.delta,
-                frame: this.frame,
-                refreshRate: this.fps,
-                date: [today.getFullYear(), today.getMonth(), today.getDate(), (today.getTime() % 864e5) / 1000],
-                mouse: this.mouse,
-                scene: this.camera.scene(this.canvas.width / this.canvas.height)
-            }, this.paused && this.dirty === 'inspection');
-            this.present();
+            this.draw(Date.now(), this.paused && this.dirty === 'inspection');
+            this.watchers.forEach((watcher) => watcher());
             this.dirty = null;
             this.probeStale = true;
             this.mouse.click = -1;
@@ -333,8 +397,7 @@ export class Engine {
 
     private resize() {
         const ratio = Math.min(devicePixelRatio, MAX_PIXEL_RATIO) * (this.options.resolution ?? 1);
-        const width = Math.round(this.canvas.clientWidth * ratio);
-        const height = Math.round(this.canvas.clientHeight * ratio);
+        const { width, height } = this.options.size ?? { width: Math.round(this.canvas.clientWidth * ratio), height: Math.round(this.canvas.clientHeight * ratio) };
         if (!width || !height) return;
         this.canvas.width = width;
         this.canvas.height = height;

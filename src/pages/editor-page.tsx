@@ -222,6 +222,7 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
                 project={project}
                 engine={engine}
                 viewedPassId={viewPass && canViewPass ? selected.id : null}
+                broken={diagnostics.length > 0}
                 inspecting={inspecting}
                 inspectTarget={inspectTarget && project.passes.some((pass) => pass.id === inspectTarget.passId) ? inspectTarget : null}
                 onStopInspecting={() => toggleInspecting(false)}

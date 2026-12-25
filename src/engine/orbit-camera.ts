@@ -21,6 +21,12 @@ export class OrbitCamera {
         this.distance = Math.min(20, Math.max(1.8, this.distance * factor));
     }
 
+    copy(other: OrbitCamera) {
+        this.yaw = other.yaw;
+        this.pitch = other.pitch;
+        this.distance = other.distance;
+    }
+
     scene(aspect: number): SceneState {
         const cameraPos = new Float32Array([
             this.distance * Math.cos(this.pitch) * Math.sin(this.yaw),

@@ -143,6 +143,14 @@ export class Player {
         if (!this.live && this.element.readyState) this.element.currentTime = 0;
     }
 
+    /** Sends what it plays somewhere else too. Returns how to stop, or null if it is not a sound that can be heard. */
+    sendTo(place: AudioNode): (() => void) | null {
+        const { volume } = this;
+        if (!volume) return null;
+        volume.connect(place);
+        return () => volume.disconnect(place);
+    }
+
     mute(muted: boolean) {
         this.muted = muted;
         this.element.muted = this.kind === 'video' && muted;
@@ -264,6 +272,21 @@ export class Inputs {
             const frame = player.frame();
             if (frame) yield [key, frame];
         }
+    }
+
+    /** The sounds of the project as they are heard, to record them. Null without any. */
+    listen(): { track: MediaStreamAudioTrack; stop: () => void } | null {
+        if (!this.audio) return null;
+        const place = this.audio.createMediaStreamDestination();
+        const stops = [...this.players.values()].flatMap((player) => player.sendTo(place) ?? []);
+        if (!stops.length) return null;
+        return { track: place.stream.getAudioTracks()[0] as MediaStreamAudioTrack, stop: () => stops.forEach((stop) => stop()) };
+    }
+
+    /** Has the same keys down, and switched, as others. */
+    follow(other: Inputs) {
+        this.keys.set(other.keys);
+        this.keysChanged = true;
     }
 
     private setKey(code: number, row: number, on: boolean) {

@@ -149,6 +149,34 @@ const int STEPS = 32;
             )
         },
         {
+            id: 'exporting',
+            title: 'Exporting',
+            Body: () => (
+                <>
+                    <p>Next to full screen, below the canvas. It is all made in your browser, and goes to your downloads.</p>
+                    <Table
+                        head={['Format', 'What it is for']}
+                        rows={[
+                            ['PNG', 'The picture you see, or the same moment again in 1080p or 4K'],
+                            ['GIF', 'Works anywhere, but it only has 256 colors, so soft gradients lose some of them'],
+                            ['MP4', 'A video for almost any app or phone'],
+                            ['WebM', 'A video for the web']
+                        ]}
+                    />
+                    <List>
+                        <li>
+                            <Term>Frame by frame</Term> draws each frame at its exact moment, from the second you choose. The video is smooth even if your device is slow, and it can be bigger than your screen.
+                        </li>
+                        <li>
+                            <Term>Live</Term> records what you see while you use the mouse and the keys, with the size of the canvas. It takes the sounds of the channels too, but not your microphone or the sound of a video.
+                        </li>
+                        <li>Shaders with sounds, videos or a camera can only be recorded live, because those go at their own pace.</li>
+                        <li>Shaders with memory, such as the Feedback template, run again from the start. A bigger picture of them can be a bit different from what you see.</li>
+                    </List>
+                </>
+            )
+        },
+        {
             id: 'importing',
             title: 'Importing',
             soon: true,
@@ -169,10 +197,10 @@ const int STEPS = 32;
             )
         },
         {
-            id: 'exporting',
-            title: 'Exporting and sharing',
+            id: 'sharing',
+            title: 'Sharing',
             soon: true,
-            Body: () => <NotYet>Saving a picture, a GIF or a video, and putting a shader in another page.</NotYet>
+            Body: () => <NotYet>Putting a shader in another page.</NotYet>
         }
     ]
 };
