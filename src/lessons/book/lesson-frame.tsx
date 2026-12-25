@@ -63,7 +63,7 @@ export function LessonFrame({ info, intro, language, onLanguage, current, done, 
                     <p className="mb-1.5 text-sm text-muted-foreground">{info.level}</p>
                     <h1 className="mb-3.5 text-[clamp(32px,4vw,40px)] leading-[1.1] font-semibold tracking-[-0.025em]">{info.title}</h1>
                     <div className="mb-5 text-[17px] leading-[1.65]">{intro}</div>
-                    <LanguageToggle language={language} onChange={onLanguage} />
+                    {!info.withoutCode && <LanguageToggle language={language} onChange={onLanguage} />}
                 </div>
                 {children}
                 <nav aria-label="Lessons" className="flex flex-wrap items-center justify-between gap-4 border-t pt-7">

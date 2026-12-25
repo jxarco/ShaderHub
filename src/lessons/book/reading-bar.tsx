@@ -7,9 +7,11 @@ export function ReadingBar() {
         let frame = 0;
         const update = () => {
             frame = 0;
+            // The page can go away before this runs
+            if (!bar.current) return;
             const length = document.documentElement.scrollHeight - innerHeight;
             const read = length > 0 ? Math.min(1, Math.max(0, scrollY / length)) : 1;
-            bar.current!.style.transform = `scaleX(${read})`;
+            bar.current.style.transform = `scaleX(${read})`;
         };
         const schedule = () => {
             frame ||= requestAnimationFrame(update);

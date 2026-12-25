@@ -11,6 +11,8 @@ export interface LessonInfo {
     images: string[];
     /** What you can do after it. */
     goals: string[];
+    /** It is all text and figures, so there is no language to choose. */
+    withoutCode?: true;
     /** Every part, in order. The progress counts them. */
     parts: LessonPart[];
     Page: ComponentType<{ info: LessonInfo }>;

@@ -1,4 +1,8 @@
 import { createElement, lazy } from 'react';
+import carColors from '@/assets/lessons/car-colors.jpg';
+import carPicture from '@/assets/lessons/car-picture.jpg';
+import carTriangles from '@/assets/lessons/car-triangles.jpg';
+import carVertices from '@/assets/lessons/car-vertices.jpg';
 import diffuse from '@/assets/lessons/sphere-diffuse.jpg';
 import lit from '@/assets/lessons/sphere-lit.jpg';
 import normal from '@/assets/lessons/sphere-normal.jpg';
@@ -11,6 +15,27 @@ import type { LessonInfo } from './info';
 
 /** In reading order. */
 export const LESSONS: LessonInfo[] = [
+    {
+        slug: 'triangle-to-pixel',
+        title: 'From triangle to pixel',
+        summary: 'How a 3D car ends up as light on a screen. The whole trip through the graphics pipeline, with figures to play with and no code.',
+        level: 'Basics',
+        images: [carVertices, carTriangles, carColors, carPicture],
+        goals: ['Know what vertices, fragments and pixels are', 'Tell what the vertex shader, the rasterizer and the fragment shader do', 'Understand what people say about draw calls, aliasing or z-fighting'],
+        withoutCode: true,
+        parts: [
+            { id: 'see', title: 'The whole trip' },
+            { id: 'pixels', title: 'A picture is a grid of numbers' },
+            { id: 'triangles', title: 'Everything is made of triangles' },
+            { id: 'projection', title: 'From 3D to a flat screen' },
+            { id: 'raster', title: 'Which pixels it touches' },
+            { id: 'interpolation', title: 'What happens in between' },
+            { id: 'depth', title: 'Who is in front' },
+            { id: 'shading', title: 'What color it is' },
+            { id: 'takeaway', title: 'The map to take with you' }
+        ],
+        Page: lazy(() => import('./triangle-to-pixel'))
+    },
     {
         slug: 'normals-to-light',
         title: 'From normals to light',

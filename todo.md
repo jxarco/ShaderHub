@@ -210,13 +210,14 @@ Hecho desde cero en `src/format/unity/`, sin reutilizar el código de `unity-to-
 - [x] Formato nuevo, probado con *From normals to light*: teoría con fórmulas, figuras que se arrastran, pasos con la imagen a la vista y el valor de cada línea en un píxel, un fallo que arreglar y resumen para llevarse. La receta está en el README
 - [x] Sin preguntas ni exámenes: las clases son para disfrutar aprendiendo
 - **El estilo de todas las clases:** figuras planas que se arrastran, con sus números y su fórmula moviéndose a la vez. Si una idea puede ser una figura, que lo sea
-- [ ] Clases de introducción hechas solo con figuras, sin shader, para coger base. Propuestas, sin decidir: vectores · ángulos, seno y coseno · qué hace la GPU, del triángulo al píxel · color y luz · espacios y matrices
+- [x] La primera clase de todas, *From triangle to pixel*: el pipeline entero, solo con figuras y con un coche low poly como hilo
+- [ ] Más clases de introducción solo con figuras. Propuestas, sin decidir: vectores (la siguiente) · ángulos, seno y coseno · color y luz · espacios y matrices
 - [ ] Probar la clase piloto con alguien del equipo y ajustar el formato antes de escribir más
 - [ ] Pasar *From UVs to stripes* al formato nuevo
 - [ ] Llevar "sigue a este píxel" al editor normal
 - [ ] Página *Learn* por niveles, cuando haya más clases
 - [ ] El temario, unas 25 clases de cero a PRO. Para compañeros que trabajan con gráficos y casi no tienen experiencia:
-  - Desde cero: primer píxel · formas con distancias · movimiento · patrones
+  - Desde cero: del triángulo al píxel (hecha) · primer píxel · formas con distancias · movimiento · patrones
   - Superficies: UVs · normales y luz (hecha) · mover vértices · espacios y matrices · texturas y mipmaps · normal maps · Fresnel y reflejos · PBR
   - Efectos: ruido · disolver · toon · holograma · blur y bloom · gamma, HDR y tone mapping
   - Escenas sin modelos: SDF · ray marching · nubes

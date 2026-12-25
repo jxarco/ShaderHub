@@ -151,7 +151,9 @@ A lesson is a chapter of a graphics book that you can touch. [`src/lessons/norma
 
 It is here to be enjoyed. There are no questions to answer, no marks, and nothing has to be done to go on.
 
-What carries it are its figures: flat drawings with something to drag, the numbers next to it, and the formula they come from, all moving at the same time. When an idea can be a figure, make it one. A lesson that introduces a subject, such as vectors or color, can be made only of text and figures, without any shader. Then it only has parts 1, 2 and 6.
+What carries it are its figures: flat drawings with something to drag, the numbers next to it, and the formula they come from, all moving at the same time. When an idea can be a figure, make it one. A lesson that introduces a subject, such as vectors or color, can be made only of text and figures, without any shader. Then it only has parts 1, 2 and 6, and `withoutCode` in the list. [`src/lessons/triangle-to-pixel/`](src/lessons/triangle-to-pixel/index.tsx) is the model for those: its figures run a small rasterizer, so what they show is calculated and not drawn by hand.
+
+Explain each concept with its real name, and give it a comparison with something from outside of a computer: the assembly line of a factory, a stencil over graph paper, a crowd that holds up cards. First the comparison, then the term, then the formula.
 
 These are the parts of a lesson, in this order:
 
