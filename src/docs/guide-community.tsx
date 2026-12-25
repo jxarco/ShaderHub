@@ -92,6 +92,29 @@ export const COMMUNITY: Section = {
             )
         },
         {
+            id: 'collections',
+            title: 'Collections',
+            Body: () => (
+                <>
+                    <p>
+                        A collection is a list of shaders, yours or from others: examples of noise, ideas for a project, or what a class needs. <Term>Add to a collection</Term> is in the details of each shader, and in the menu of yours.
+                    </p>
+                    <List>
+                        <li>
+                            <Term>They start private.</Term> Make one public to share its address, or to show it in your profile.
+                        </li>
+                        <li>
+                            <Term>A private shader stays private</Term> inside of a public collection: only you see it there.
+                        </li>
+                        <li>
+                            <Term>There is room for 30,</Term> with up to 100 shaders in each one. A shader can be in several.
+                        </li>
+                    </List>
+                    <p>The shaders you like are in your profile too, in a list that only you see.</p>
+                </>
+            )
+        },
+        {
             id: 'accounts',
             title: 'Accounts and profiles',
             Body: () => (

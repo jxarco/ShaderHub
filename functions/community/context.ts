@@ -41,6 +41,10 @@ export async function findShader({ db, userId }: Context, id: unknown) {
     return { id: row.$id, author, isPublic, row };
 }
 
+export async function checkEmail(context: Context, what: string) {
+    if (!(await context.account()).verified) throw new Refusal(403, `Confirm your email before showing ${what} to everyone. You can ask for a new link in your account, and save it as private until then.`);
+}
+
 /** How many rows someone has added in the last `time`. */
 export async function countSince({ db, userId, now }: Context, table: Table, types: string[], time: number): Promise<number> {
     const recent = [equal('author_id', userId), after(now - time), limit(1)];

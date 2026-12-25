@@ -4,6 +4,7 @@ import type { Details } from '../../src/data/details.ts';
 import { interactionPermissions } from '../../src/data/permissions.ts';
 import type { AvatarChoice } from '../../src/data/profiles.ts';
 import { writeRichText } from '../../src/format/rich-text.ts';
+import { changeCollection, collect, createCollection, deleteCollection, type SavedCollection } from './collections.ts';
 import { countSince, findShader, newId, PAGE, Refusal, removeAll, signedIn, text, type Context } from './context.ts';
 import { equal, Failure, limit } from './database.ts';
 import { changeProfile, createProfile, type SavedProfile } from './profiles.ts';
@@ -28,7 +29,12 @@ export type Action =
     | { action: 'delete-shader'; shaderId: string }
     | { action: 'create-profile'; handle: string; name: string }
     /** Without an avatar, it keeps the one there is. Null takes it away. */
-    | { action: 'change-profile'; name: string; bio: string; avatar?: AvatarChoice | null; isPublic: boolean };
+    | { action: 'change-profile'; name: string; bio: string; avatar?: AvatarChoice | null; isPublic: boolean }
+    /** With a shader, it starts with it. */
+    | { action: 'create-collection'; name: string; isPublic: boolean; shaderId?: string }
+    | { action: 'change-collection'; collectionId: string; name: string; isPublic: boolean }
+    | { action: 'collect'; collectionId: string; shaderId: string; inside: boolean }
+    | { action: 'delete-collection'; collectionId: string };
 
 /** What each action answers when it ends well. */
 export interface Answers {
@@ -42,6 +48,10 @@ export interface Answers {
     'delete-shader': object;
     'create-profile': SavedProfile;
     'change-profile': SavedProfile;
+    'create-collection': SavedCollection;
+    'change-collection': SavedCollection;
+    collect: SavedCollection;
+    'delete-collection': object;
 }
 
 const MINUTE = 60_000;
@@ -139,6 +149,14 @@ export async function act(asked: unknown, context: Context): Promise<Answers[Act
             return createProfile(context, request);
         case 'change-profile':
             return changeProfile(context, request);
+        case 'create-collection':
+            return createCollection(context, request);
+        case 'change-collection':
+            return changeCollection(context, request);
+        case 'collect':
+            return collect(context, request);
+        case 'delete-collection':
+            return deleteCollection(context, request.collectionId);
         default:
             throw new Refusal(400, 'There is nothing like that to do here.');
     }

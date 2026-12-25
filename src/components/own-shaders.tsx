@@ -1,7 +1,8 @@
-import { Ellipsis, Globe, Lock, PencilLine, Trash2 } from 'lucide-react';
+import { Ellipsis, Globe, ListPlus, Lock, PencilLine, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
+import { CollectDialog } from '@/components/collect-dialog';
 import { CommunityCard } from '@/components/community-card';
 import { DeleteShaderDialog } from '@/components/delete-shader-dialog';
 import { DetailsDialog } from '@/components/details-dialog';
@@ -25,6 +26,7 @@ export function OwnShaders({ user, sort, onDeleted, children }: { user: User; so
     const [changes, setChanges] = useState<Record<string, CommunityShader | null>>({});
     const [editing, setEditing] = useState<CommunityShader | null>(null);
     const [deleting, setDeleting] = useState<CommunityShader | null>(null);
+    const [collecting, setCollecting] = useState<CommunityShader | null>(null);
     const change = (id: string, shader: CommunityShader | null) => setChanges((before) => ({ ...before, [id]: shader }));
 
     const save = async (shader: CommunityShader, details: Details) => change(shader.id, await updateDetails(user, shader, details));
@@ -69,6 +71,9 @@ export function OwnShaders({ user, sort, onDeleted, children }: { user: User; so
                                     <DropdownMenuItem onSelect={() => void switchVisibility(shader)}>
                                         {shader.isPublic ? <Lock /> : <Globe />} {shader.isPublic ? 'Make it private' : 'Make it public'}
                                     </DropdownMenuItem>
+                                    <DropdownMenuItem onSelect={() => setCollecting(shader)}>
+                                        <ListPlus /> Add to a collection
+                                    </DropdownMenuItem>
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(shader)}>
                                         <Trash2 /> Delete
@@ -88,15 +93,21 @@ export function OwnShaders({ user, sort, onDeleted, children }: { user: User; so
                 onClose={() => setEditing(null)}
                 onSubmit={(details) => save(editing!, details)}
             />
-            <DeleteShaderDialog shader={deleting} onDeleted={({ id }) => {
+            <CollectDialog user={user} shader={collecting} onClose={() => setCollecting(null)} />
+            <DeleteShaderDialog
+                shader={deleting}
+                onDeleted={({ id }) => {
                     change(id, null);
                     onDeleted();
-                }} onClose={() => setDeleting(null)} />
+                }}
+                onClose={() => setDeleting(null)}
+            />
         </>
     );
 }
 
-function OwnCard({ user, shader, children }: { user: User; shader: CommunityShader; children: ReactNode }) {
+/** One that can be private, which only its author can read. */
+export function OwnCard({ user, shader, children }: { user: User; shader: CommunityShader; children: ReactNode }) {
     const picture = usePrivatePicture(shader.isPublic ? null : shader.pictureId);
     return (
         <CommunityCard

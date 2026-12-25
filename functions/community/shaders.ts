@@ -2,7 +2,7 @@ import { pictureName } from '../../src/data/appwrite.ts';
 import { cleanDetails, cleanName, MAX_CODE, MAX_PICTURE, type Details } from '../../src/data/details.ts';
 import { interactionPermissions, shaderPermissions } from '../../src/data/permissions.ts';
 import { parseProject, type Project } from '../../src/format/project.ts';
-import { countSince, findShader, newId, PAGE, Refusal, removeAll, signedIn, text, type Context } from './context.ts';
+import { checkEmail, countSince, findShader, newId, PAGE, Refusal, removeAll, signedIn, text, type Context } from './context.ts';
 import { equal, Failure, limit, offset, type Row, type Stored } from './database.ts';
 
 /**
@@ -81,10 +81,6 @@ async function findOwn(context: Context, id: unknown) {
     return shader;
 }
 
-async function checkEmail(context: Context) {
-    if (!(await context.account()).verified) throw new Refusal(403, 'Confirm your email before showing a shader to everyone. You can ask for a new link in your account, and save it as private until then.');
-}
-
 export async function createShader(context: Context, { code, picture, details }: Asked): Promise<Saved> {
     const { db, files } = context;
     const userId = signedIn(context);
@@ -99,7 +95,7 @@ export async function createShader(context: Context, { code, picture, details }:
     ]);
     if (total >= SHADER_LIMITS.total) throw new Refusal(403, `An account has up to ${SHADER_LIMITS.total} shaders. Delete one to save this.`);
     if (recent >= SHADER_LIMITS.recent.most) throw new Refusal(429, 'That is a lot of new shaders in a short time. Try again in an hour.');
-    if (told.isPublic) await checkEmail(context);
+    if (told.isPublic) await checkEmail(context, 'a shader');
     if (original?.remixable === false && original.author_id !== userId) throw new Refusal(403, 'Its author does not let others save copies of it.');
 
     const id = newId();
@@ -149,7 +145,7 @@ export async function changeDetails(context: Context, { shaderId, details }: Ask
     const { db, files } = context;
     const { id, author, isPublic: wasPublic, row: before } = await findOwn(context, shaderId);
     const told = cleanDetails(details, { description: text(before.description), tags: Array.isArray(before.tags) ? before.tags : [] });
-    if (told.isPublic && !wasPublic) await checkEmail(context);
+    if (told.isPublic && !wasPublic) await checkEmail(context, 'a shader');
     const permissions = shaderPermissions(author, told.isPublic);
     const pictures = await files.named(pictureName(id));
     const updateRow = () => db.update('shaders', id, columns(told), permissions).catch(explainSize);

@@ -7,7 +7,7 @@ import { Failure, type Condition, type Database, type Files, type Row, type Stor
 export const NOW = Date.parse('2026-12-25T12:00:00Z');
 export const at = (minutes: number) => new Date(NOW + minutes * 60_000).toISOString();
 
-export const tables: Record<Table, Map<string, Row>> = { shaders: new Map(), users: new Map(), interactions: new Map() };
+export const tables: Record<Table, Map<string, Row>> = { shaders: new Map(), users: new Map(), interactions: new Map(), collections: new Map() };
 export const stored = new Map<string, Stored & { file: File }>();
 /** What was changed, in order. */
 export const writes: string[] = [];

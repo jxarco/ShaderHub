@@ -39,7 +39,7 @@ interface Query {
     values?: unknown[];
 }
 
-type Row = Record<string, unknown>;
+export type Row = Record<string, unknown>;
 
 async function get(path: string, queries: Query[] = []): Promise<unknown> {
     const search = new URLSearchParams(queries.map((query, i) => [`queries[${i}]`, JSON.stringify(query)]));
@@ -165,6 +165,15 @@ const commentsOf = (shaderId: string): Query[] => [
     { method: 'equal', attribute: 'shader_id', values: [shaderId] },
     { method: 'equal', attribute: 'type', values: ['comment', 'comment-reply'] }
 ];
+
+/** The public collections of someone, as they are saved. */
+export const listPublicCollections = (authorId: string) => getAll(documents('collections'), 'documents', [{ method: 'equal', attribute: 'author_id', values: [authorId] }]);
+
+/** Null when it does not exist, or is private. */
+export async function findPublicCollection(id: string): Promise<Row | null> {
+    const [row] = await getAll(documents('collections'), 'documents', [{ method: 'equal', attribute: '$id', values: [id] }]);
+    return row ?? null;
+}
 
 /** Textures, sounds, videos and cubemaps that shaders can use. */
 export const listAssets = once(async (): Promise<V1Asset[]> => {

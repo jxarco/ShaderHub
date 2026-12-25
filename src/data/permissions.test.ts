@@ -1,42 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { BUCKET_PERMISSIONS, collectionPermissions, interactionPermissions, profilePermissions, shaderPermissions, TABLE_PERMISSIONS } from './permissions';
 
-const canRead = (permissions: string[]) => permissions.filter((permission) => permission.startsWith('read'));
-const canChange = (permissions: string[]) => permissions.filter((permission) => !permission.startsWith('read'));
+const ANYONE = ['read("any")'];
+const ANA = ['read("user:ana")'];
 
 describe('permissions', () => {
-    it('shows public shaders to anyone, and private ones only to their author', () => {
-        expect(canRead(shaderPermissions('ana', true))).toEqual(['read("any")']);
-        expect(canRead(shaderPermissions('ana', false))).toEqual(['read("user:ana")']);
-    });
-
-    it('lets only the author change a collection', () => {
-        expect(collectionPermissions('ana')).toEqual(['read("user:ana")', 'update("user:ana")', 'delete("user:ana")']);
-    });
-
-    it('leaves shaders, likes, comments and profiles to the function of the community', () => {
-        for (const isPublic of [true, false]) {
-            expect(canChange(shaderPermissions('ana', isPublic))).toEqual([]);
-            expect(canChange(profilePermissions('ana', isPublic))).toEqual([]);
-            expect(canChange(interactionPermissions('ana', { author: 'leo', isPublic }))).toEqual([]);
+    it('shows what is public to anyone, and what is private only to its owner', () => {
+        for (const permissions of [shaderPermissions, profilePermissions, collectionPermissions]) {
+            expect(permissions('ana', true)).toEqual(ANYONE);
+            expect(permissions('ana', false)).toEqual(ANA);
         }
-        expect([TABLE_PERMISSIONS.shaders, TABLE_PERMISSIONS.interactions, TABLE_PERMISSIONS.users, BUCKET_PERMISSIONS]).toEqual([[], [], [], []]);
     });
 
     it('keeps what people say about a private shader between them and its author', () => {
-        expect(canRead(interactionPermissions('ana', { author: 'leo', isPublic: false }))).toEqual(['read("user:ana")', 'read("user:leo")']);
-        expect(canRead(interactionPermissions('leo', { author: 'leo', isPublic: false }))).toEqual(['read("user:leo")']);
+        expect(interactionPermissions('ana', { author: 'leo', isPublic: true })).toEqual(ANYONE);
+        expect(interactionPermissions('ana', { author: 'leo', isPublic: false })).toEqual(['read("user:ana")', 'read("user:leo")']);
+        expect(interactionPermissions('leo', { author: 'leo', isPublic: false })).toEqual(['read("user:leo")']);
     });
 
     it('never gives anything to a missing owner', () => {
-        expect(shaderPermissions('', false)).toEqual([]);
-        expect(shaderPermissions('', true)).toEqual(['read("any")']);
-        expect(profilePermissions('', false)).toEqual([]);
+        for (const permissions of [shaderPermissions, profilePermissions, collectionPermissions]) expect(permissions('', false)).toEqual([]);
     });
 
-    it('does not open the tables, because that opens every row', () => {
-        const { assets, collections } = TABLE_PERMISSIONS;
-        expect(collections).toEqual(['create("users")']);
-        expect(assets).toEqual(['read("any")']);
+    it('does not open the tables, because that opens every row, nor lets anyone write', () => {
+        const { assets, ...tables } = TABLE_PERMISSIONS;
+        for (const permissions of [...Object.values(tables), BUCKET_PERMISSIONS]) expect(permissions).toEqual([]);
+        expect(assets).toEqual(ANYONE);
     });
 });

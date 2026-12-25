@@ -3,7 +3,7 @@ import { BUCKET, DATABASE } from '../../src/data/appwrite.ts';
 /** What the function needs from the tables and the storage. */
 
 export type Row = Record<string, unknown> & { $id: string; $createdAt: string; $permissions: string[] };
-export type Table = 'shaders' | 'users' | 'interactions';
+export type Table = 'shaders' | 'users' | 'interactions' | 'collections';
 
 export interface Condition {
     method: 'equal' | 'greaterThan' | 'limit' | 'offset';

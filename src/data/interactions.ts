@@ -8,11 +8,25 @@ import { getConnection } from './connection';
 /** Likes, comments and views. The function of the community changes them, and reading them needs nothing special. */
 
 const ROWS = { databaseId: DATABASE, tableId: 'interactions' };
+const PAGE = 100;
 
 export async function isLiked(userId: string, shaderId: string): Promise<boolean> {
     const { tables, Query } = await getConnection();
     const { total } = await tables.listRows({ ...ROWS, queries: [Query.equal('type', 'like'), Query.equal('shader_id', shaderId), Query.equal('author_id', userId), Query.limit(1)] });
     return total > 0;
+}
+
+/** The public shaders that someone likes, the last one first. */
+export async function listLiked(userId: string): Promise<CommunityShader[]> {
+    const { tables, Query } = await getConnection();
+    const ids: string[] = [];
+    for (;;) {
+        const { rows, total } = await tables.listRows({ ...ROWS, queries: [Query.equal('type', 'like'), Query.equal('author_id', userId), Query.orderDesc('$createdAt'), Query.limit(PAGE), Query.offset(ids.length)] });
+        ids.push(...rows.map((row) => String(row.shader_id)));
+        if (!rows.length || ids.length >= total) break;
+    }
+    const shaders = new Map((await listCommunityShaders()).map((shader) => [shader.id, shader]));
+    return ids.map((id) => shaders.get(id)).filter((shader) => shader !== undefined);
 }
 
 /** Gives how many people like it now. */

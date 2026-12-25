@@ -40,7 +40,7 @@ npm run dev
 | `npm test` | Unit tests |
 | `npm run build` | Type-check and build to `dist/` |
 | `npm run permissions` | Check who can read and change what is saved in Appwrite, and fix it |
-| `npm run function` | Upload `functions/community` to Appwrite: it saves shaders, likes, comments and profiles, because browsers can only read them |
+| `npm run function` | Upload `functions/community` to Appwrite: it saves everything of the community, because browsers can only read them |
 | `npm run legacy` | Serve the v1 app |
 
 ## Layout

@@ -77,7 +77,11 @@ async function findChanges(): Promise<Change[]> {
         const shader = info.get(text(interaction.shader_id)) ?? { author: '', isPublic: false };
         row('interactions', shader.isPublic ? 'likes and comments of public shaders' : 'likes and comments of private or deleted shaders', interaction, interactionPermissions(text(interaction.author_id), shader));
     }
-    for (const collection of collections) row('collections', 'collections', collection, collectionPermissions(text(collection.author_id)));
+    for (const collection of collections) {
+        // Who can see a collection is only in its permissions
+        const isPublic = collection.$permissions.includes('read("any")');
+        row('collections', isPublic ? 'public collections' : 'private collections', collection, collectionPermissions(text(collection.author_id), isPublic));
+    }
 
     const code = new Map(shaders.map((shader) => [text(shader.file_id), shader.$id]));
     for (const file of files) {

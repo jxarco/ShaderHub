@@ -26,6 +26,10 @@ const router = createBrowserRouter([
             { path: '/explore', element: <ExplorePage /> },
             // The first version used the same address
             { path: '/user/:handle', element: <ProfilePage /> },
+            {
+                path: '/collection/:id',
+                lazy: async () => ({ Component: (await import('@/pages/collection-page')).CollectionPage })
+            },
             // Links from the first version
             { path: '/view/:id', loader: ({ params }) => redirect(`/shader/${decodeV1Id(params.id!) ?? params.id}`) },
             {

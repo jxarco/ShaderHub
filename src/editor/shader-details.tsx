@@ -1,8 +1,10 @@
-import { Info, MessageCircle } from 'lucide-react';
-import { useCallback } from 'react';
+import { Info, ListPlus, MessageCircle } from 'lucide-react';
+import { useCallback, useState } from 'react';
 import { Link } from 'react-router';
 import { AuthorLink } from '@/components/author-link';
+import { CollectDialog } from '@/components/collect-dialog';
 import { RichText } from '@/components/rich-text';
+import { SignInDialog } from '@/components/sign-in-dialog';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -11,6 +13,7 @@ import type { CommunityShader } from '@/data/community';
 import { listComments } from '@/data/interactions';
 import { plainText } from '@/format/rich-text';
 import { useRequest } from '@/hooks/use-request';
+import { useSession } from '@/hooks/use-session';
 import { Comments } from './comments';
 
 /** Who made a shader, what they say about it, and what others answer. */
@@ -54,7 +57,8 @@ export function ShaderDetails({ shader, own = false }: { shader: CommunityShader
     );
 }
 
-function Details({ shader: { author, description, createdAt, likes, views, tags }, own }: { shader: CommunityShader; own: boolean }) {
+function Details({ shader, own }: { shader: CommunityShader; own: boolean }) {
+    const { author, description, createdAt, likes, views, tags } = shader;
     return (
         <>
             {plainText(description) ? <RichText source={description} /> : <p>It has no description.</p>}
@@ -82,6 +86,21 @@ function Details({ shader: { author, description, createdAt, likes, views, tags 
             ) : (
                 !own && <p>By {author.name}</p>
             )}
+            <Collect shader={shader} />
+        </>
+    );
+}
+
+function Collect({ shader }: { shader: CommunityShader }) {
+    const { user } = useSession();
+    const [open, setOpen] = useState(false);
+    return (
+        <>
+            <Button variant="outline" size="sm" className="justify-self-start" onClick={() => setOpen(true)}>
+                <ListPlus /> Add to a collection
+            </Button>
+            {/* After signing in, it goes on with the collections */}
+            {user ? <CollectDialog user={user} shader={open ? shader : null} onClose={() => setOpen(false)} /> : <SignInDialog open={open} onOpenChange={setOpen} />}
         </>
     );
 }
