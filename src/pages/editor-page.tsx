@@ -1,6 +1,6 @@
 import { BookmarkPlus, Check, CircleAlert, Eye, Library, Lock } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { AccountMenu } from '@/components/account-menu';
 import { SettingsDialog } from '@/components/settings-dialog';
@@ -33,6 +33,7 @@ import { useLocalProject } from '@/hooks/use-local-project';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { useSession } from '@/hooks/use-session';
 import { cn } from '@/lib/utils';
+import { SearchButton } from '@/search/search-button';
 import { collect, insertion, readDefinitions } from '@/snippets/definitions';
 import { definitionsOf, fullLibrary, snippetFrom, type LocalSnippet } from '@/snippets/local-snippets';
 import { SaveSnippetDialog } from '@/snippets/save-snippet-dialog';
@@ -51,8 +52,10 @@ const INSPECT_SHORTCUT = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘I' : 
 
 export function EditorPage() {
     const { id = '' } = useParams();
+    // A copy changes its address without the router, so going back to the original can be the same place for it
+    const { key } = useLocation();
     const [attempt, setAttempt] = useState(0);
-    return <OpenedEditor key={`${id} ${attempt}`} id={id} onAgain={() => setAttempt(attempt + 1)} />;
+    return <OpenedEditor key={`${id} ${key} ${attempt}`} id={id} onAgain={() => setAttempt(attempt + 1)} />;
 }
 
 function OpenedEditor({ id, onAgain }: { id: string; onAgain: () => void }) {
@@ -504,6 +507,7 @@ function Editor({ initial, opened, onAgain }: EditorProps) {
                             }}
                         />
                     )}
+                    <SearchButton compact />
                     <SettingsDialog />
                     <AccountMenu />
                 </div>

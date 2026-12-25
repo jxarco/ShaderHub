@@ -4,6 +4,8 @@ export interface Chapter {
     /** Unique in its page: also the part of the address after #. */
     id: string;
     title: string;
+    /** Other words that people look for: the names it explains, and other ways to say them. */
+    keywords?: string;
     /** Something this version does not have yet. */
     soon?: boolean;
     Body: ComponentType;

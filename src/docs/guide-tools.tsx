@@ -10,8 +10,35 @@ export const TOOLS: Section = {
     title: 'Tools',
     chapters: [
         {
+            id: 'searching',
+            title: 'Searching',
+            keywords: 'find command palette',
+            Body: () => (
+                <>
+                    <p>
+                        <Key>{MOD} K</Key> finds anything from any page, also while you write code: your shaders and the ones of others, lessons, this guide, snippets and people. The arrows move through the results and <Key>Enter</Key> opens one. With <Key>{MOD} Enter</Key> it opens in another tab.
+                    </p>
+                    <List>
+                        <li>
+                            <Term>Lessons are found by what they explain.</Term> Search for z-fighting, or for the dot product, and you go to the part that tells you about it.
+                        </li>
+                        <li>
+                            <Term>So is this guide.</Term> Any built-in name, such as <C>iMouse</C>, leads to its chapter.
+                        </li>
+                        <li>
+                            <Term>Nobody else sees what is only yours.</Term> Your private shaders, and the ones that are only in this browser, are there just for you.
+                        </li>
+                        <li>
+                            Before you write anything, it has your latest shaders. It can also change the theme.
+                        </li>
+                    </List>
+                </>
+            )
+        },
+        {
             id: 'inspecting',
             title: 'Inspecting a value',
+            keywords: 'debug print variable value inspector',
             Body: () => (
                 <>
                     <p>
@@ -39,6 +66,7 @@ export const TOOLS: Section = {
         {
             id: 'snippets',
             title: 'Snippets',
+            keywords: 'library functions noise autocomplete suggestions',
             Body: () => (
                 <>
                     <p>
@@ -66,6 +94,7 @@ export const TOOLS: Section = {
         {
             id: 'preprocessor',
             title: 'Preprocessor',
+            keywords: '#define #undef #if #ifdef #ifndef #elif #else #endif macro',
             Body: () => (
                 <>
                     <p>WGSL has no preprocessor, so ShaderHub adds the useful part of the one in GLSL.</p>
@@ -106,10 +135,12 @@ const int STEPS = 32;
         {
             id: 'shortcuts',
             title: 'Shortcuts',
+            keywords: 'keys hotkeys keyboard commands',
             Body: () => (
                 <Table
                     head={['Keys', 'What they do']}
                     rows={[
+                        [<Key>{MOD} K</Key>, 'Search in the whole site'],
                         [<Key>{MOD} S</Key>, 'Save in your account'],
                         [<><Key>Alt</Key> and click</>, 'Inspect a name'],
                         [<Key>{MOD} I</Key>, 'Inspect what is under the cursor, or stop'],
@@ -124,6 +155,7 @@ const int STEPS = 32;
         {
             id: 'settings',
             title: 'Settings',
+            keywords: 'theme dark light antialiasing MSAA resolution performance slow side',
             Body: () => (
                 <>
                     <p>
@@ -152,6 +184,7 @@ const int STEPS = 32;
         {
             id: 'exporting',
             title: 'Exporting',
+            keywords: 'download record recording PNG GIF MP4 WebM video image 4K screenshot',
             Body: () => (
                 <>
                     <p>Next to full screen, below the canvas. It is all made in your browser, and goes to your downloads.</p>

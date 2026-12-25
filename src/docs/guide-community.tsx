@@ -11,6 +11,7 @@ export const COMMUNITY: Section = {
         {
             id: 'exploring',
             title: 'Exploring shaders',
+            keywords: 'filter tags remix copy fork',
             Body: () => (
                 <>
                     <p>
@@ -26,6 +27,7 @@ export const COMMUNITY: Section = {
         {
             id: 'older-shaders',
             title: 'Shaders from before 1.0',
+            keywords: 'first version v1 legacy',
             Body: () => (
                 <>
                     <p>They run here too, with a few differences:</p>
@@ -52,6 +54,7 @@ export const COMMUNITY: Section = {
         {
             id: 'saving',
             title: 'Saving in your account',
+            keywords: 'save private public publish delete limits',
             Body: () => (
                 <>
                     <p>
@@ -80,6 +83,7 @@ export const COMMUNITY: Section = {
         {
             id: 'likes',
             title: 'Likes and comments',
+            keywords: 'heart reply mention',
             Body: () => (
                 <>
                     <p>With an account, the heart at the top of the editor says that you like the shader of someone else. Everyone sees how many people like it, and Explore can sort by that.</p>
@@ -100,6 +104,7 @@ export const COMMUNITY: Section = {
         {
             id: 'collections',
             title: 'Collections',
+            keywords: 'list playlist favorites liked',
             Body: () => (
                 <>
                     <p>
@@ -123,6 +128,7 @@ export const COMMUNITY: Section = {
         {
             id: 'accounts',
             title: 'Accounts and profiles',
+            keywords: 'sign in sign up register password username avatar email profile bio',
             Body: () => (
                 <>
                     <p>
@@ -140,6 +146,7 @@ export const COMMUNITY: Section = {
         {
             id: 'sharing',
             title: 'Sharing',
+            keywords: 'embed iframe link',
             soon: true,
             Body: () => <NotYet>Putting a shader in another page.</NotYet>
         }

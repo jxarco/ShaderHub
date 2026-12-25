@@ -27,6 +27,12 @@ export function BookLesson({ info, intro, parts }: Props) {
     const book = useMemo(() => ({ info, language, setLanguage, progress }), [info, language, setLanguage, progress]);
     const reading = useReadingChapter(useMemo(() => [{ chapters: info.parts }], [info]));
 
+    // The lesson can arrive after the router looked for the part of the address. Coming back to it, the page is already in its place
+    useEffect(() => {
+        const part = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+        if (part && !scrollY) part.scrollIntoView();
+    }, []);
+
     return (
         <BookContext value={book}>
             <DocsLanguage value={book}>

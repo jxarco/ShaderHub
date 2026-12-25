@@ -11,6 +11,7 @@ export const IMPORTING: Section = {
         {
             id: 'unity-shader-graph',
             title: 'Unity Shader Graph',
+            keywords: 'shadergraph unitypackage subgraph convert HLSL',
             Body: () => (
                 <>
                     <p>
@@ -41,6 +42,7 @@ export const IMPORTING: Section = {
         {
             id: 'unity-parts',
             title: 'What each part becomes',
+            keywords: 'node property keyword custom function scene color depth',
             Body: () => (
                 <>
                     <Table
@@ -65,6 +67,7 @@ export const IMPORTING: Section = {
         {
             id: 'unity-differences',
             title: 'What looks different',
+            keywords: 'light shadows unityPosition scenePosition linear color',
             Body: () => (
                 <List>
                     <li>
@@ -88,6 +91,7 @@ export const IMPORTING: Section = {
         {
             id: 'your-files',
             title: 'Models and images',
+            keywords: 'gltf glb upload obj png jpg',
             soon: true,
             Body: () => (
                 <NotYet>

@@ -4,6 +4,7 @@ import { AccountMenu } from '@/components/account-menu';
 import { SettingsDialog } from '@/components/settings-dialog';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { SearchButton } from '@/search/search-button';
 
 const LINKS = [
     { to: '/explore', label: 'Explore' },
@@ -16,12 +17,12 @@ const LINKS = [
 export function SiteLayout() {
     return (
         <>
-            <header className="flex items-center gap-x-2 border-b px-3 py-3 sm:gap-x-7 sm:px-4 lg:px-10">
+            <header className="flex items-center gap-x-2 border-b px-2 py-3 sm:gap-x-7 sm:px-4 lg:px-10">
                 <Link to="/" className="flex shrink-0 items-center gap-2.5 rounded-md font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
                     <img src="/favicon.png" alt="" className="size-7" />
                     <span className="max-sm:sr-only">ShaderHub</span>
                 </Link>
-                <nav aria-label="Main" className="flex min-w-0 gap-2 overflow-x-auto text-[13px] sm:gap-5.5 sm:text-sm">
+                <nav aria-label="Main" className="flex min-w-0 gap-1.5 overflow-x-auto text-[13px] sm:gap-5.5 sm:text-sm">
                     {LINKS.map(({ to, label }) => (
                         <NavLink
                             key={to}
@@ -33,8 +34,9 @@ export function SiteLayout() {
                     ))}
                 </nav>
                 <div className="ml-auto flex items-center sm:gap-2">
+                    <SearchButton />
                     <SettingsDialog />
-                    <Button asChild size="lg" className="max-sm:mr-1 sm:px-3.5">
+                    <Button asChild size="lg" className="max-sm:mr-1 max-sm:size-8 sm:px-3.5">
                         <Link to="/new">
                             <Plus /> <span className="max-sm:sr-only">New shader</span>
                         </Link>

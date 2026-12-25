@@ -32,4 +32,6 @@ export interface LessonPart {
     /** Unique in its lesson, and part of the address after #. */
     id: string;
     title: string;
+    /** The technical words that it explains, so they can be searched: every Term of its text, and other names for them. */
+    terms?: string[];
 }

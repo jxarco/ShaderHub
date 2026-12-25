@@ -40,7 +40,7 @@ Van en paralelo a lo demás.
 - [ ] Probar la clase piloto con alguien del equipo, y ajustar el formato antes de escribir más
 - [ ] Pasar *From UVs to stripes* al formato nuevo
 - [ ] Llevar "sigue a este píxel" al editor normal
-- [ ] Buscador por concepto en *Learn*, cuando haya unas 10 clases: escribes "z-fighting" y vas a la parte que lo explica. Los términos ya están marcados con `<Term>`. De ahí sale también un glosario
+- [ ] Glosario, cuando haya unas 10 clases. Los conceptos de cada parte ya están en `terms`, en `src/lessons/index.ts`
 
 ### Clases por escribir
 

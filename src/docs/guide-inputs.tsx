@@ -5,16 +5,18 @@ export const INPUTS: Section = {
     id: 'inputs',
     title: 'Inputs',
     chapters: [
-        { id: 'built-in-uniforms', title: 'Built-in uniforms', Body: BuiltIn },
-        { id: 'mouse', title: 'Mouse', Body: Mouse },
+        { id: 'built-in-uniforms', title: 'Built-in uniforms', keywords: 'iTime iTimeDelta iFrame iRefreshRate iResolution iDate fps', Body: BuiltIn },
+        { id: 'mouse', title: 'Mouse', keywords: 'iMouse iMouse.pos iMouse.start iMouse.delta iMouse.press iMouse.click iMouse.scroll wheel touch pointer click', Body: Mouse },
         {
             id: 'your-uniforms',
             title: 'Your own uniforms',
+            keywords: 'custom slider control color picker range parameters var<uniform>',
             Body: YourUniforms
         },
         {
             id: 'channels',
             title: 'Channels',
+            keywords: 'iChannel0 iChannel1 iChannel2 iChannel3 feedback previous frame texture sampler2D',
             Body: () => (
                 <>
                     <p>
@@ -53,11 +55,11 @@ export const INPUTS: Section = {
                 </>
             )
         },
-        { id: 'textures', title: 'Textures', Body: Textures },
-        { id: 'images-by-address', title: 'Images from an address', Body: Images },
-        { id: 'keyboard', title: 'Keyboard', Body: Keys },
-        { id: 'sound-and-video', title: 'Sound and video', Body: SoundAndVideo },
-        { id: 'cubemaps', title: 'Cubemaps', Body: Cubemaps }
+        { id: 'textures', title: 'Textures', keywords: 'nearestSampler bilinearSampler trilinearSampler nearestRepeatSampler bilinearRepeatSampler trilinearRepeatSampler filter wrap mipmap repeat clamp textureSample', Body: Textures },
+        { id: 'images-by-address', title: 'Images from an address', keywords: 'url link picture photo png jpg CORS Wikimedia Imgur', Body: Images },
+        { id: 'keyboard', title: 'Keyboard', keywords: 'keyDown keyPressed keyState keys arrows', Body: Keys },
+        { id: 'sound-and-video', title: 'Sound and video', keywords: 'audio music microphone webcam camera spectrum fft mp3 mp4', Body: SoundAndVideo },
+        { id: 'cubemaps', title: 'Cubemaps', keywords: 'panorama sky environment reflection texture_cube samplerCube skybox hdr', Body: Cubemaps }
     ]
 };
 

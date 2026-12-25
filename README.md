@@ -34,6 +34,7 @@ It does not compete with other shader sites. An idea goes in when it is fun, or 
 
 - **Lessons** that read like a graphics book that you can touch, at `/learn`. There are five, in the first two of five blocks.
 - **Docs** with every sample in both languages, at `/docs`, and a changelog at `/docs/changelog`.
+- **Search** with `⌘K` or `Ctrl K`, in the whole site. Lessons are found by the concepts that they explain.
 
 **To share**
 
@@ -83,6 +84,7 @@ src/
   unity/       The dialog to import a graph, and its examples
   lessons/     The lessons, and the blocks they are made of
   docs/        The guide and the changelog
+  search/      The search of the whole site: what can be found, how, and its dialog
   pages/       One file per route
   components/  shadcn/ui components and shared pieces
   hooks/ lib/  Small shared pieces
@@ -133,6 +135,7 @@ Commenting, and making a shader or a collection public, need a confirmed email. 
 | **A single function for all writing** | The free plan has two. It is also one place for the rules and the limits |
 | **Images of your own are not uploaded** | Storage is limited. They stay in the browser, and saving a shader that uses them says so. An image with an address works for everyone |
 | **The importer of Unity is new** | It does not use the code of `unity-to-glsl`. Each node is written once in HLSL, and a translator turns it into both languages |
+| **The search runs in the browser** | The lists it needs are small, so it answers at once, keeps working for lessons and docs without Appwrite, and uses none of the limits of the free plan. With thousands of shaders, it would have to change |
 | **Snippets are copied into the shader** | There they can be changed and inspected, which a package with `#include` would not allow |
 | **Lessons have no quizzes** | They are to enjoy learning, not to feel examined |
 | **Preview on the left, code on the right** | Phones have the preview on top. A setting swaps the sides |
@@ -188,7 +191,7 @@ These are the parts of a lesson, in this order:
 5. **Your turn.** A picture to match, with hints that go from a nudge to the solution.
 6. **Take it with you.** What to remember, code to copy, when to use it, what it costs, what it is called in other engines, what usually goes wrong, and where to read more.
 
-The list of lessons is in [`src/lessons/index.ts`](src/lessons/index.ts), in the order of the page and with the block of each one. The last of its pictures is its cover. The lesson itself loads apart. Its address also goes in [`sitemap.xml`](public/sitemap.xml). The blocks are in [`src/lessons/book/`](src/lessons/book/):
+The list of lessons is in [`src/lessons/index.ts`](src/lessons/index.ts), in the order of the page and with the block of each one. The last of its pictures is its cover. The lesson itself loads apart. Its address also goes in [`sitemap.xml`](public/sitemap.xml), and the words marked with `Term` in the `terms` of their part, so the search finds them. The tests say when one is missing. The blocks are in [`src/lessons/book/`](src/lessons/book/):
 
 - `Figure`, `Formula` and `Table` have a number or a title, so the text can come back to them. Formulas are LaTeX, where `\N`, `\L` and `\V` are the normal, the light and the view, with the same color as in the figures. `\va`, `\vb` and `\vc` are three vectors without a job.
 - `Handle` is what can be dragged in a drawing, also with the keyboard. It calls for attention until someone moves it, and the `hint` of the `Figure` says it in words. `OnOff` takes away a part of a figure. `Plane` is a grid with numbers, with its arrows and its points to drag, and `useClock` is for what moves, always with a `PlayButton`. `LiveFigure` is a shader in a figure.
@@ -203,6 +206,7 @@ Every piece of code comes in WGSL and in GLSL, with the same names and on the sa
 The guide is a list of sections, each with its chapters: see [`src/docs/guide-start.tsx`](src/docs/guide-start.tsx). A new chapter shows up in the index on its own.
 
 - `<Code>` takes the sample in WGSL and in GLSL. With `run`, it gets a button that opens it in the editor.
+- `keywords` are other words that people look for, and the names from the code that it explains.
 - `soon` marks a chapter about something that does not work yet. Remove it, and write the chapter, when it does.
 - Add what changes to `src/docs/releases.ts`.
 

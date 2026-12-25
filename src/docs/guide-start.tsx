@@ -11,6 +11,7 @@ export const START: Section = {
         {
             id: 'first-shader',
             title: 'Your first shader',
+            keywords: 'mainImage fragUV fragCoord hello world start begin',
             Body: () => (
                 <>
                     <p>
@@ -46,6 +47,7 @@ export const START: Section = {
         {
             id: 'editor',
             title: 'The editor',
+            keywords: 'compile errors tabs restart pause autosave',
             Body: () => (
                 <>
                     <p>The result is on the left and the code on the right, unless you swap them in Settings. On a narrow screen, the result is on top.</p>
@@ -70,6 +72,7 @@ export const START: Section = {
         {
             id: 'languages',
             title: 'WGSL or GLSL',
+            keywords: 'WebGPU WebGL Shadertoy',
             Body: () => (
                 <>
                     <p>

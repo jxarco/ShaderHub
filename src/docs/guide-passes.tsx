@@ -8,6 +8,7 @@ export const PASSES: Section = {
         {
             id: 'how-passes-work',
             title: 'How passes work',
+            keywords: 'multipass texture 16 bits',
             Body: () => (
                 <>
                     <p>A shader is a list of passes that run in order, every frame. Each one draws to a texture of its own, and the last one that draws is what you see.</p>
@@ -31,6 +32,7 @@ export const PASSES: Section = {
         {
             id: 'image-and-buffer',
             title: 'Image and Buffer',
+            keywords: 'mainImage multipass',
             Body: () => (
                 <>
                     <p>
@@ -48,11 +50,12 @@ export const PASSES: Section = {
                 </>
             )
         },
-        { id: 'mesh', title: 'Mesh', Body: Mesh },
-        { id: 'volume', title: 'Volume', Body: Volume },
+        { id: 'mesh', title: 'Mesh', keywords: 'mainVertex mainFragment VertexInput Varyings iScene model view projection camera vertex 3D torus sphere cube plane', Body: Mesh },
+        { id: 'volume', title: 'Volume', keywords: 'mainVolume VOLUME_SIZE voxel 3D texture texture_3d sampler3D clouds smoke iScene', Body: Volume },
         {
             id: 'common',
             title: 'Common',
+            keywords: 'shared functions include',
             Body: () => (
                 <>
                     <p>What you write in Common is available in every pass: constants, functions, structs and defines. It draws nothing.</p>
@@ -78,7 +81,7 @@ vec2 rotate(vec2 p, float angle) {
                 </>
             )
         },
-        { id: 'compute', title: 'Compute', Body: Compute }
+        { id: 'compute', title: 'Compute', keywords: 'mainCompute screen #storage #workgroup_count #dispatch_once SCREEN_WIDTH SCREEN_HEIGHT textureStore particles simulation buffer', Body: Compute }
     ]
 };
 
