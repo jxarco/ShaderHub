@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { C, Key, List, Term } from './blocks';
+import { C, Key, List, NotYet, Term } from './blocks';
 import type { Section } from './contents';
 
 const LINK = 'underline underline-offset-4 hover:no-underline';
@@ -28,7 +28,7 @@ export const COMMUNITY: Section = {
             title: 'Shaders from before 1.0',
             Body: () => (
                 <>
-                    <p>Most of them run as they did. The ones that need compute, sound, video, cubemaps or the keyboard show the picture their author saved, and you can still read their code.</p>
+                    <p>They run here too, with a few differences:</p>
                     <List>
                         <li>
                             <Term>They are always 16:9,</Term> as they were then. New shaders fill the space they have.
@@ -38,6 +38,12 @@ export const COMMUNITY: Section = {
                         </li>
                         <li>
                             <Term>The mouse uses real pixels.</Term> On screens with a high density, <C>iMouse</C> used to have a different size from <C>iResolution</C>.
+                        </li>
+                        <li>
+                            <Term>The rows of the keyboard are in the order of the docs.</Term> Row 1 is the press and row 2 the switch. They used to be the other way round.
+                        </li>
+                        <li>
+                            <Term>A compute pass has one storage.</Term> There used to be two, which took turns in each frame.
                         </li>
                     </List>
                 </>
@@ -120,7 +126,7 @@ export const COMMUNITY: Section = {
             Body: () => (
                 <>
                     <p>
-                        Accounts from shaderhub.dev work here too. Each author has a page with their public shaders, at <C>/user/</C> and their name.
+                        Accounts from before 1.0 work here too. Each author has a page with their public shaders, at <C>/user/</C> and their name.
                     </p>
                     <p>
                         To create one, choose <Term>Sign in</Term> at the top of any page and then <Term>Create an account</Term>. Your username is in the address of your page, so everyone sees it. Your email is only for you: we send a link to confirm that it is yours, and another one if you forget your password.
@@ -130,6 +136,12 @@ export const COMMUNITY: Section = {
                     </p>
                 </>
             )
+        },
+        {
+            id: 'sharing',
+            title: 'Sharing',
+            soon: true,
+            Body: () => <NotYet>Putting a shader in another page.</NotYet>
         }
     ]
 };

@@ -1,202 +1,121 @@
-# ShaderHub v2: plan
+# ShaderHub: tareas
 
-> Los 51 shaders públicos de la v1 ya se ejecutan en la v2. Lo siguiente: el embed de *Comunidad*.
-> La app actual está intacta en `legacy/`.
-> Mockups: en `design/mockups/` (solo en local, fuera de git), y en un lienzo privado: https://claude.ai/artifact/4N9wccMVSaFgdt8yGwNN9C
+Solo lo que queda por hacer, en orden. Lo hecho se borra de aquí. Las decisiones y las explicaciones están en el [README](README.md), y el uso de la web en sus docs (`src/docs/`).
 
-## La idea
-
-Un taller para ver cómo funciona un shader por dentro: escribirlo, inspeccionarlo, aplicarlo a un modelo y aprender por el camino. No competimos con nadie; una idea entra si mola.
+**Lo siguiente: el embed.**
 
 ---
 
-## 1. Decisiones
-
-Cerradas el 24-12-2026.
-
-| # | Tema | Decisión |
-|---|---|---|
-| D1 | Lenguaje y build | TypeScript + Vite |
-| D2 | UI | React + shadcn/ui (con Tailwind) siempre que se pueda. Sin LexGUI |
-| D3 | Editor de código | CodeMirror 6 |
-| D4 | Backends | Paridad WebGPU (WGSL) y WebGL2 (GLSL) en todo lo posible. Lo que WebGL no pueda hacer se avisa en la interfaz |
-| D5 | Datos | Seguir en Appwrite, con un formato v2 que sepa leer el v1. v2 ya escribe todo lo de la comunidad, a través de una función |
-| D6 | Publicación | v2 en [shaderhub-next.pages.dev](https://shaderhub-next.pages.dev), un proyecto de Cloudflare Pages aparte que compila `refactor`; `main` sigue sirviendo la v1 hasta el cambio |
-| D7 | Idioma | Todo en inglés: web, lecciones, código, comentarios, README, docs y commits. Solo este documento va en castellano |
-| D8 | Tema | Claro y oscuro desde el primer componente |
-| D9 | Editor | Preview a la izquierda y código a la derecha, con un ajuste para invertirlo |
-| D10 | Shader ajeno | Se abre en el mismo editor, con detalles y comentarios en pestañas |
-| D11 | Versiones | De la 0.18.1 se pasa a la 1.0, que es lo que aquí llamamos v2 |
-| D12 | Plantillas | La de Animated de la v1 no vuelve: `iTime` ya sale en casi todas |
-| D13 | Explicar con IA | No vuelve |
-| D14 | Enlaces de la v1 | Se mantienen `/view/…` y `/user/…`, que ya funcionan. `/create`, `/liked`, `/embed/` y las páginas sueltas de los docs no se redirigen |
-| D15 | Imágenes propias | No se suben: el almacenamiento es limitado. Se quedan en el navegador, y al guardar se avisa |
-
-**Por qué CodeMirror y no Monaco** (el que usa `unity-to-glsl`): las lecciones llevan varios editores en la misma página, pesa bastante menos, va mejor en móvil y permite incrustar marcas y valores entre las líneas, justo lo que pide el debug visual. A cambio hay que buscar o escribir el resaltado de WGSL.
-
-### Lo que WebGL2 no puede hacer
-- Pases Compute, y con ellos `#workgroup_count`, `#dispatch_once` y `#storage`
-- Storage buffers y texturas de escritura
-
-En un proyecto GLSL esas opciones aparecen desactivadas con el motivo. Image, Buffer, Common, Mesh, Volume, canales, uniforms propios y debug visual van en los dos.
-
-### Por hacer
-- [ ] Subdominio propio para Appwrite antes del cambio: sin él, algunos navegadores bloquean la cookie de sesión y el SDK la guarda en `localStorage`
-
----
-
-## 2. Arquitectura
-
-```
-src/
-  engine/    Pases, recursos, compilación y debug. No sabe nada de React.
-    webgpu/  Backend WGSL
-    webgl/   Backend GLSL
-  format/    Formato de proyecto v2, lectura del v1 e importador de Unity.
-  data/      Appwrite: cuentas, shaders, interacciones, archivos.
-  editor/    Editor de código, uniforms, canales, inspector.
-  components/ Componentes de shadcn/ui y propios.
-  pages/     Home, explorar, editor, perfil, lecciones, embed.
-  lessons/   Contenido de las lecciones, como datos.
-  docs/      Guía y changelog.
-  snippets/  Biblioteca de funciones: código, demos, panel y página.
-  unity/     Diálogo para importar de Unity, y sus ejemplos.
-```
-
-- **El motor no depende de la UI.** Editor, previews, embeds y lecciones usan el mismo. Hoy el embed duplica su propio bucle.
-- **Una interfaz común para los dos backends.** Cada uno declara lo que soporta, y la UI lo consulta para activar o desactivar opciones.
-- **Todos los pases escriben en una textura**, y la pantalla solo muestra una de ellas. Así ver un buffer, inspeccionar un píxel o depurar una variable es el mismo mecanismo.
-- **Los errores guardan su origen** (pase y línea), también los que vienen de Common.
-
----
-
-## 3. Lo que falta en lo que ya existe
-
-### Motor
-- [ ] Más adelante: arrays de texturas (`texture_2d_array` y `sampler2DArray`)
-- [ ] Más adelante: escribir en un volumen desde un pase Compute, para mover partículas dentro
-- [ ] Probar el modo de compatibilidad de WebGPU en un equipo sin `core` (escrito, sin probar)
-- [ ] Probar en Safari, en Firefox y en un móvil de verdad: hasta ahora solo en Chrome
-
-### Canales
-- [ ] Imágenes propias. Ya se guardan en el navegador (IndexedDB) al importar de Unity; falta el botón para elegirlas en *Channels*. No salen del navegador (D15)
-- [ ] Más adelante: soportar HDR. Panorámicas `.hdr` (y quizá `.exr`) con su luz de verdad, en 16 bits, para que los reflejos brillen
-- [ ] Panorámicas desde el ordenador: va con el botón de elegir imágenes propias
-- [ ] Probar el micrófono con uno de verdad (la webcam ya está probada)
-
-### Editor
-- [ ] Lista completa de errores (ahora se ve el primero y cuántos más hay)
-- [ ] Valores al pasar el ratón
-- [ ] Probar la exportación en Safari y en Firefox
+## 1. Antes de sustituir a la v1
 
 ### Comunidad
-Solo con lectura:
-- [ ] Completar los docs: los capítulos marcados con "Soon" se escriben al implementar cada cosa
-- [ ] Compartir por enlace e iframe (embed nuevo, sobre el motor común)
-- [ ] Uso en móvil
+- [ ] **Embed:** compartir por enlace e iframe, sobre el motor común
+- [ ] Probar con una cuenta de verdad: editar el perfil, avatares, colecciones y *Liked*
+- [ ] Repasar el uso en móvil
 
-Con escritura en Appwrite, por fases. Se trabaja directamente sobre el proyecto real, sin uno de pruebas: casi nadie usa la v1 ahora, así que no pasa nada si se rompe algo unos días. Las fases 0 (permisos), 1 (cuentas), 2 (guardar shaders), 3 (likes, comentarios y visitas) y 4 (perfil, avatares, *Liked* y colecciones) están hechas. Falta el embed.
+### Modelos e imágenes propios
+- [ ] Cargar modelos 3D propios en un pase Mesh (glTF primero)
+- [ ] Botón en *Channels* para elegir imágenes propias, también panorámicas. No salen del navegador
+- [ ] Activar las dos tarjetas en *New shader*, que ya tienen su sitio
 
-**Para después del cambio**, porque la v1 no lo tiene:
-- [ ] Compartir los snippets propios con el código dentro del enlace, sin cuenta ni base de datos
-- [ ] Entrar con GitHub o Google. Necesita antes el subdominio de Appwrite: sin él, algunos navegadores bloquean la sesión
+### Probar
+- [ ] Safari, Firefox y un móvil de verdad, también la exportación: hasta ahora solo en Chrome
+- [ ] El micrófono con uno de verdad
+- [ ] El modo de compatibilidad de WebGPU, en un equipo sin `core`
+- [ ] Repetir la prueba del importador con los 2.355 grafos públicos de Unity, en WGSL y en GLSL: después cambiaron la lectura de `_MainTex`, el motor y dos mezclas
 
-**La función.** Todo lo de la comunidad solo lo escribe una función dentro de Appwrite (`functions/community`): sabe quién la llama, pone los límites, y al borrar u ocultar un shader hace lo mismo con lo que otros dijeron de él. Se sube con `npm run function` cada vez que cambia. El plan gratis da 2 funciones, y esta es la única.
-- Límites por cuenta: 10 shaders nuevos por hora y 200 en total, 128 KB de código y 1 MB de captura; 10 comentarios cada 10 minutos; 60 likes por hora; 30 colecciones, con 100 shaders cada una. Para comentar, o tener shaders o colecciones públicos, el email confirmado
-- La primera llamada tarda unos 2,3 s, y las siguientes 0,2 s
-
-**Permisos.** El navegador solo lee: lo público, y lo privado de cada uno (`author_id` es el dueño, también en un remix). Quién ve una colección solo lo dicen sus permisos: no hay columna para eso. Las reglas están en `src/data/permissions.ts`, y `npm run permissions` las comprueba y las repone. Hasta el cambio, en la v1:
-- No se puede guardar, publicar, comentar ni dar likes, y no se cuentan visitas. Quien se registra se queda sin perfil (la v2 se lo pide al entrar)
-- No se abren los shaders guardados desde la v2
-
-### Diferencias con la v1 al importar shaders
-- Se ven siempre en 16:9, como en la v1; los shaders nuevos llenan el hueco.
-- `fragCoord` ya no lleva medio píxel de más. En la v1 el primer píxel era 1.0; ahora es 0.5, como en Shadertoy.
-- `iMouse` va en píxeles reales del canvas. La v1 mezclaba píxeles de CSS y del canvas, así que en pantallas retina no coincidían.
-- Los cubemaps importados se ven del revés, como en la v1, porque sus shaders lo compensan. En los nuevos el cielo está arriba.
-- Teclado: la fila 1 es la pulsación y la 2 el interruptor, como dicen los docs de la v1 y Shadertoy. El código de la v1 las tenía cambiadas.
-- El storage de compute es uno solo. La v1 tenía dos y los alternaba en cada frame.
+### El cambio
+- [ ] Subdominio propio para Appwrite: sin él, algunos navegadores bloquean la cookie de sesión
+- [ ] `robots.txt` y `sitemap.xml` con las páginas de la v2
+- [ ] Escribir los capítulos de los docs marcados con "Soon"
+- [ ] Publicar en `shaderhub.dev`
+- [ ] Retirar `legacy/` y `npm run legacy`, y quitar del README lo que habla de la espera
+- [ ] Borrar las copias `appwrite-permissions-*.json` de este ordenador
 
 ---
 
-## 4. Lo nuevo
+## 2. Lecciones
 
-### Modelos 3D: pase Mesh
-- [ ] Cargar modelos propios (glTF primero). En New shader ya tienen su sitio reservado, y las imágenes propias también
+Van en paralelo a lo demás.
 
-### Debug visual
-- [ ] Más adelante: comparar dos variables
-- [ ] Más adelante: avisar de NaN e infinito
-- [ ] Más adelante: coste por pase
-- [ ] Más adelante: elegir la vuelta de un bucle (ahora se ve la última)
-- [ ] Más adelante: inspeccionar los pases Compute y su storage
+- [ ] Probar la clase piloto con alguien del equipo, y ajustar el formato antes de escribir más
+- [ ] Pasar *From UVs to stripes* al formato nuevo
+- [ ] Llevar "sigue a este píxel" al editor normal
+- [ ] Buscador por concepto en *Learn*, cuando haya unas 10 clases: escribes "z-fighting" y vas a la parte que lo explica. Los términos ya están marcados con `<Term>`. De ahí sale también un glosario
 
-Idea técnica: compilar una copia del shader que guarda la expresión en una variable aparte y la dibuja en otra textura. El shader original sigue igual, así que el feedback no se corrompe. Vale para WGSL y GLSL.
+### Clases por escribir
 
-### Unity → ShaderHub
-Hecho desde cero en `src/format/unity/`, sin reutilizar el código de `unity-to-glsl`. Falta:
-- [ ] Repetir la prueba con los 2.355 grafos públicos, que compilaban todos en Chrome, en WebGPU y en WebGL: después cambiaron la lectura de `_MainTex`, el motor y las mezclas premultiplicada y multiplicada
-- [ ] Comparar algunos con Unity delante: solo se han revisado a ojo, sin captura de referencia
-- [ ] Texturas 3D y arrays de verdad (ahora ruido, y la primera capa). El motor ya tiene volúmenes: falta leer las `Texture3D` de Unity y meterlas en uno
-- [ ] Cubemaps de verdad: el motor ya los tiene, pero el importador sigue pintando un cielo
+Unas 30 en total, de cero a PRO. Cada bloque se apoya en el anterior.
+
+**Basics**
+- [ ] **Transformaciones y sistemas de coordenadas** (la siguiente, solo figuras). Mover, girar y escalar. Qué es una matriz, y por qué importa el orden. Objeto, mundo y cámara, jerarquías, y qué eje va hacia arriba en Unity, Unreal y Blender. Si sale muy larga, se separa en dos
+- [ ] **La cámara 3D** (solo figuras). Campo de visión, perspectiva y ortográfica, near y far, y el camino completo hasta la pantalla
+- [ ] **Primer shader** (la primera con código). El fragment shader: coordenadas, color, uniforms y tiempo
+- [ ] **Las operaciones de un shader.** `mix`, `step`, `smoothstep`, `clamp`, `fract`, `abs`, `pow` y remapear, vistas a la vez como curva y como imagen
+- [ ] **Texturas** (después de *From UVs to stripes*). Leer una imagen con las UVs, filtros, repetición, mipmaps y sRGB
+
+**Surfaces** (orden por afinar)
+- [ ] Mover vértices
+- [ ] Normal maps
+- [ ] Fresnel y reflejos
+- [ ] PBR
+
+**Effects** (orden por afinar)
+- [ ] Formas con distancias
+- [ ] Patrones
+- [ ] Ruido
+- [ ] Disolver
+- [ ] Toon
+- [ ] Holograma
+- [ ] Blur y bloom
+- [ ] Gamma, HDR y tone mapping
+
+**Scenes**, sin modelos (orden por afinar)
+- [ ] SDF
+- [ ] Ray marching
+- [ ] Nubes
+
+**Pro** (orden por afinar)
+- [ ] Feedback y simulación
+- [ ] Shadow maps
+- [ ] Partículas con compute
+- [ ] Rendimiento. Necesita antes medir el coste de cada pase
+
+### Por decidir
+- [ ] Si estos temas tienen clase, y en qué bloque: depth testing a fondo, stencil testing, blending, face culling, frustum culling, framebuffers, cubemaps, instancing, antialiasing, parallax mapping, deferred shading, SSAO y geometry shaders (estos solo en teoría: no existen ni en WebGL2 ni en WebGPU)
+- [ ] Si se amplía el motor para practicar stencil, blending, culling e instancing, o se explican solo con figuras. Hoy un pase Mesh dibuja un solo modelo opaco
+
+---
+
+## 3. Después del cambio
+
+### Comunidad
+- [ ] Entrar con GitHub o Google. Necesita antes el subdominio de Appwrite
+- [ ] Compartir los snippets propios con el código dentro del enlace, sin cuenta ni base de datos
+
+### Editor y debug
+- [ ] Lista completa de errores (ahora se ve el primero, y cuántos más hay)
+- [ ] Valores al pasar el ratón
+- [ ] Comparar dos variables
+- [ ] Avisar de NaN e infinito
+- [ ] Coste de cada pase
+- [ ] Elegir la vuelta de un bucle (ahora se ve la última)
+- [ ] Inspeccionar los pases Compute y su storage
+
+### Motor
+- [ ] Panorámicas HDR (`.hdr`, y quizá `.exr`) en 16 bits, para que los reflejos brillen
+- [ ] Arrays de texturas (`texture_2d_array` y `sampler2DArray`)
+- [ ] Escribir en un volumen desde un pase Compute, para mover partículas dentro
+
+### Importador de Unity
+- [ ] Comparar algunos grafos con Unity delante: solo se han revisado a ojo
+- [ ] Texturas 3D y arrays de verdad (ahora ruido, y la primera capa). El motor ya tiene volúmenes: falta leer las `Texture3D`
+- [ ] Cubemaps de verdad (ahora un cielo pintado, aunque el motor ya los tiene)
 - [ ] Imágenes TGA, PSD y EXR: el navegador no las abre
 - [ ] Sombras y varias luces
 - [ ] Decidir qué hacer con el repo `unity-to-glsl`: archivarlo, o que apunte aquí
 
-### Lecciones
-- **El estilo de todas las clases:** figuras planas que se arrastran, con sus números y su fórmula moviéndose a la vez. Si una idea puede ser una figura, que lo sea. Sin preguntas ni exámenes: son para disfrutar aprendiendo. La receta está en el README
-- [ ] Probar la clase piloto con alguien del equipo y ajustar el formato antes de escribir más
-- [ ] Llevar "sigue a este píxel" al editor normal
-- [ ] Buscador por concepto en *Learn*, cuando haya unas 10 clases: escribes "z-fighting" y vas a la parte que lo explica. Los términos ya están marcados con `<Term>`. De ahí sale también un glosario
-
-#### Temario
-Unas 30 clases, de cero a PRO, para compañeros que trabajan con gráficos y casi no tienen experiencia. Cada bloque se apoya en el anterior.
-
-**Basics.** Las cinco primeras son solo figuras, sin código. A partir de la sexta se escribe.
-
-| # | Clase | Qué se aprende | Estado |
-|---|---|---|---|
-| 1 | From triangle to pixel | El mapa: qué pasa desde el modelo hasta el píxel | Hecha |
-| 2 | Vectores | Punto y dirección, longitud, sumar y escalar, normalizar, producto escalar y vectorial | Hecha |
-| 3 | Ángulos y ondas | Radianes, seno y coseno, girar en círculo, y el movimiento con el tiempo | Hecha |
-| 4 | Transformaciones y sistemas de coordenadas | Mover, girar y escalar. Qué es una matriz, y por qué importa el orden. Objeto, mundo y cámara, jerarquías, y qué eje va hacia arriba en Unity, Unreal y Blender. Si sale muy larga, se separa en dos | La siguiente |
-| 5 | La cámara 3D | Campo de visión, perspectiva y ortográfica, near y far, y el camino completo hasta la pantalla | |
-| 6 | Primer shader | El fragment shader: coordenadas, color, uniforms y tiempo | |
-| 7 | Las operaciones de un shader | `mix`, `step`, `smoothstep`, `clamp`, `fract`, `abs`, `pow` y remapear, vistas a la vez como curva y como imagen | |
-| 8 | From UVs to stripes | UVs, y repetir y cortar un patrón con lo de la clase 7 | Hecha, en el formato antiguo |
-| 9 | Texturas | Leer una imagen con las UVs, filtros, repetición, mipmaps y sRGB | |
-
-**Los bloques siguientes,** con el orden por afinar:
-- Surfaces: *From normals to light* (hecha, abre el bloque) · mover vértices · normal maps · Fresnel y reflejos · PBR
-- Effects: formas con distancias · patrones · ruido · disolver · toon · holograma · blur y bloom · gamma, HDR y tone mapping
-- Scenes, sin modelos: SDF · ray marching · nubes
-- Pro: feedback y simulación · shadow maps · partículas con compute · rendimiento (falta medir el coste de cada pase)
-
-**Por colocar.** Temas para tener en cuenta. Aún no está decidido si se hacen, ni dónde van:
-- Sin sitio todavía: depth testing (a fondo) · stencil testing · blending · face culling · frustum culling · framebuffers · cubemaps · geometry shader · instancing · antialiasing · parallax mapping · deferred shading · SSAO
-- Ya están en algún bloque: normal mapping y PBR (Surfaces) · bloom, gamma correction y HDR (Effects) · sombras en tiempo real (Pro)
-- Vistos por encima en *From triangle to pixel*: depth testing, face culling, framebuffers y antialiasing
-- El motor no deja practicar hoy stencil, blending, culling ni instancing: los pases Mesh dibujan un solo modelo opaco. Se pueden explicar con figuras, o ampliar el motor
-- Los geometry shaders no existen en WebGL2 ni en WebGPU: solo teoría, y con qué se sustituyen (instancing o compute)
-
-**Para que la web siga este orden:**
-- [ ] Pasar *From UVs to stripes* al formato nuevo. En la web ya está en Basics
-
-### Por explorar
+### Ideas
 - [ ] Historial de versiones de un shader
-- [ ] Paquetes con `#include`. De momento no: los snippets se copian en el shader, donde se pueden editar e inspeccionar
-- [ ] Un proxy para las webs que no dejan leer sus imágenes (CORS)
 - [ ] Clic en cualquier número del código para moverlo con un slider
-
----
-
-## 5. Orden de trabajo
-
-1. **Comunidad.** Falta: el embed. **Es lo siguiente.**
-2. **Modelos 3D propios.**
-3. **Cambio:** v2 sustituye a v1 y se retira `legacy/`. Se publica directamente en `shaderhub.dev` cuando esté todo. Para poder hacerlo:
-   - [ ] Terminar Comunidad (sección 3), con el embed incluido
-   - [ ] El subdominio de Appwrite (sección 1)
-   - [ ] `robots.txt` y `sitemap.xml` con las páginas de la v2
-
-Lo que ilusiona va primero, y además es lo que más condiciona el diseño del motor.
+- [ ] Un proxy para las webs que no dejan leer sus imágenes (CORS)

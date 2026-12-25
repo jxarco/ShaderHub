@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { C, Code, Key, List, NotYet, Note, Table, Term } from './blocks';
+import { C, Code, Key, List, Note, Table, Term } from './blocks';
 import type { Section } from './contents';
 
 const LINK = 'underline underline-offset-4 hover:no-underline';
@@ -110,6 +110,7 @@ const int STEPS = 32;
                 <Table
                     head={['Keys', 'What they do']}
                     rows={[
+                        [<Key>{MOD} S</Key>, 'Save in your account'],
                         [<><Key>Alt</Key> and click</>, 'Inspect a name'],
                         [<Key>{MOD} I</Key>, 'Inspect what is under the cursor, or stop'],
                         [<Key>Esc</Key>, 'Stop inspecting'],
@@ -175,32 +176,6 @@ const int STEPS = 32;
                     </List>
                 </>
             )
-        },
-        {
-            id: 'importing',
-            title: 'Importing',
-            soon: true,
-            Body: () => (
-                <NotYet>
-                    <ul className="grid gap-1.5">
-                        <li>
-                            <Term>Unity.</Term> Drop a <C>.shadergraph</C> file and get a GLSL shader, with its properties as uniforms and its textures as channels.
-                        </li>
-                        <li>
-                            <Term>3D models.</Term> Use your own <C>.glb</C> or <C>.gltf</C> file in a Mesh pass.
-                        </li>
-                        <li>
-                            <Term>Images.</Term> Read your own pictures in a channel.
-                        </li>
-                    </ul>
-                </NotYet>
-            )
-        },
-        {
-            id: 'sharing',
-            title: 'Sharing',
-            soon: true,
-            Body: () => <NotYet>Putting a shader in another page.</NotYet>
         }
     ]
 };

@@ -48,7 +48,7 @@ export const START: Section = {
             title: 'The editor',
             Body: () => (
                 <>
-                    <p>The result is on the left and the code on the right. On a narrow screen, the result is on top.</p>
+                    <p>The result is on the left and the code on the right, unless you swap them in Settings. On a narrow screen, the result is on top.</p>
                     <List>
                         <li>
                             <Term>It compiles while you write.</Term> Mistakes are marked on their line, and the last good picture stays until you fix them.
@@ -77,7 +77,7 @@ export const START: Section = {
                     </p>
                     <p>Choose GLSL if you come from Shadertoy or need to support older browsers. Choose WGSL to learn the language of WebGPU.</p>
                     <Note>
-                        Compute passes will only exist in WGSL, because WebGL 2 has nothing like them.
+                        Compute passes only exist in WGSL, because WebGL 2 has nothing like them.
                     </Note>
                 </>
             )
@@ -91,7 +91,7 @@ export const START: Section = {
                     <Link to="/learn" className={LINK}>
                         the lessons
                     </Link>{' '}
-                    explain one idea at a time with code you can change. In any of them, press <Key>Alt</Key> and click a name to see its value.
+                    explain one idea at a time, with figures to play with. In the ones that have code you can change it, and press <Key>Alt</Key> and click a name to see its value.
                 </p>
             )
         }

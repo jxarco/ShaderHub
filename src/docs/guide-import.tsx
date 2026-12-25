@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { C, List, Table, Term } from './blocks';
+import { C, List, NotYet, Table, Term } from './blocks';
 import type { Section } from './contents';
 
 const LINK = 'underline underline-offset-4 hover:no-underline';
@@ -83,6 +83,23 @@ export const IMPORTING: Section = {
                         <Term>Nodes that only make sense inside of Unity,</Term> such as the ones of its water, let their value through.
                     </li>
                 </List>
+            )
+        },
+        {
+            id: 'your-files',
+            title: 'Models and images',
+            soon: true,
+            Body: () => (
+                <NotYet>
+                    <ul className="grid gap-1.5">
+                        <li>
+                            <Term>3D models.</Term> Use your own <C>.glb</C> or <C>.gltf</C> file in a Mesh pass.
+                        </li>
+                        <li>
+                            <Term>Images.</Term> Read your own pictures in a channel. For now, an image needs <a href="#images-by-address" className={LINK}>an address</a>.
+                        </li>
+                    </ul>
+                </NotYet>
             )
         }
     ]

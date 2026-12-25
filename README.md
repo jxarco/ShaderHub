@@ -1,31 +1,47 @@
 # ShaderHub
 
-A workshop for seeing how a shader works: write it, take it apart, put it on a 3D model, and learn along the way.
+A workshop for seeing how a shader works: write it, take it apart, put it on a 3D model, and learn along the way. It runs in the browser, in WGSL on WebGPU and in GLSL on WebGL 2.
 
-> This branch is the v2 rewrite, still a prototype. Try it at [shaderhub-next.pages.dev](https://shaderhub-next.pages.dev). The current site, [shaderhub.dev](https://shaderhub.dev/), runs the code in [`legacy/`](legacy/).
+It does not compete with other shader sites. An idea goes in when it is fun, or when it helps someone to go from almost zero to working with graphics.
 
-## What works today
+> This branch is the rewrite that will be version 1.0. Try it at [shaderhub-next.pages.dev](https://shaderhub-next.pages.dev). The current site, [shaderhub.dev](https://shaderhub.dev/), still runs the first version, whose code is in [`legacy/`](legacy/).
 
-- **WGSL on WebGPU** and **GLSL on WebGL 2**, with the same features and the same results.
+- [What it has](#what-it-has)
+- [Getting started](#getting-started)
+- [How it is built](#how-it-is-built)
+- [The community and Appwrite](#the-community-and-appwrite)
+- [Decisions](#decisions)
+- [What changed since the first version](#what-changed-since-the-first-version)
+- [Adding things](#adding-things)
+
+**Where to look for what:** this file explains the project and why it is like this. [The docs of the site](https://shaderhub-next.pages.dev/docs), in [`src/docs/`](src/docs/), explain how to use ShaderHub and how to write a shader in it. [`todo.md`](todo.md), in Spanish, is only what is left to do.
+
+## What it has
+
+**To write shaders**
+
 - **Passes:** Image, Buffer (with feedback), Mesh, Volume, Compute (only in WGSL) and Common.
-- **Mesh passes** with editable vertex and fragment code, four models and an orbit camera.
-- **Volume passes** that fill a 3D texture for the others to read, with memory and up to 128 voxels on each side.
-- **Unity Shader Graph:** import a `.shadergraph`, from Unity 2018 to Unity 6, or a whole `.unitypackage`. It becomes WGSL or GLSL to read and change, with its properties as controls.
-- **Channels** that read any pass, the previous frame of the pass itself, a texture, a cubemap, a sound, a video, the keyboard, the microphone or the webcam.
-- **Uniforms** declared in the code, whose comments give them a value, a range and a control on their own line.
-- **Images from any address**, declared the same way.
-- **Explore** the shaders of the first version, with search, filters and sorting. The 51 public ones run here.
-- **Profiles** with the public shaders of each author, at the same address as in the first version (`/user/:name`).
-- **Comments** and replies of the first version, next to the details of each shader.
-- **Accounts**, the same ones as in the first version: sign up, confirm your email, and change or recover your password.
-- **Docs** at `/docs`, with every sample in both languages and an index that follows what you read, and a changelog at `/docs/changelog`.
-- **Live previews:** cards run their shader while the mouse rests on them, or when the keyboard reaches them. One at a time, and never when the system asks for less motion.
+- **Mesh passes** with editable vertex and fragment code, four models and an orbit camera. **Volume passes** fill a 3D texture of up to 128 voxels on each side.
+- **Channels** that read a pass, its previous frame, a texture, a cubemap, a sound, a video, the keyboard, the microphone or the webcam.
+- **Uniforms and images declared in the code**, whose comments give them a value, a range and a control, or an address.
 - **Inspecting:** see any variable or expression on the canvas, and read its real value at any pixel.
-- **Lessons** that read like a graphics book, at `/learn`: theory with its formulas, figures to drag, live code that shows the value of each line at a pixel, and exercises that check themselves. The first one has this format, and the second one still has the old one.
-- **Errors** marked on the exact line, including the ones that come from Common.
-- **Saving:** what you write is kept in the browser, and *Save* puts it in your account, private or public. Images of your own never leave the browser. Opening someone else’s shader and changing it makes a copy of your own.
+- **Errors** on their exact line, also the ones that come from Common.
+- **Snippets:** a library of functions in both languages, and your own.
+- **Unity Shader Graph:** a `.shadergraph` or a whole `.unitypackage`, from Unity 2018 to Unity 6, becomes code to read and change.
+- **Exporting** to PNG, GIF, MP4 and WebM.
 
-## Development
+**To learn**
+
+- **Lessons** that read like a graphics book that you can touch, at `/learn`. There are five, in the first two of five blocks.
+- **Docs** with every sample in both languages, at `/docs`, and a changelog at `/docs/changelog`.
+
+**To share**
+
+- **Accounts**, the same ones as in the first version, and shaders saved in them, private or public. Without an account, they stay in the browser.
+- **Explore**, with search, filters, sorting and live previews.
+- **Profiles**, **collections**, **likes**, **comments** and **copies** of the shaders of others.
+
+## Getting started
 
 Requires Node 22.22 or later.
 
@@ -34,111 +50,117 @@ npm install
 npm run dev
 ```
 
+It uses the real community, so there is nothing else to set up. There is no separate project for tests: what you save in an account while developing is real.
+
 | Command | What it does |
 |---|---|
 | `npm run dev` | Development server |
 | `npm test` | Unit tests |
 | `npm run build` | Type-check and build to `dist/` |
-| `npm run permissions` | Check who can read and change what is saved in Appwrite, and fix it |
-| `npm run function` | Upload `functions/community` to Appwrite: it saves everything of the community, because browsers can only read them |
-| `npm run legacy` | Serve the v1 app |
+| `npm run legacy` | Serve the first version |
+| `npm run function` | Upload `functions/community` to Appwrite. Needed every time it changes |
+| `npm run permissions` | Check who can read what is saved in Appwrite, and fix it |
 
-## Layout
+The last two are only for who runs the site. They ask for an Appwrite API key, which is never saved, and say what the key has to be able to do.
+
+**Publishing.** Cloudflare Pages builds the `refactor` branch at shaderhub-next.pages.dev, and `main` keeps serving the first version until this one replaces it.
+
+## How it is built
+
+TypeScript, Vite, React, Tailwind with [shadcn/ui](https://ui.shadcn.com/), and CodeMirror 6.
 
 ```
 src/
-  engine/      Passes, compiling and the frame loop. Knows nothing about React
+  engine/      Passes, compiling, inputs, inspecting and the frame loop
     webgpu/    WGSL backend
     webgl/     GLSL backend
-  format/      Project format and templates
+  format/      The format of a project, its templates, and the reader of the first version
     unity/     Unity Shader Graph importer, with its own HLSL translator in hlsl/
-  unity/       The dialog to import a graph, and its examples
-  data/        Where projects are stored
-  editor/      Code editor, preview, passes and channels
+  data/        What is saved: in Appwrite, and in the browser
+  editor/      Code editor, preview, passes, channels, comments and details
   export/      Pictures, GIFs and videos of a shader
+  snippets/    The library of functions, with its panel and its page
+  unity/       The dialog to import a graph, and its examples
   lessons/     The lessons, and the blocks they are made of
-  docs/        The guide and the changelog, by chapters, and their index
+  docs/        The guide and the changelog
   pages/       One file per route
   components/  shadcn/ui components and shared pieces
-legacy/        The v1 app
+  hooks/ lib/  Small shared pieces
+functions/
+  community/   The function that saves everything of the community
+scripts/       The two commands for Appwrite
+legacy/        The first version, as it was
 ```
 
-## Writing a pass
+- **The engine knows nothing about React.** The editor, the previews of the cards and the lessons run the same one.
+- **Both backends have the same interface,** and the same shader gives the same pixels in both.
+- **Every pass draws to a texture of its own,** with 16 bits for each component, and the canvas only shows one of them. Seeing a buffer, reading a pixel and inspecting a variable are all the same mechanism.
+- **Inspecting runs a copy of the pass,** which keeps the expression and writes it to another texture. The original does not change, so feedback is not affected.
+- **Errors keep where they come from:** the pass and the line, also when the code was in Common.
+- **The code is where uniforms live.** [`declarations.ts`](src/format/declarations.ts) reads and writes them, and [`declared.ts`](src/engine/declared.ts) turns them into the uniforms and channels that the engine knows.
+- **WGSL has no preprocessor,** so [`preprocess.ts`](src/engine/webgpu/preprocess.ts) adds one.
+- **All the kinds of cubemap** end up as the same six faces, in [`cubemap.ts`](src/engine/cubemap.ts).
 
-Image and Buffer passes define `mainImage`:
+## The community and Appwrite
 
-```wgsl
-fn mainImage(fragUV : vec2f, fragCoord : vec2f) -> vec4f
-```
+Accounts, shaders, pictures, likes, comments and collections are in [Appwrite](https://appwrite.io). The ids in [`appwrite.ts`](src/data/appwrite.ts) are public: what each one can do depends on the permissions.
 
-```glsl
-vec4 mainImage(vec2 fragUV, vec2 fragCoord)
-```
+**Browsers only read,** what is public and what is theirs. **Only one function writes,** [`functions/community`](functions/community/), which runs inside Appwrite. It knows who is calling, applies the limits, and keeps things together: when a shader is deleted or hidden, so is what others said about it.
 
-Mesh passes define `mainVertex` and `mainFragment`. Declare your own `struct Varyings` to send other values between them.
+- The rules about who can read each thing are in [`permissions.ts`](src/data/permissions.ts), and both the function and `npm run permissions` use them.
+- `author_id` says who owns something, also in a copy. Whether a collection is public is only in its permissions: there is no column for it.
+- The function runs only when someone calls it. After a while without calls, the first one takes about 2.3 seconds, and the next ones 0.2.
+- Its tests run the real code over [`fake-appwrite.ts`](functions/community/fake-appwrite.ts), in memory.
 
-```wgsl
-fn mainVertex(v : VertexInput) -> Varyings
-fn mainFragment(in : Varyings) -> vec4f
-```
+| What | Limit for each account |
+|---|---|
+| Shaders | 200, and 10 new ones in an hour. 128 KB of code and a picture of 1 MB in each one |
+| Collections | 30, with 100 shaders in each one |
+| Comments | 10 in 10 minutes, with up to 1,000 characters |
+| Likes | 60 in an hour |
 
-Every pass can read `iTime`, `iTimeDelta`, `iFrame`, `iRefreshRate`, `iResolution`, `iDate`, `iMouse`, `iScene` and `iChannel0` to `iChannel3`. The origin is the bottom left corner, in both languages.
+Commenting, and making a shader or a collection public, need a confirmed email. A view counts once an hour for each shader and browser.
 
-Volume passes define `mainVolume`, which runs for every voxel. The passes that read one get a `texture_3d<f32>`, or a `sampler3D` in GLSL, and `VOLUME_SIZE` is how many voxels it has on each side.
+## Decisions
 
-```wgsl
-fn mainVolume(uvw : vec3f, voxel : vec3i) -> vec4f
-```
+| Decision | Why, or what it means |
+|---|---|
+| **WebGPU and WebGL 2 at the same level** | Everything works in both when it is possible. When it is not, the interface says so instead of hiding it |
+| **Compute only in WGSL** | WebGL 2 has no compute passes, storage buffers or textures to write in |
+| **React with shadcn/ui** | Common pieces that are accessible, and whose code is ours to change |
+| **CodeMirror, not Monaco** | Lessons have several editors in a page. It is much lighter, works better on phones, and can put controls and values between the lines, which inspecting needs. The price was writing our own highlighting for WGSL |
+| **Keep Appwrite** | The accounts and the shaders of the first version are there. The new format also reads the old one |
+| **A single function for all writing** | The free plan has two. It is also one place for the rules and the limits |
+| **Images of your own are not uploaded** | Storage is limited. They stay in the browser, and saving a shader that uses them says so. An image with an address works for everyone |
+| **The importer of Unity is new** | It does not use the code of `unity-to-glsl`. Each node is written once in HLSL, and a translator turns it into both languages |
+| **Snippets are copied into the shader** | There they can be changed and inspected, which a package with `#include` would not allow |
+| **Lessons have no quizzes** | They are to enjoy learning, not to feel examined |
+| **Preview on the left, code on the right** | Phones have the preview on top. A setting swaps the sides |
+| **The shader of someone else opens in the same editor** | With its details and comments next to it. The first change makes a copy |
+| **Light and dark from the start** | Every component is made for both |
+| **From 0.18.1 to 1.0** | It is a new application, not one more version |
+| **Everything in English** | The site, the lessons, the code, the comments and the commits. Only `todo.md` is in Spanish |
 
-Compute passes define `mainCompute`, or functions with `@compute`. They write in `screen`, and `#storage`, `#workgroup_count` and `#dispatch_once` do what they did in the first version.
+Some things of the first version do not come back: the Animated template, because almost every template already uses `iTime`, and explaining a shader with AI.
 
-```wgsl
-fn mainCompute(id : vec3u)
-```
+## What changed since the first version
 
-### Uniforms
+Its links `/view/…` and `/user/…` still work. `/create`, `/liked`, `/embed/` and the separate pages of its docs do not.
 
-Declare them in the code. The comment has the value, the range and how to show it, and moving the control writes the new value there. The ones in Common reach every pass.
+Its shaders open here, with these differences:
 
-```wgsl
-var<uniform> speed : f32;    // 1.0, [0.0, 5.0]
-var<uniform> tint : vec3f;   // 1.0, 0.5, 0.2 color
-var<uniform> mode : i32;     // 0 {off, wrap, mirror}
-var photo : texture_2d<f32>; // https://example.com/photo.png
-```
+- They are always 16:9, as they were. New ones fill the space they have.
+- `fragCoord` starts at 0.5, as in Shadertoy. It used to start at 1.
+- `iMouse` uses the real pixels of the canvas. It used to mix them with the ones of CSS, which are different on screens with a high density.
+- Their cubemaps are upside down, because their code makes up for it. In new shaders, the sky is up.
+- In the keyboard, row 1 is the press and row 2 the switch, as its docs said. Its code had them the other way round.
+- A compute pass has one storage. There used to be two, which took turns in each frame.
 
-```glsl
-uniform float speed;     // 1.0, [0.0, 5.0]
-uniform vec3 tint;       // 1.0, 0.5, 0.2 color
-uniform int mode;        // 0 {off, wrap, mirror}
-uniform sampler2D photo; // https://example.com/photo.png [nearest clamp]
-```
+Until this version replaces it, the first one can only read: nothing can be saved, liked or commented there, and it does not open the shaders saved from here. Who signs up there gets no profile, and is asked for a username when they come here.
 
-A `samplerCube`, or a `texture_cube<f32>`, takes the address of a panorama, of a cross or a row with the six faces, of a `.zip` with them, or six addresses in one: `https://example.com/{px,nx,py,ny,pz,nz}.jpg`. [`cubemap.ts`](src/engine/cubemap.ts) turns all of them into the same thing.
+## Adding things
 
-[`declarations.ts`](src/format/declarations.ts) reads and writes them, and [`declared.ts`](src/engine/declared.ts) turns them into the uniforms and channels that the engine knows.
-
-### Textures
-
-In GLSL, the filter and the wrap are options of the channel. In WGSL, choose a sampler in the code: `nearestSampler`, `bilinearSampler` or `trilinearSampler`, or the same with `Repeat`, such as `bilinearRepeatSampler`.
-
-### Preprocessor
-
-WGSL has none of its own, so ShaderHub adds `#define` without parameters, `#undef`, `#if`, `#ifdef`, `#ifndef`, `#elif`, `#else` and `#endif`. What Common defines reaches every pass.
-
-## Inspecting
-
-Press `Alt` and click a name, or press `Cmd/Ctrl + I` with the cursor on it. The canvas shows its value instead of the result.
-
-- Move the cursor to another name, or select an expression such as `normal * 0.5 + 0.5`, to see that instead.
-- Move the pointer over the canvas to read the value at a pixel. Click to pin that pixel, and again to release it.
-- **Direct** shows the value as a color, **Signed** maps -1 to 1, **Fract** keeps the fractional part and **Length** shows the size of a vector.
-- A checkerboard marks the pixels where that code did not run.
-- Inside a loop you see the last time around. Matrices and textures have no value to show.
-
-`Esc` goes back to the result. The shader itself never changes: inspecting runs a copy of the pass that writes to its own texture.
-
-## Adding a snippet
+### Adding a snippet
 
 The functions are in [`src/snippets/code/`](src/snippets/code/), once in each language, with the same names and parameters. The comment above each one is its description. WGSL cannot have two functions with the same name, so the ones for 2D end in 2 and the ones for 3D in 3.
 
@@ -147,7 +169,7 @@ The functions are in [`src/snippets/code/`](src/snippets/code/), once in each la
 - Its picture is `src/snippets/pictures/<id>.webp`, 320 by 180.
 - Only add code whose license allows it. The ones that need a notice are in [`LICENSES.md`](src/snippets/LICENSES.md).
 
-## Adding a lesson
+### Adding a lesson
 
 A lesson is a chapter of a graphics book that you can touch. [`src/lessons/normals-to-light/`](src/lessons/normals-to-light/index.tsx) is the model for the rest. It teaches one idea, and takes it from zero to what engines do.
 
@@ -176,7 +198,7 @@ The list of lessons is in [`src/lessons/index.ts`](src/lessons/index.ts), in the
 
 Every piece of code comes in WGSL and in GLSL, with the same names and on the same lines.
 
-## Adding a chapter to the docs
+### Adding a chapter to the docs
 
 The guide is a list of sections, each with its chapters: see [`src/docs/guide-start.tsx`](src/docs/guide-start.tsx). A new chapter shows up in the index on its own.
 
@@ -184,7 +206,7 @@ The guide is a list of sections, each with its chapters: see [`src/docs/guide-st
 - `soon` marks a chapter about something that does not work yet. Remove it, and write the chapter, when it does.
 - Add what changes to `src/docs/releases.ts`.
 
-## Adding a node to the Unity importer
+### Adding a node to the Unity importer
 
 Each node is one entry in [`src/format/unity/nodes.ts`](src/format/unity/nodes.ts), written once in HLSL. The translator turns it into both languages.
 
@@ -196,4 +218,4 @@ The examples of the dialog are in [`src/unity/examples/`](src/unity/examples/ind
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Some snippets and the example graphs of Unity are by other people: see the licenses of the [snippets](src/snippets/LICENSES.md) and of the [examples](src/unity/examples/LICENSES.md).
