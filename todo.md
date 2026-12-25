@@ -2,21 +2,12 @@
 
 Solo lo que queda por hacer, en orden. Lo hecho se borra de aquí. Las decisiones y las explicaciones están en el [README](README.md), y el uso de la web en sus docs (`src/docs/`).
 
-**Lo siguiente: dejarlo listo para publicar.**
+**Lo siguiente: publicar en `shaderhub.dev`.**
 
 ---
 
 ## 1. Antes de sustituir a la v1
 
-### Comunidad
-- [ ] Repasar el uso en móvil
-
-### Probar
-- [ ] Repetir la prueba del importador con los 2.355 grafos públicos de Unity, en WGSL y en GLSL: después cambiaron la lectura de `_MainTex`, el motor y dos mezclas
-
-### El cambio
-- [ ] Esconder las tarjetas "Soon" de *New shader* y el capítulo *Models and images* de los docs
-- [ ] Versión 1.0.0, y un título y una imagen para cuando se comparta la web
 - [ ] Publicar en `shaderhub.dev`: pasar el dominio al proyecto `shaderhub-next` de Cloudflare
 - [ ] Retirar `legacy/` y `npm run legacy`, y quitar del README lo que habla de la espera
 - [ ] Borrar las copias `appwrite-permissions-*.json` de este ordenador
@@ -82,7 +73,7 @@ Unas 30 en total, de cero a PRO. Cada bloque se apoya en el anterior.
 ### Modelos e imágenes propios
 - [ ] Cargar modelos 3D propios en un pase Mesh (glTF primero)
 - [ ] Botón en *Channels* para elegir imágenes propias, también panorámicas. No salen del navegador
-- [ ] Volver a enseñar sus dos tarjetas en *New shader*, y escribir su capítulo de los docs
+- [ ] Activar sus dos tarjetas en *New shader*, y escribir su capítulo de los docs
 
 ### Probar
 - [ ] El micrófono con uno de verdad
@@ -108,6 +99,7 @@ Unas 30 en total, de cero a PRO. Cada bloque se apoya en el anterior.
 - [ ] Escribir en un volumen desde un pase Compute, para mover partículas dentro
 
 ### Importador de Unity
+- [ ] Repetir la prueba con los 2.355 grafos públicos, en WGSL y en GLSL: después cambiaron la lectura de `_MainTex`, el motor y dos mezclas
 - [ ] Comparar algunos grafos con Unity delante: solo se han revisado a ojo
 - [ ] Texturas 3D y arrays de verdad (ahora ruido, y la primera capa). El motor ya tiene volúmenes: falta leer las `Texture3D`
 - [ ] Cubemaps de verdad (ahora un cielo pintado, aunque el motor ya los tiene)

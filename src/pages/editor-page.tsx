@@ -451,7 +451,7 @@ function Editor({ initial, opened, onAgain }: EditorProps) {
     return (
         <div className="flex h-dvh flex-col">
             <title>{`${project.name || 'Untitled shader'} - ShaderHub`}</title>
-            <header className="flex items-center gap-3 border-b px-3.5 py-2">
+            <header className="flex items-center gap-1 border-b px-2.5 py-2 sm:gap-3 sm:px-3.5">
                 <Link to="/" aria-label="ShaderHub home" className="shrink-0">
                     <img src="/favicon.png" alt="" className="size-7" />
                 </Link>
@@ -461,7 +461,7 @@ function Editor({ initial, opened, onAgain }: EditorProps) {
                         value={project.name}
                         maxLength={64}
                         onChange={(event) => update((current) => ({ ...current, name: event.target.value }))}
-                        className="field-sizing-content max-w-full min-w-24 rounded-md px-1.5 py-1 text-sm font-semibold outline-none hover:bg-secondary focus-visible:bg-secondary focus-visible:ring-2 focus-visible:ring-ring/50"
+                        className="field-sizing-content max-w-full min-w-14 rounded-md sm:min-w-24 px-1.5 py-1 text-sm font-semibold outline-none hover:bg-secondary focus-visible:bg-secondary focus-visible:ring-2 focus-visible:ring-ring/50"
                     />
                 </h1>
                 <span className="rounded-md border px-1.5 py-0.5 font-mono text-xs text-muted-foreground uppercase max-sm:hidden">{project.language}</span>

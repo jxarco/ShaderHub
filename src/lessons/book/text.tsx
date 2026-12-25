@@ -34,12 +34,19 @@ export function M({ children }: { children: string }) {
 /** A formula on its own line. The ones that the text comes back to have a number. */
 export function Formula({ children, n }: { children: string; n?: number }) {
     return (
-        <div className="flex items-center gap-4 overflow-x-auto overflow-y-hidden py-1">
-            <div className="min-w-0 flex-1" dangerouslySetInnerHTML={useMath(children, true)} />
+        <div className="flex items-center gap-4 py-1">
+            {/* What \qquad keeps apart goes one below the other when it does not fit */}
+            <div className="flex min-w-0 flex-1 flex-wrap justify-center gap-x-10">
+                {children.split(/\s*\\qquad\s*/).map((part) => (
+                    <FormulaPart key={part} tex={part} />
+                ))}
+            </div>
             {n && <span className="shrink-0 text-sm text-muted-foreground">({n})</span>}
         </div>
     );
 }
+
+const FormulaPart = ({ tex }: { tex: string }) => <div className="max-w-full overflow-x-auto overflow-y-hidden px-1" dangerouslySetInnerHTML={useMath(tex, true)} />;
 
 export const Prose = ({ children, className }: { children: ReactNode; className?: string }) => (
     <div className={cn('flex max-w-[680px] flex-col gap-4.5 text-[17px] leading-[1.7]', className)}>{children}</div>

@@ -24,7 +24,7 @@ const WIDTH = 'mx-auto w-full max-w-7xl px-4 lg:px-10';
 export function HomePage() {
     return (
         <main>
-            <title>ShaderHub</title>
+            <title>ShaderHub - WebGPU and WebGL shader playground</title>
             <section className={`${WIDTH} flex flex-col gap-x-10 gap-y-10 pt-10 pb-12 md:flex-row md:items-center lg:gap-x-16`}>
                 <div className="min-w-0 flex-1">
                     <h1 className="mb-4.5 text-[clamp(38px,4.4vw,60px)] leading-[1.04] font-semibold tracking-[-0.035em] text-balance">See what your shader is doing</h1>

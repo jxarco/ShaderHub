@@ -11,7 +11,7 @@ import { handleProblem } from '@/data/profiles';
 type View = 'sign-in' | 'sign-up' | 'recover' | 'sent';
 
 const TITLES: Record<View, { title: string; text: string }> = {
-    'sign-in': { title: 'Sign in', text: 'Accounts from shaderhub.dev work here too.' },
+    'sign-in': { title: 'Sign in', text: 'Accounts from before 1.0 work here too.' },
     'sign-up': { title: 'Create an account', text: 'It is free, and only needed to share what you make.' },
     recover: { title: 'Recover your password', text: 'We will send you a link to choose a new one.' },
     sent: { title: 'Check your email', text: 'If that email has an account, it will get a link to choose a new password. It works for an hour.' }
