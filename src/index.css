@@ -112,6 +112,18 @@
     --success: #8fd6a8;
 }
 
+/* A ring that grows around what can be dragged */
+@keyframes handle-hint {
+    from {
+        transform: scale(0.8);
+        opacity: 0.6;
+    }
+    to {
+        transform: scale(2.8);
+        opacity: 0;
+    }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

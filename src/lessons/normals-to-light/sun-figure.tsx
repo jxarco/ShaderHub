@@ -54,7 +54,7 @@ export function SunFigure() {
                     <svg viewBox="-100 -100 200 200" className="pointer-events-none absolute inset-0 size-full">
                         <line x1={sun.x} y1={sun.y} x2={sun.x * 0.25} y2={sun.y * 0.25} stroke="#ffb454" strokeWidth={0.8} strokeDasharray="2 2.5" opacity={direction[2] < 0 ? 0.35 : 0.9} />
                         <g className="pointer-events-auto">
-                            <Handle label="The light" text={direction[2] < 0 ? 'Behind the ball' : 'In front of the ball'} value={(Math.atan2(-sun.y, sun.x) * 180) / Math.PI} min={-180} max={180} at={sun} color="#ffb454" onDrag={move} onStep={turn} />
+                            <Handle label="The light" text={direction[2] < 0 ? 'Behind the ball' : 'In front of the ball'} value={(Math.atan2(-sun.y, sun.x) * 180) / Math.PI} min={-180} max={180} at={sun} scale={0.65} color="#ffb454" onDrag={move} onStep={turn} />
                         </g>
                     </svg>
                 </LiveFigure>

@@ -20,7 +20,6 @@ export const LESSONS: LessonInfo[] = [
         goals: ['Read a normal by its color', 'Light a matte surface, and know where the formula comes from', 'Find out why a light looks wrong'],
         parts: [
             { id: 'see', title: 'What you will build' },
-            { id: 'guess', title: 'What do you think?' },
             { id: 'surface', title: 'Which way a surface faces' },
             { id: 'cosine', title: 'Why tilted surfaces are darker' },
             { id: 'dot', title: 'The dot product' },
@@ -28,7 +27,6 @@ export const LESSONS: LessonInfo[] = [
             { id: 'build', title: 'Build it' },
             { id: 'fix', title: 'Fix it' },
             { id: 'challenge', title: 'Your turn' },
-            { id: 'check', title: 'Check yourself' },
             { id: 'takeaway', title: 'Take it with you' }
         ],
         Page: lazy(() => import('./normals-to-light'))

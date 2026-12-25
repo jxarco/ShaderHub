@@ -1,19 +1,17 @@
-import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { Code as Sample } from '@/docs/blocks';
 import { BookLesson } from '../book/book-lesson';
 import { BuildSteps, type BuildStep } from '../book/build-steps';
 import { useBook } from '../book/context';
-import { Question } from '../book/question';
 import { Scrub } from '../book/scrub';
 import { Deeper, Figure, Formula, H3, KeyIdea, M, Prose, Table, Term } from '../book/text';
 import { WhenNear } from '../book/when-near';
 import type { LessonInfo } from '../info';
-import { lessonProject, type LessonChallenge as Challenge, type Scene } from '../lesson';
+import { type LessonChallenge as Challenge, type Scene } from '../lesson';
 import { LessonChallenge } from '../lesson-challenge';
 import { Code, Look } from '../look';
 import { BeamFigure } from './beam-figure';
-import { BROKEN, DIFFUSE, FIXED, GUESSES, LAMBERT, RIM_START, RIM_TARGET, SHOW_NORMAL, SNIPPET } from './code';
+import { BROKEN, DIFFUSE, FIXED, LAMBERT, RIM_START, RIM_TARGET, SHOW_NORMAL, SNIPPET } from './code';
 import { DotFigure } from './dot-figure';
 import { PlanetFigure } from './planet-figure';
 import { SunFigure } from './sun-figure';
@@ -44,26 +42,6 @@ function See() {
     );
 }
 
-function Guess() {
-    const { language, progress } = useBook();
-    const pictures = useMemo(() => {
-        const project = (code: typeof GUESSES.soft) => lessonProject(BALL, language, code[language]);
-        return { hard: project(GUESSES.hard), soft: project(GUESSES.soft), shiny: project(GUESSES.shiny) };
-    }, [language]);
-    return (
-        <Question
-            onAnswer={() => progress.complete('guess')}
-            options={[
-                { label: 'Half of it is lit', picture: pictures.hard, why: 'This is what you get if each point only asks whether it can see the light. But seeing it is not enough: how directly the light arrives matters too.' },
-                { label: 'It fades little by little', picture: pictures.soft, right: true, why: 'The more a point turns away from the light, the less it gets. The next pages explain how much less, exactly.' },
-                { label: 'There is a small bright spot', picture: pictures.shiny, why: 'That is how something polished looks, because it reflects the light towards one place. Chalk scatters it everywhere.' }
-            ]}
-        >
-            <p>Imagine a ball of chalk in a dark room, with one lamp far away on the right. Before reading on: which of these is it?</p>
-        </Question>
-    );
-}
-
 function Surface() {
     return (
         <>
@@ -85,6 +63,7 @@ function Surface() {
             </Prose>
             <Figure
                 n={2}
+                hint="Drag the point around the ball"
                 caption={
                     <>
                         The faint arrows are the normals of the vertices. In between, the violet one is their mix, and the gray one is the real direction of the flat piece.
@@ -145,6 +124,7 @@ function Cosine() {
             </Prose>
             <Figure
                 n={3}
+                hint="Drag the light"
                 caption={
                     <>
                         One beam, always as wide and as strong. The angle <M>{'\\theta'}</M> goes from the normal to the light, and is called the angle of incidence. The strip under the line shows what you would see on the surface.
@@ -162,7 +142,7 @@ function Cosine() {
                     <M>{'E_{\\perp}'}</M> is what the surface would get facing the light. This is <Term>Lambert’s cosine law</Term>, which Johann Heinrich Lambert published in 1760. You know it from outside: at noon the Sun is high and burns, and in the evening the same Sun arrives almost flat and hardly warms. It is also the reason for winter.
                 </p>
                 <p>
-                    Put it at 60° and read the number: 0.50. Two thirds of the way down, but half of the light. The cosine changes slowly at the beginning and fast at the end, and that is the soft fade that you saw on the chalk ball.
+                    Put it at 60° and read the number: 0.50. Two thirds of the way down, but half of the light. The cosine changes slowly at the beginning and fast at the end, and that is the soft fade that every matte ball has, from its bright side to its dark one.
                 </p>
             </Prose>
             <KeyIdea>
@@ -187,10 +167,18 @@ function Dot() {
                 </p>
                 <Formula n={5}>{'\\N \\cdot \\L = \\lvert \\N \\rvert\\, \\lvert \\L \\rvert \\cos\\theta'}</Formula>
                 <p>
-                    When both lengths are 1 they disappear, and what is left is <M>{'\\cos\\theta'}</M>. Three multiplications and two additions, with no angle anywhere. Move both arrows.
+                    When both lengths are 1 they disappear, and what is left is <M>{'\\cos\\theta'}</M>. Three multiplications and two additions, with no angle anywhere. In the figure both arrows are flat, so they only have <M>x</M> and <M>y</M>. Move them, and both formulas always agree.
                 </p>
             </Prose>
-            <Figure n={4} caption="On the left, the thick line is the shadow that L casts on the line of N: its projection. On the right, that same length on the curve of the cosine. It does not matter how both arrows are placed, only the angle between them.">
+            <Figure
+                n={4}
+                hint="Drag either arrow, or the point on the curve"
+                caption={
+                    <>
+                        In the circle, the thick line is the shadow that <M>{'\\L'}</M> casts on the line of <M>{'\\N'}</M>: its <Term>projection</Term>. In the plot, that same length for every angle: the curve of the cosine. It does not matter where the arrows point, only the angle between them. Then let their length change: the angle stays, and the result does not.
+                    </>
+                }
+            >
                 <DotFigure />
             </Figure>
             <Prose>
@@ -253,7 +241,7 @@ function Model() {
                 <p>All together, this is the whole model:</p>
                 <Formula n={6}>{'\\text{color} = \\text{albedo} \\times \\big(\\text{ambient} + \\max(\\N \\cdot \\L,\\ 0)\\big)'}</Formula>
             </Prose>
-            <Figure n={5} caption="Drag the light around the ball. Past the edge it goes behind, and leaves a crescent, like the Moon. The three numbers are its direction, seen from where you are.">
+            <Figure n={5} hint="Drag the light around the ball" caption="Past the edge, the light goes behind and leaves a crescent, like the Moon. The three numbers are its direction, seen from where you are.">
                 <SunFigure />
             </Figure>
             <Prose>
@@ -455,47 +443,6 @@ function Exercise({ challenge }: { challenge: Challenge }) {
 const Fix = () => <Exercise challenge={FIX} />;
 const Rim = () => <Exercise challenge={RIM} />;
 
-function Check() {
-    const { progress } = useBook();
-    return (
-        <div className="flex flex-col gap-10">
-            <Question
-                options={[
-                    { label: 'It is twice as bright', why: 'The formula would not notice: it has no idea what is next to a point.' },
-                    { label: 'Nothing changes', right: true, why: 'Each point only knows its normal, its albedo and the light. To let a wall cast a shadow or bounce light, the shader needs to know about the rest of the scene.' },
-                    { label: 'It gets the shadow of the wall', why: 'That is what would happen outside of a computer. Here nobody checks what is between a point and the light.' }
-                ]}
-            >
-                <p>
-                    <strong className="font-semibold">1.</strong> You put a wall between the ball and the light. What does this shader draw?
-                </p>
-            </Question>
-            <Question
-                options={[
-                    { label: '0.5', right: true, why: 'The cosine of 60° is 0.5. The beam is spread over twice the area.' },
-                    { label: '0.33', why: 'That would be a light that falls in proportion to the angle. The cosine falls slowly at first, and fast at the end.' },
-                    { label: '0.87', why: 'That is the cosine of 30°.' }
-                ]}
-            >
-                <p>
-                    <strong className="font-semibold">2.</strong> The light arrives at 60° from the normal, and both vectors have length 1. What is <M>{'\\N \\cdot \\L'}</M>?
-                </p>
-            </Question>
-            <Question
-                onAnswer={() => progress.complete('check')}
-                options={[
-                    { label: 'It moves with you', why: 'That is what a highlight does, or the rim light, because they use the camera.' },
-                    { label: 'It stays on the ball', right: true, why: 'There is no camera in the diffuse term: a matte surface looks as bright from anywhere. The view only appears in the rim light.' }
-                ]}
-            >
-                <p>
-                    <strong className="font-semibold">3.</strong> You walk around a matte ball with a fixed light. What does the bright side do?
-                </p>
-            </Question>
-        </div>
-    );
-}
-
 function Takeaway() {
     return (
         <>
@@ -579,7 +526,6 @@ function Takeaway() {
 
 const PARTS = {
     see: { Body: See },
-    guess: { Body: Guess, active: true },
     surface: { Body: Surface },
     cosine: { Body: Cosine },
     dot: { Body: Dot },
@@ -587,7 +533,6 @@ const PARTS = {
     build: { Body: Build, active: true },
     fix: { Body: Fix, active: true },
     challenge: { Body: Rim, active: true },
-    check: { Body: Check, active: true },
     takeaway: { Body: Takeaway }
 } as const;
 

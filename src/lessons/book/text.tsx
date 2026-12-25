@@ -1,7 +1,7 @@
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import { ChevronRight } from 'lucide-react';
-import { useMemo, type ReactNode } from 'react';
+import { ChevronRight, Hand } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { cn } from '@/lib/utils';
 
@@ -43,10 +43,24 @@ export const H3 = ({ children }: { children: ReactNode }) => <h3 className="mt-3
 /** A technical word, where the text explains it. */
 export const Term = ({ children }: { children: ReactNode }) => <dfn className="font-semibold not-italic">{children}</dfn>;
 
-/** Something to look at or to play with. The caption says what it shows. */
-export function Figure({ n, caption, children }: { n: number; caption: ReactNode; children: ReactNode }) {
+/** Something to look at or to play with. The caption says what it shows, and the hint what can be moved. */
+export function Figure({ n, hint, caption, children }: { n: number; hint?: string; caption: ReactNode; children: ReactNode }) {
+    const figure = useRef<HTMLElement>(null);
+    const [seen, setSeen] = useState(false);
+    // The handles call for attention when you get to them, not while they are off screen
+    useEffect(() => {
+        if (seen) return;
+        const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && setSeen(true), { threshold: 0.5 });
+        observer.observe(figure.current!);
+        return () => observer.disconnect();
+    }, [seen]);
     return (
-        <figure className="my-3 max-w-[760px] overflow-hidden rounded-xl border bg-card">
+        <figure ref={figure} data-seen={seen || undefined} className="group/figure my-3 max-w-[760px] overflow-hidden rounded-xl border bg-card">
+            {hint && (
+                <p className="flex items-center gap-2 px-5 py-3 text-sm font-medium">
+                    <Hand aria-hidden className="size-4 shrink-0" /> {hint}
+                </p>
+            )}
             {children}
             <figcaption className="border-t px-5 py-3.5 text-sm leading-relaxed text-muted-foreground">
                 <span className="font-semibold text-foreground">Figure {n}.</span> {caption}

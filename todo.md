@@ -207,7 +207,10 @@ Hecho desde cero en `src/format/unity/`, sin reutilizar el código de `unity-to-
 - [x] Primera lección: de la normal a la luz
 - [x] Segunda lección: de las UV a las rayas
 - [x] Página *Learn* con la lista y el progreso de cada una
-- [x] Formato nuevo, probado con *From normals to light*: teoría con fórmulas, figuras que se arrastran, pasos con la imagen a la vista y el valor de cada línea en un píxel, un fallo que arreglar, preguntas y resumen para llevarse. La receta está en el README
+- [x] Formato nuevo, probado con *From normals to light*: teoría con fórmulas, figuras que se arrastran, pasos con la imagen a la vista y el valor de cada línea en un píxel, un fallo que arreglar y resumen para llevarse. La receta está en el README
+- [x] Sin preguntas ni exámenes: las clases son para disfrutar aprendiendo
+- **El estilo de todas las clases:** figuras planas que se arrastran, con sus números y su fórmula moviéndose a la vez. Si una idea puede ser una figura, que lo sea
+- [ ] Clases de introducción hechas solo con figuras, sin shader, para coger base. Propuestas, sin decidir: vectores · ángulos, seno y coseno · qué hace la GPU, del triángulo al píxel · color y luz · espacios y matrices
 - [ ] Probar la clase piloto con alguien del equipo y ajustar el formato antes de escribir más
 - [ ] Pasar *From UVs to stripes* al formato nuevo
 - [ ] Llevar "sigue a este píxel" al editor normal

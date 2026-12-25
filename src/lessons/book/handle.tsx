@@ -1,4 +1,4 @@
-import type { KeyboardEvent, PointerEvent, SVGProps } from 'react';
+import { useState, type KeyboardEvent, type PointerEvent, type SVGProps } from 'react';
 
 export interface Point {
     x: number;
@@ -21,18 +21,22 @@ interface Props {
     max: number;
     at: Point;
     color: string;
+    /** For drawings with other units. */
+    scale?: number;
     onDrag: (to: Point) => void;
     /** With the arrows of the keyboard: 1 or -1. */
     onStep: (direction: number) => void;
 }
 
 /** The part of a drawing that can be moved, with the pointer or with the keyboard. */
-export function Handle({ label, text, value, min, max, at, color, onDrag, onStep }: Props) {
+export function Handle({ label, text, value, min, max, at, color, scale = 1, onDrag, onStep }: Props) {
+    const [used, setUsed] = useState(false);
     const drag = (event: PointerEvent<SVGGElement>) => event.currentTarget.hasPointerCapture(event.pointerId) && onDrag(toDrawing(event));
     const press = (event: KeyboardEvent) => {
         const direction = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[event.key];
         if (!direction) return;
         event.preventDefault();
+        setUsed(true);
         onStep(direction);
     };
     return (
@@ -44,15 +48,21 @@ export function Handle({ label, text, value, min, max, at, color, onDrag, onStep
             aria-valuenow={Math.round(value)}
             aria-valuemin={min}
             aria-valuemax={max}
-            transform={`translate(${at.x} ${at.y})`}
+            transform={`translate(${at.x} ${at.y}) scale(${scale})`}
             className="group cursor-grab touch-none outline-none active:cursor-grabbing"
-            onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
+            onPointerDown={(event) => {
+                event.currentTarget.setPointerCapture(event.pointerId);
+                setUsed(true);
+            }}
             onPointerMove={drag}
             onKeyDown={press}
         >
             <circle r={22} fill="transparent" />
-            <circle r={13} className="fill-current opacity-0 transition-opacity group-hover:opacity-20 group-focus-visible:opacity-35 group-active:opacity-30" style={{ color }} />
-            <circle r={7.5} fill={color} stroke="var(--card)" strokeWidth={2} />
+            {/* It looks like a part of the drawing until something says that it moves */}
+            {!used && <circle r={10} fill={color} opacity={0} className="group-data-seen/figure:animate-[handle-hint_1.6s_ease-out_0.4s_3] motion-reduce:animate-none!" />}
+            <circle r={17} className="fill-current opacity-0 transition-opacity group-hover:opacity-20 group-focus-visible:opacity-35 group-active:opacity-30" style={{ color }} />
+            <circle r={9} fill="var(--card)" stroke={color} strokeWidth={3} />
+            <circle r={3.5} fill={color} />
         </g>
     );
 }

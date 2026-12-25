@@ -7,6 +7,7 @@ import type { Language } from '@/format/project';
 import { cn } from '@/lib/utils';
 import { LESSONS, lessonPath } from '..';
 import type { LessonInfo } from '../info';
+import { ReadingBar } from './reading-bar';
 
 interface Props {
     info: LessonInfo;
@@ -26,8 +27,9 @@ export function LessonFrame({ info, intro, language, onLanguage, current, done, 
     return (
         <main className={cn('mx-auto flex w-full max-w-7xl items-start gap-16 px-4 pt-11 pb-20 lg:px-10', className)}>
             <title>{`${info.title} - ShaderHub`}</title>
-            <nav aria-label="In this lesson" className="sticky top-6 max-h-[calc(100dvh-3rem)] w-52 shrink-0 overflow-y-auto text-sm max-lg:hidden">
-                <p className="mb-2.5 text-muted-foreground">In this lesson</p>
+            <ReadingBar />
+            <nav aria-label="In this lesson" className="sticky top-6 max-h-[calc(100dvh-3rem)] -ml-2 w-56 shrink-0 overflow-y-auto text-sm max-lg:hidden">
+                <p className="mb-2.5 px-2 text-muted-foreground">In this lesson</p>
                 <ul>
                     {info.parts.map(({ id, title }) => (
                         <li key={id}>
@@ -36,14 +38,21 @@ export function LessonFrame({ info, intro, language, onLanguage, current, done, 
                                 aria-current={id === current ? 'step' : undefined}
                                 onClick={() => onGo(id)}
                                 className={cn(
-                                    'flex min-h-9 w-full items-center gap-2.5 rounded-md py-1 text-left leading-snug outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
-                                    id !== current && 'text-muted-foreground'
+                                    'flex min-h-9 w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left leading-snug outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
+                                    id === current ? 'bg-secondary font-semibold' : 'text-muted-foreground'
                                 )}
                             >
-                                <span className={cn('grid size-4.5 shrink-0 place-items-center rounded-full', done.includes(id) ? 'bg-foreground text-background' : 'border-2 border-current')}>
-                                    {done.includes(id) && <Check aria-label="Done" className="size-3" strokeWidth={3} />}
+                                {/* Quiet, or the finished parts stand out more than the one you are in */}
+                                <span className="grid size-4 shrink-0 place-items-center">
+                                    {done.includes(id) ? <Check aria-label="Done" className="size-4" strokeWidth={2.5} /> : <span className="size-1.5 rounded-full bg-current opacity-50" />}
                                 </span>
-                                {title}
+                                {/* The space of the bold text is always there, so the list does not move */}
+                                <span className="grid min-w-0 flex-1">
+                                    <span aria-hidden className="invisible col-start-1 row-start-1 font-semibold">
+                                        {title}
+                                    </span>
+                                    <span className="col-start-1 row-start-1">{title}</span>
+                                </span>
                             </button>
                         </li>
                     ))}

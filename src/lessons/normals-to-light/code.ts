@@ -115,25 +115,6 @@ export const RIM_TARGET = withView(
     vec3  color = albedo * (ambient + diffuse) + blue * rim;`
 );
 
-/** The three balls of the first question. */
-const guess = (inWgsl: string, inGlsl: string) =>
-    both(
-        `    let normal = normalize(in.normal);
-    let light  = normalize(vec3f(0.9, 0.25, -0.4));
-    let view   = normalize(iScene.cameraPos - in.worldPos);
-    let bright = ${inWgsl};
-    return vec4f(vec3f(1.0, 0.45, 0.12) * (0.08 + bright), 1.0);`,
-        `    vec3 normal = normalize(i.normal);
-    vec3 light  = normalize(vec3(0.9, 0.25, -0.4));
-    vec3 view   = normalize(iScene.cameraPos - i.worldPos);
-    float bright = ${inGlsl};
-    return vec4(vec3(1.0, 0.45, 0.12) * (0.08 + bright), 1.0);`
-    );
-const HARD = 'step(0.0, dot(normal, light))';
-const SOFT = 'max(dot(normal, light), 0.0)';
-const SHINY = 'pow(max(dot(normal, normalize(light + view)), 0.0), 60.0)';
-export const GUESSES = { hard: guess(HARD, HARD), soft: guess(SOFT, SOFT), shiny: guess(SHINY, SHINY) };
-
 /** Its light is relative to the camera, so it stays where it was dragged to. */
 export const SUN: Sources = both(
     `    let normal  = normalize(in.normal);
