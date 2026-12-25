@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { C, Key, List, NotYet, Term } from './blocks';
+import { C, Key, List, Term } from './blocks';
 import type { Section } from './contents';
 
 const LINK = 'underline underline-offset-4 hover:no-underline';
@@ -102,7 +102,9 @@ export const COMMUNITY: Section = {
                     <p>
                         To create one, choose <Term>Sign in</Term> at the top of any page and then <Term>Create an account</Term>. Your username is in the address of your page, so everyone sees it. Your email is only for you: we send a link to confirm that it is yours, and another one if you forget your password.
                     </p>
-                    <NotYet>Editing your profile does not work here yet.</NotYet>
+                    <p>
+                        <Term>Edit profile</Term>, in your own page, changes your name, what you tell about yourself, and your picture: the one of a public shader of yours, or the one you have on GitHub. You can also make your page private. Your public shaders stay in Explore, with your name.
+                    </p>
                 </>
             )
         }

@@ -1,5 +1,5 @@
 import type { Action, Answers } from '../../functions/community/actions';
-import { AccountError } from './account';
+import { AccountError } from './account-error';
 import { FUNCTION } from './appwrite';
 import { getConnection } from './connection';
 
@@ -14,7 +14,7 @@ export class Refused extends AccountError {
     }
 }
 
-/** Browsers have no permission to change shaders, likes or comments: a function inside Appwrite does it, in functions/community. */
+/** Browsers have no permission to change anything of the community: a function inside Appwrite does it, in functions/community. */
 export async function ask<Name extends Action['action']>(action: Asked<Name>): Promise<Answers[Name]> {
     const { functions } = await getConnection();
     const { responseStatusCode: status, responseBody } = await functions.createExecution({ functionId: FUNCTION, body: JSON.stringify(action) }).catch((error: unknown) => {

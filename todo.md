@@ -98,17 +98,17 @@ Solo con lectura:
 Con escritura en Appwrite, por fases. Se trabaja directamente sobre el proyecto real, sin uno de pruebas: casi nadie usa la v1 ahora, así que no pasa nada si se rompe algo unos días. Las fases 0 (permisos), 1 (cuentas), 2 (guardar shaders) y 3 (likes, comentarios y visitas) están hechas.
 
 **Fase 4. Perfil**
-- [ ] Editar tu perfil, avatar y visibilidad
+- [x] 4a. Editar tu perfil, avatar y visibilidad. El avatar es la captura de un shader público tuyo o la foto de GitHub: no se suben imágenes
 - [ ] Página de *Liked*. La lista sale de los likes, sin guardarla aparte
 - [ ] Colecciones. En la v1 solo las ve quien las crea
 - [ ] Compartir los snippets propios, que ahora solo están en el navegador
 - [ ] Entrar con GitHub o Google (la v1 no lo tiene: no bloquea el cambio)
 
-**La función.** Los shaders, los likes y los comentarios solo los escribe una función dentro de Appwrite (`functions/community`): sabe quién la llama, pone los límites, y al borrar u ocultar un shader hace lo mismo con lo que otros dijeron de él. Se sube con `npm run function` cada vez que cambia. El plan gratis da 2 funciones, y esta es la única.
+**La función.** Los shaders, los likes, los comentarios y los perfiles solo los escribe una función dentro de Appwrite (`functions/community`): sabe quién la llama, pone los límites, y al borrar u ocultar un shader hace lo mismo con lo que otros dijeron de él. Se sube con `npm run function` cada vez que cambia. El plan gratis da 2 funciones, y esta es la única.
 - Límites por cuenta: 10 shaders nuevos por hora y 200 en total, 128 KB de código y 1 MB de captura; 10 comentarios cada 10 minutos; 60 likes por hora. Para comentar o tener algo público, el email confirmado
 - La primera llamada tarda unos 2,3 s, y las siguientes 0,2 s
 
-**Permisos.** El navegador solo lee: lo público, y lo privado de cada uno (`author_id` es el dueño, también en un remix). Solo escribe directamente el perfil y las colecciones, que cambia su dueño. Las reglas están en `src/data/permissions.ts`, y `npm run permissions` las comprueba y las repone. Hasta el cambio, en la v1:
+**Permisos.** El navegador solo lee: lo público, y lo privado de cada uno (`author_id` es el dueño, también en un remix). Solo escribe directamente las colecciones, que cambia su dueño. Las reglas están en `src/data/permissions.ts`, y `npm run permissions` las comprueba y las repone. Hasta el cambio, en la v1:
 - No se puede guardar, publicar, comentar ni dar likes, y no se cuentan visitas. Quien se registra se queda sin perfil (la v2 se lo pide al entrar)
 - No se abren los shaders guardados desde la v2
 

@@ -10,17 +10,17 @@ describe('permissions', () => {
         expect(canRead(shaderPermissions('ana', false))).toEqual(['read("user:ana")']);
     });
 
-    it('lets only the author change a profile or a collection', () => {
+    it('lets only the author change a collection', () => {
         expect(collectionPermissions('ana')).toEqual(['read("user:ana")', 'update("user:ana")', 'delete("user:ana")']);
-        expect(canChange(profilePermissions('ana', true))).toEqual(['update("user:ana")']);
     });
 
-    it('leaves shaders, likes and comments to the function of the community', () => {
+    it('leaves shaders, likes, comments and profiles to the function of the community', () => {
         for (const isPublic of [true, false]) {
             expect(canChange(shaderPermissions('ana', isPublic))).toEqual([]);
+            expect(canChange(profilePermissions('ana', isPublic))).toEqual([]);
             expect(canChange(interactionPermissions('ana', { author: 'leo', isPublic }))).toEqual([]);
         }
-        expect([TABLE_PERMISSIONS.shaders, TABLE_PERMISSIONS.interactions, BUCKET_PERMISSIONS]).toEqual([[], [], []]);
+        expect([TABLE_PERMISSIONS.shaders, TABLE_PERMISSIONS.interactions, TABLE_PERMISSIONS.users, BUCKET_PERMISSIONS]).toEqual([[], [], [], []]);
     });
 
     it('keeps what people say about a private shader between them and its author', () => {
@@ -35,8 +35,8 @@ describe('permissions', () => {
     });
 
     it('does not open the tables, because that opens every row', () => {
-        const { assets, users, collections } = TABLE_PERMISSIONS;
-        for (const permissions of [users, collections]) expect(permissions).toEqual(['create("users")']);
+        const { assets, collections } = TABLE_PERMISSIONS;
+        expect(collections).toEqual(['create("users")']);
         expect(assets).toEqual(['read("any")']);
     });
 });

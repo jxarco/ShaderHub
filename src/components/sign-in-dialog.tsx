@@ -4,7 +4,8 @@ import { EmailField, HandleField, PasswordField } from '@/components/account-fie
 import { Field, Form } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { AccountError, accountProblem, sendRecovery, signIn, signUp } from '@/data/account';
+import { accountProblem, sendRecovery, signIn, signUp } from '@/data/account';
+import { AccountError } from '@/data/account-error';
 import { handleProblem } from '@/data/profiles';
 
 type View = 'sign-in' | 'sign-up' | 'recover' | 'sent';

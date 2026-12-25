@@ -2,7 +2,8 @@ import { toast } from 'sonner';
 import { HandleField } from '@/components/account-fields';
 import { Form } from '@/components/form';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { AccountError, accountProblem, chooseHandle } from '@/data/account';
+import { accountProblem, chooseHandle } from '@/data/account';
+import { AccountError } from '@/data/account-error';
 import { handleProblem } from '@/data/profiles';
 
 /** For an account that was left without a profile. */

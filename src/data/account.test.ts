@@ -1,16 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { add, asked, failing, reset, tables, writes } from '../../functions/community/fake-appwrite';
 
 const failure = (code: number, type = '') => Object.assign(new Error(type), { code, type });
 
-/** Appwrite, with only what these tests need. */
-const server = vi.hoisted(() => ({
-    calls: [] as string[],
-    rows: [] as Record<string, unknown>[],
-    permissions: [] as string[],
-    fail: {} as Record<string, unknown>
-}));
+/** The accounts of Appwrite, with only what these tests need. Profiles go through the real function. */
+const server = vi.hoisted(() => ({ calls: [] as string[], fail: {} as Record<string, unknown> }));
 
-vi.mock('appwrite', () => {
+vi.mock('appwrite', async () => {
+    const { act } = await import('../../functions/community/actions');
+    const { Refusal } = await import('../../functions/community/context');
     const call = (name: string) => {
         server.calls.push(name);
         if (server.fail[name]) throw server.fail[name];
@@ -28,49 +26,59 @@ vi.mock('appwrite', () => {
     }
     class TablesDB {
         listRows = async ({ queries: [[column, value]] }: { queries: [string, string][] }) => {
-            const rows = server.rows.filter((row) => row[column] === value);
+            const rows = [...tables.users.values()].filter((row) => row[column] === value);
             return { rows, total: rows.length };
         };
-        createRow = async ({ data, permissions }: { data: Record<string, unknown>; permissions: string[] }) => {
-            call('profile');
-            server.rows.push(data);
-            server.permissions = permissions;
-        };
     }
-    return { Client, Account, TablesDB, Storage: class {}, Functions: class {}, ID: { unique: () => 'new' }, Query: { equal: (...query: unknown[]) => query, limit: () => [] } };
+    class Functions {
+        createExecution = async ({ body }: { body: string }) =>
+            act(JSON.parse(body), asked('ana-id')).then(
+                (value) => ({ responseStatusCode: 200, responseBody: JSON.stringify(value) }),
+                (error: unknown) => (error instanceof Refusal ? { responseStatusCode: error.status, responseBody: JSON.stringify({ problem: error.message }) } : { responseStatusCode: 500, responseBody: '{}' })
+            );
+    }
+    return { Client, Account, TablesDB, Storage: class {}, Functions, ID: { unique: () => 'new' }, Query: { equal: (...query: unknown[]) => query, limit: () => [] } };
 });
 
-const { accountProblem, chooseHandle, getSession, sendRecovery, signUp } = await import('./account');
+const { accountProblem, changeProfile, chooseHandle, getSession, sendRecovery, signUp } = await import('./account');
 const ANA = { handle: 'ana', name: 'Ana', email: 'ana@example.com', password: 'long enough' };
 
 beforeEach(() => {
-    Object.assign(server, { calls: [], rows: [], permissions: [], fail: {} });
+    Object.assign(server, { calls: [], fail: {} });
+    reset();
     vi.stubGlobal('location', { origin: 'https://example.com' });
 });
 
 describe('signing up', () => {
-    it('creates the account, a profile that only its owner changes, and a session', async () => {
+    it('creates the account, its profile, and a session', async () => {
         const user = await signUp(ANA);
-        expect(server.calls).toEqual(['create', 'session', 'profile', 'verification']);
-        expect(server.rows).toEqual([{ user_id: 'ana-id', user_name: 'ana', public: true, display_name: 'Ana' }]);
-        expect(server.permissions).toEqual(['read("any")', 'update("user:ana-id")']);
+        expect([server.calls, writes]).toEqual([['create', 'session', 'verification'], ['create users']]);
+        expect(tables.users.get('ana-id')).toMatchObject({ user_id: 'ana-id', user_name: 'ana', public: true, display_name: 'Ana' });
         expect(user).toMatchObject({ name: 'Ana', verified: false, needsHandle: false });
         expect(getSession()).toEqual({ status: 'in', user });
     });
 
     it('does not create anything with a username that is taken', async () => {
-        server.rows = [{ user_id: 'other', user_name: 'ana' }];
+        add('users', 'other', { user_id: 'other', user_name: 'ana' });
         await expect(signUp(ANA)).rejects.toThrow(/taken/);
         expect(server.calls).toEqual([]);
     });
 
     it('asks for a username later when the profile could not be created', async () => {
-        server.fail = { profile: failure(409), verification: failure(500) };
+        failing.add('create users');
+        server.fail = { verification: failure(500) };
         expect(await signUp(ANA)).toMatchObject({ profile: null, needsHandle: true });
+        failing.clear();
+        add('users', 'other', { user_id: 'other', user_name: 'ana' });
         await expect(chooseHandle('ana')).rejects.toThrow(/taken/);
-        server.fail = {};
         expect(await chooseHandle('ana2')).toMatchObject({ needsHandle: false, profile: { handle: 'ana2' } });
     });
+});
+
+it('shows the changes of a profile in the session', async () => {
+    await signUp(ANA);
+    await changeProfile({ name: 'Ana CG', bio: 'Noise', avatar: { kind: 'github', name: 'ana' }, isPublic: false });
+    expect(getSession().user).toMatchObject({ name: 'Ana CG', profile: { handle: 'ana', bio: 'Noise', avatar: 'https://avatars.githubusercontent.com/ana?s=200', isPublic: false } });
 });
 
 it('does not tell whether an email has an account', async () => {

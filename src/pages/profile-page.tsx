@@ -1,10 +1,13 @@
+import { PencilLine } from 'lucide-react';
 import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { LocalShaders } from '@/components/local-shaders';
 import { LoadFailed, Message } from '@/components/message';
 import { OwnShaders } from '@/components/own-shaders';
+import { ProfileDialog } from '@/components/profile-dialog';
 import { LoadingGrid, ShaderGrid } from '@/components/shader-grid';
 import { SortSelect } from '@/components/sort-select';
+import { Button } from '@/components/ui/button';
 import { UserAvatar } from '@/components/user-avatar';
 import { listCommunityShaders, listProfiles } from '@/data/community';
 import { readSort, sortShaders } from '@/data/explore';
@@ -22,7 +25,7 @@ const EXPLORE = { to: '/explore', label: 'Explore shaders' };
 export function ProfilePage() {
     const { handle = '' } = useParams();
     const [params, setParams] = useSearchParams();
-    const { data, failed, retry } = useRequest(load);
+    const { data, failed, retry, refresh } = useRequest(load);
     const { status, user } = useSession();
     const [deleted, setDeleted] = useState(0);
 
@@ -52,7 +55,7 @@ export function ProfilePage() {
     return (
         <main className={MAIN}>
             <title>{`${profile.name} - ShaderHub`}</title>
-            <Header profile={profile} totals={profileTotals(shaders)} own={own !== null} />
+            <Header profile={profile} totals={profileTotals(shaders)} own={own !== null} onChanged={refresh} />
             {/* Deleting a shader also deletes its unsaved changes, so they are read again */}
             {own && <LocalShaders key={deleted} title="Not saved yet" className="mb-12" />}
             <section>
@@ -73,7 +76,9 @@ export function ProfilePage() {
 
 const MAIN = 'mx-auto w-full max-w-7xl px-4 pt-10 pb-16 lg:px-10';
 
-function Header({ profile: { handle, name, bio, avatar, isPublic }, totals, own }: { profile: Profile; totals: ReturnType<typeof profileTotals>; own: boolean }) {
+function Header({ profile, totals, own, onChanged }: { profile: Profile; totals: ReturnType<typeof profileTotals>; own: boolean; onChanged: () => void }) {
+    const { handle, name, bio, avatar, isPublic } = profile;
+    const [editing, setEditing] = useState(false);
     return (
         <header className="mb-11 flex flex-wrap items-center gap-x-6 gap-y-5">
             <UserAvatar name={name} picture={avatar} className="size-20 sm:size-24" textClassName="text-2xl font-semibold text-foreground" />
@@ -82,6 +87,14 @@ function Header({ profile: { handle, name, bio, avatar, isPublic }, totals, own 
                 {name !== handle && <p className="text-muted-foreground">@{handle}</p>}
                 {!isPublic && <p className="mt-1 text-sm text-muted-foreground">Private: only you can see this page</p>}
                 {bio && <p className="mt-2 max-w-prose break-words whitespace-pre-line">{bio}</p>}
+                {own && (
+                    <>
+                        <Button variant="outline" size="sm" className="mt-3" onClick={() => setEditing(true)}>
+                            <PencilLine /> Edit profile
+                        </Button>
+                        <ProfileDialog profile={profile} open={editing} onOpenChange={setEditing} onSaved={onChanged} />
+                    </>
+                )}
             </div>
             <dl className="flex gap-7">
                 {Object.entries(totals).map(([label, total]) => (

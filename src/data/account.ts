@@ -1,7 +1,9 @@
+import { AccountError } from './account-error';
 import { DATABASE } from './appwrite';
+import { ask } from './ask';
+import { listCommunityShaders, listProfiles } from './community';
 import { getConnection } from './connection';
-import { profilePermissions } from './permissions';
-import { readProfile, type Profile } from './profiles';
+import { HANDLE_TAKEN, readProfile, type AvatarChoice, type Profile } from './profiles';
 
 /** Accounts, the same ones as in the first version, and who is signed in. */
 
@@ -101,11 +103,6 @@ async function enter(): Promise<User> {
     return user;
 }
 
-/** The reasons that do not come from Appwrite. */
-export class AccountError extends Error {}
-
-const HANDLE_TAKEN = 'That username is taken. Try another one.';
-
 export interface NewAccount {
     handle: string;
     /** Can be empty. */
@@ -126,29 +123,32 @@ export async function signUp({ handle, name, email, password }: NewAccount): Pro
         throw new AccountError('Your account is ready, but you could not be signed in. Try to sign in with it.');
     }
     // From here on there is an account: whatever fails can be done later, and does not have to start again
-    const { $id } = await account.get();
-    await createProfile($id, handle, name).catch(() => {});
+    await createProfile(handle, name).catch(() => {});
     await sendVerification().catch(() => {});
     return enter();
 }
 
-async function createProfile(id: string, handle: string, name: string) {
-    const { tables } = await getConnection();
-    const data = { user_id: id, user_name: handle, public: true, ...(name && { display_name: name }) };
-    await tables.createRow({ databaseId: DATABASE, tableId: 'users', rowId: id, data, permissions: profilePermissions(id, true) });
-}
+const createProfile = (handle: string, name: string) => ask({ action: 'create-profile', handle, name });
 
 /** For an account that has no profile yet. */
 export async function chooseHandle(handle: string): Promise<User> {
-    const id = session.user?.id;
-    if (!id) throw new AccountError('Sign in first.');
-    try {
-        await createProfile(id, handle, '');
-    } catch (error) {
-        if (errorCode(error) !== 409) throw error;
-        // Private profiles do not show who has a name, but nobody can repeat it. Or another tab was faster
-        if (!(await ownProfile(id))) throw new AccountError(HANDLE_TAKEN);
-    }
+    await createProfile(handle, '');
+    return enter();
+}
+
+export interface ProfileChanges {
+    name: string;
+    bio: string;
+    /** Undefined keeps the one there is, and null takes it away. */
+    avatar?: AvatarChoice | null;
+    isPublic: boolean;
+}
+
+export async function changeProfile(changes: ProfileChanges): Promise<User> {
+    await ask({ action: 'change-profile', ...changes });
+    listProfiles.forget();
+    // They carry the name of their author
+    listCommunityShaders.forget();
     return enter();
 }
 

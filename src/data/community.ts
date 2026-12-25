@@ -138,6 +138,23 @@ export const listCommunityShaders = once(async (): Promise<CommunityShader[]> =>
     return rows.map((row) => readShader(row, pictures, authors.get(text(row.author_id))));
 });
 
+const shaderPictures = new Map<string, Promise<string | null>>();
+
+/** The address of the picture of a public shader, without asking for all of them. Null when there is none. */
+export function findShaderPicture(id: string): Promise<string | null> {
+    let picture = shaderPictures.get(id);
+    if (!picture) {
+        const name: Query = { method: 'equal', attribute: 'name', values: [pictureName(id)] };
+        picture = get(`/storage/buckets/${BUCKET}/files`, [name, { method: 'limit', values: [1] }]).then((page) => {
+            const [file] = (page as { files: Row[] }).files;
+            return file ? fileUrl(text(file.$id)) : null;
+        });
+        shaderPictures.set(id, picture);
+        picture.catch(() => shaderPictures.delete(id));
+    }
+    return picture;
+}
+
 /** What people say about a public shader. Asked again every time, because it is a conversation. */
 export async function listComments(shaderId: string): Promise<Thread[]> {
     const [rows, profiles] = await Promise.all([getAll(documents('interactions'), 'documents', commentsOf(shaderId)), listProfiles()]);

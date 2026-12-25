@@ -2,13 +2,15 @@ import { createHash } from 'node:crypto';
 import { COMMENT_LENGTH } from '../../src/data/comments.ts';
 import type { Details } from '../../src/data/details.ts';
 import { interactionPermissions } from '../../src/data/permissions.ts';
+import type { AvatarChoice } from '../../src/data/profiles.ts';
 import { writeRichText } from '../../src/format/rich-text.ts';
 import { countSince, findShader, newId, PAGE, Refusal, removeAll, signedIn, text, type Context } from './context.ts';
 import { equal, Failure, limit } from './database.ts';
+import { changeProfile, createProfile, type SavedProfile } from './profiles.ts';
 import { changeDetails, createShader, deleteShader, updateShader, type Saved } from './shaders.ts';
 
 /**
- * Everything that people do with shaders. Browsers can only read, and all the changes go through here: this knows for sure
+ * Everything that people do here. Browsers can only read, and all the changes go through here: this knows for sure
  * who is asking, and can check, count, and clean what belongs to others.
  */
 
@@ -23,7 +25,10 @@ export type Action =
     /** `base` is the file with the version that it comes from. */
     | { action: 'update-shader'; shaderId: string; base: string; overwrite: boolean; code: string; picture: string | null }
     | { action: 'change-details'; shaderId: string; details: Details }
-    | { action: 'delete-shader'; shaderId: string };
+    | { action: 'delete-shader'; shaderId: string }
+    | { action: 'create-profile'; handle: string; name: string }
+    /** Without an avatar, it keeps the one there is. Null takes it away. */
+    | { action: 'change-profile'; name: string; bio: string; avatar?: AvatarChoice | null; isPublic: boolean };
 
 /** What each action answers when it ends well. */
 export interface Answers {
@@ -35,6 +40,8 @@ export interface Answers {
     'update-shader': Saved;
     'change-details': Saved;
     'delete-shader': object;
+    'create-profile': SavedProfile;
+    'change-profile': SavedProfile;
 }
 
 const MINUTE = 60_000;
@@ -128,6 +135,10 @@ export async function act(asked: unknown, context: Context): Promise<Answers[Act
             return changeDetails(context, request);
         case 'delete-shader':
             return deleteShader(context, request.shaderId);
+        case 'create-profile':
+            return createProfile(context, request);
+        case 'change-profile':
+            return changeProfile(context, request);
         default:
             throw new Refusal(400, 'There is nothing like that to do here.');
     }

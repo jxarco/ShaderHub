@@ -1,7 +1,8 @@
 import type { Saved } from '../../functions/community/shaders';
 import type { Project } from '@/format/project';
 import { writeRichText } from '@/format/rich-text';
-import { AccountError, type User } from './account';
+import type { User } from './account';
+import { AccountError } from './account-error';
 import { BUCKET, DATABASE, pictureName } from './appwrite';
 import { ask, Refused } from './ask';
 import { fileDataUrl, listAssets, listCommunityShaders, readSaved, readShader, type CommunityShader, type OpenedShader } from './community';
