@@ -1,25 +1,30 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { statementsIn } from '@/engine/trace';
-import { BLOCKS, LESSONS, lessonPath } from '.';
+import { ALL_LESSONS, BLOCKS, LESSONS, lessonPath } from '.';
 import { readNumber, writeNumber } from './book/numbers';
 import * as code from './normals-to-light/code';
 import { uvsToStripes } from './uvs-to-stripes';
 
 describe('the list of lessons', () => {
     it('has ids that do not repeat', () => {
-        expect(new Set(LESSONS.map(({ slug }) => slug)).size).toBe(LESSONS.length);
-        for (const { parts } of LESSONS) expect(new Set(parts.map(({ id }) => id)).size).toBe(parts.length);
+        expect(new Set(ALL_LESSONS.map(({ slug }) => slug)).size).toBe(ALL_LESSONS.length);
+        for (const { parts } of ALL_LESSONS) expect(new Set(parts.map(({ id }) => id)).size).toBe(parts.length);
     });
 
     it('goes from one block to the next', () => {
-        const order = LESSONS.map(({ level }) => BLOCKS.findIndex((block) => block.level === level));
+        const order = ALL_LESSONS.map(({ level }) => BLOCKS.findIndex((block) => block.level === level));
         expect(order).toEqual(order.toSorted((a, b) => a - b));
     });
 
     it('is in the sitemap', () => {
         const pages = [...readFileSync('public/sitemap.xml', 'utf8').matchAll(/<loc>https:\/\/shaderhub\.dev(.+)<\/loc>/g)].map(([, path]) => path);
         expect(pages.filter((path) => path.startsWith('/learn/'))).toEqual(LESSONS.map(lessonPath));
+    });
+
+    it.each(LESSONS.filter(({ withoutCode }) => withoutCode))('has no link from $slug to a lesson that is hidden or gone', ({ slug }) => {
+        const links = [...readFileSync(`src/lessons/${slug}/index.tsx`, 'utf8').matchAll(/"(\/learn\/[\w-]+)/g)].map(([, path]) => path);
+        expect(LESSONS.map(lessonPath)).toEqual(expect.arrayContaining(links));
     });
 
     it('names the parts as the lesson does', () => {

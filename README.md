@@ -32,7 +32,7 @@ It does not compete with other shader sites. An idea goes in when it is fun, or 
 
 **To learn**
 
-- **Lessons** that read like a graphics book that you can touch, at `/learn`. There are five, in the first two of five blocks.
+- **Lessons** that read like a graphics book that you can touch, at `/learn`. There are four, all in the first of five blocks, and one more that is hidden until its block has company.
 - **Docs** with every sample in both languages, at `/docs`, and a changelog at `/docs/changelog`.
 - **Search** with `⌘K` or `Ctrl K`, in the whole site. Lessons are found by the concepts that they explain.
 
@@ -191,7 +191,7 @@ These are the parts of a lesson, in this order:
 5. **Your turn.** A picture to match, with hints that go from a nudge to the solution.
 6. **Take it with you.** What to remember, code to copy, when to use it, what it costs, what it is called in other engines, what usually goes wrong, and where to read more.
 
-The list of lessons is in [`src/lessons/index.ts`](src/lessons/index.ts), in the order of the page and with the block of each one. The last of its pictures is its cover. The lesson itself loads apart. Its address also goes in [`sitemap.xml`](public/sitemap.xml), and the words marked with `Term` in the `terms` of their part, so the search finds them. The tests say when one is missing. The blocks are in [`src/lessons/book/`](src/lessons/book/):
+The list of lessons is in [`src/lessons/index.ts`](src/lessons/index.ts), in the order of the page and with the block of each one. The last of its pictures is its cover. The lesson itself loads apart. With `hidden` it is in no list, and only opens with its address. Its address also goes in [`sitemap.xml`](public/sitemap.xml), and the words marked with `Term` in the `terms` of their part, so the search finds them. The tests say when one is missing. The blocks are in [`src/lessons/book/`](src/lessons/book/):
 
 - `Figure`, `Formula` and `Table` have a number or a title, so the text can come back to them. Formulas are LaTeX, where `\N`, `\L` and `\V` are the normal, the light and the view, with the same color as in the figures. `\va`, `\vb` and `\vc` are three vectors without a job.
 - `Handle` is what can be dragged in a drawing, also with the keyboard. It calls for attention until someone moves it, and the `hint` of the `Figure` says it in words. `OnOff` takes away a part of a figure. `Plane` is a grid with numbers, with its arrows and its points to drag, and `useClock` is for what moves, always with a `PlayButton`. `LiveFigure` is a shader in a figure.

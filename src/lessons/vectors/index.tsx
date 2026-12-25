@@ -285,10 +285,6 @@ function DotPart() {
                     <Link to="/learn/angles-and-waves" className={LINK}>
                         next lesson
                     </Link>
-                    , and how it turns into light, in{' '}
-                    <Link to="/learn/normals-to-light" className={LINK}>
-                        From normals to light
-                    </Link>
                     .
                 </p>
             </Prose>

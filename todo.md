@@ -10,24 +10,15 @@ Solo lo que queda por hacer, en orden. Lo hecho se borra de aquí. Las decisione
 
 ### Comunidad
 - [ ] **Embed:** compartir por enlace e iframe, sobre el motor común
-- [ ] Probar con una cuenta de verdad: editar el perfil, avatares, colecciones y *Liked*
 - [ ] Repasar el uso en móvil
 
-### Modelos e imágenes propios
-- [ ] Cargar modelos 3D propios en un pase Mesh (glTF primero)
-- [ ] Botón en *Channels* para elegir imágenes propias, también panorámicas. No salen del navegador
-- [ ] Activar las dos tarjetas en *New shader*, que ya tienen su sitio
-
 ### Probar
-- [ ] Safari, Firefox y un móvil de verdad, también la exportación: hasta ahora solo en Chrome
-- [ ] El micrófono con uno de verdad
-- [ ] El modo de compatibilidad de WebGPU, en un equipo sin `core`
 - [ ] Repetir la prueba del importador con los 2.355 grafos públicos de Unity, en WGSL y en GLSL: después cambiaron la lectura de `_MainTex`, el motor y dos mezclas
 
 ### El cambio
-- [ ] Subdominio propio para Appwrite: sin él, algunos navegadores bloquean la cookie de sesión
-- [ ] Escribir los capítulos de los docs marcados con "Soon"
-- [ ] Publicar en `shaderhub.dev`
+- [ ] Esconder las tarjetas "Soon" de *New shader* y el capítulo *Models and images* de los docs
+- [ ] Versión 1.0.0, y un título y una imagen para cuando se comparta la web
+- [ ] Publicar en `shaderhub.dev`: pasar el dominio al proyecto `shaderhub-next` de Cloudflare
 - [ ] Retirar `legacy/` y `npm run legacy`, y quitar del README lo que habla de la espera
 - [ ] Borrar las copias `appwrite-permissions-*.json` de este ordenador
 
@@ -39,6 +30,7 @@ Van en paralelo a lo demás.
 
 - [ ] Probar la clase piloto con alguien del equipo, y ajustar el formato antes de escribir más
 - [ ] Pasar *From UVs to stripes* al formato nuevo
+- [ ] Volver a mostrar *From normals to light* cuando haya más clases en *Surfaces*: quitar su `hidden`, añadirla al sitemap y enlazarla desde las otras. Mientras, se abre con su dirección
 - [ ] Llevar "sigue a este píxel" al editor normal
 - [ ] Glosario, cuando haya unas 10 clases. Los conceptos de cada parte ya están en `terms`, en `src/lessons/index.ts`
 
@@ -88,8 +80,18 @@ Unas 30 en total, de cero a PRO. Cada bloque se apoya en el anterior.
 
 ## 3. Después del cambio
 
+### Modelos e imágenes propios
+- [ ] Cargar modelos 3D propios en un pase Mesh (glTF primero)
+- [ ] Botón en *Channels* para elegir imágenes propias, también panorámicas. No salen del navegador
+- [ ] Volver a enseñar sus dos tarjetas en *New shader*, y escribir su capítulo de los docs
+
+### Probar
+- [ ] El micrófono con uno de verdad
+- [ ] El modo de compatibilidad de WebGPU, en un equipo sin `core`
+
 ### Comunidad
-- [ ] Entrar con GitHub o Google. Necesita antes el subdominio de Appwrite
+- [ ] Subdominio propio para Appwrite, para no depender de cookies de otro dominio
+- [ ] Entrar con GitHub o Google. Necesita antes el subdominio
 - [ ] Compartir los snippets propios con el código dentro del enlace, sin cuenta ni base de datos
 
 ### Editor y debug

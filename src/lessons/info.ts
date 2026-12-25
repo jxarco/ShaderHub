@@ -23,6 +23,8 @@ export interface LessonInfo {
     goals: string[];
     /** It is all text and figures, so there is no language to choose. */
     withoutCode?: true;
+    /** Not in any list nor in the search yet. It still opens with its address. */
+    hidden?: true;
     /** Every part, in order. The progress counts them. */
     parts: LessonPart[];
     Page: ComponentType<{ info: LessonInfo }>;

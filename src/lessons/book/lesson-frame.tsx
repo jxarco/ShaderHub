@@ -23,7 +23,8 @@ interface Props {
 
 /** What is around every lesson: its title, its index, and the way to the next one. */
 export function LessonFrame({ info, intro, language, onLanguage, current, done, onGo, children, className }: Props) {
-    const next = LESSONS[LESSONS.indexOf(info) + 1];
+    // A hidden lesson is not in the list, so nothing comes after it
+    const next = info.hidden ? undefined : LESSONS[LESSONS.indexOf(info) + 1];
     return (
         <main className={cn('mx-auto flex w-full max-w-7xl items-start gap-16 px-4 pt-11 pb-20 lg:px-10', className)}>
             <title>{`${info.title} - ShaderHub`}</title>

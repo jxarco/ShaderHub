@@ -4,7 +4,7 @@ import type { CommunityShader } from '@/data/community';
 import type { Profile } from '@/data/profiles';
 import { UNIFORMS } from '@/editor/vocabulary';
 import { createProject } from '@/format/templates';
-import { LESSONS } from '@/lessons';
+import { ALL_LESSONS } from '@/lessons';
 import { docsEntries, lessonEntries, ownEntries, peopleEntries, searchAll, shaderEntries, snippetEntries } from './entries';
 import { searchIn } from './search';
 
@@ -53,7 +53,7 @@ const docs = searchAll({ docs: docsEntries() });
 const first = (search: typeof docs, query: string) => search(query)[0]?.found[0]?.to;
 
 describe('the lessons', () => {
-    it.each(LESSONS.filter(({ parts }) => parts.some(({ terms }) => terms)))('have every term of $slug', ({ slug, parts }) => {
+    it.each(ALL_LESSONS.filter(({ parts }) => parts.some(({ terms }) => terms)))('have every term of $slug', ({ slug, parts }) => {
         const source = readFileSync(`src/lessons/${slug}/index.tsx`, 'utf8');
         const bodies = new Map([...source.matchAll(/^function (\w+)\(.*?\n([\s\S]*?)^}/gm)].map(([, name, body]) => [name, body]));
         for (const { id, terms = [] } of parts) {

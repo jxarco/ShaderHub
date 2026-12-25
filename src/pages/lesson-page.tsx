@@ -1,11 +1,11 @@
 import { Suspense } from 'react';
 import { useParams } from 'react-router';
-import { LESSONS } from '@/lessons';
+import { ALL_LESSONS } from '@/lessons';
 import { NoticePage } from './notice-page';
 
 export function LessonPage() {
     const { slug } = useParams();
-    const lesson = LESSONS.find((lesson) => lesson.slug === slug);
+    const lesson = ALL_LESSONS.find((lesson) => lesson.slug === slug);
     if (!lesson) return <NoticePage title="Lesson not found" text="The address may be wrong, or the lesson may have moved." action={{ to: '/learn', label: 'Go to the lessons' }} />;
     const { Page } = lesson;
     return (

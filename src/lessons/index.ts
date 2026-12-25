@@ -30,8 +30,8 @@ export const BLOCKS: LessonBlock[] = [
     { id: 'pro', level: 'Pro', text: 'Simulations, shadows, and what it takes to keep it all fast.' }
 ];
 
-/** In reading order, one block after another. */
-export const LESSONS: LessonInfo[] = [
+/** Every lesson, also the hidden ones, in reading order: one block after another. */
+export const ALL_LESSONS: LessonInfo[] = [
     {
         slug: 'triangle-to-pixel',
         title: 'From triangle to pixel',
@@ -118,6 +118,7 @@ export const LESSONS: LessonInfo[] = [
         title: 'From normals to light',
         summary: 'Why a ball looks round: normals, the cosine law and the dot product, from the theory to a lit sphere with a glow at its edge.',
         level: 'Surfaces',
+        hidden: true,
         images: [normal, diffuse, lit, rim],
         goals: ['Read a normal by its color', 'Light a matte surface, and know where the formula comes from', 'Find out why a light looks wrong'],
         parts: [
@@ -134,6 +135,9 @@ export const LESSONS: LessonInfo[] = [
         Page: lazy(() => import('./normals-to-light'))
     }
 ];
+
+/** The ones that people can find. */
+export const LESSONS = ALL_LESSONS.filter(({ hidden }) => !hidden);
 
 export const lessonPath = (lesson: LessonInfo) => `/learn/${lesson.slug}`;
 export const blockPath = ({ level }: LessonInfo) => `/learn#${BLOCKS.find((block) => block.level === level)!.id}`;

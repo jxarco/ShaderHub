@@ -406,11 +406,7 @@ function Takeaway() {
                     <Link to="/learn/vectors" className={LINK}>
                         Vectors
                     </Link>
-                    , is about them. If you are curious about where that number for the light came from, it is in{' '}
-                    <Link to="/learn/normals-to-light" className={LINK}>
-                        From normals to light
-                    </Link>
-                    . If you would rather write something right away, start with{' '}
+                    , is about them. If you would rather write something right away, start with{' '}
                     <Link to="/docs#first-shader" className={LINK}>
                         Your first shader
                     </Link>

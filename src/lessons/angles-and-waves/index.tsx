@@ -283,11 +283,7 @@ function Shapes() {
             </Figure>
             <Prose>
                 <p>
-                    You have seen this trick before, if you have read{' '}
-                    <Link to="/learn/normals-to-light" className={LINK}>
-                        From normals to light
-                    </Link>
-                    : it is how a normal is turned into a color. Taking a value from one range to another is called <Term>remapping</Term>.
+                    You will see this trick everywhere. It is also how a direction is turned into a color. Taking a value from one range to another is called <Term>remapping</Term>.
                 </p>
                 <p>
                     The other buttons are the rest of the basic toolbox. <Code>abs</Code> folds, <Code>fract</Code> repeats, and <Code>step</Code> cuts. A function that receives the time and returns how things are at that moment is an animation, and choosing its shape is choosing its character. The same light can look like it is sleeping, alive, or broken.
@@ -358,11 +354,7 @@ function Takeaway() {
                     <Link to="/learn/uvs-to-stripes" className={LINK}>
                         From UVs to stripes
                     </Link>
-                    , with your first lines of code. And with vectors and angles you already have the tools to understand light. In{' '}
-                    <Link to="/learn/normals-to-light" className={LINK}>
-                        From normals to light
-                    </Link>{' '}
-                    a cosine is the reason why a ball looks round.
+                    , with your first lines of code. And with vectors and angles you already have the tools to understand light: a cosine is the reason why a ball looks round.
                 </p>
                 <H3>To read more</H3>
                 <ul className={LIST}>
