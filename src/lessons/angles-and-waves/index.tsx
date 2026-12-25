@@ -354,7 +354,11 @@ function Takeaway() {
                 </ul>
                 <H3>Where to go now</H3>
                 <p>
-                    With vectors and angles you have the tools to understand light. In{' '}
+                    Next, those same functions stop moving things and start drawing them, in{' '}
+                    <Link to="/learn/uvs-to-stripes" className={LINK}>
+                        From UVs to stripes
+                    </Link>
+                    , with your first lines of code. And with vectors and angles you already have the tools to understand light. In{' '}
                     <Link to="/learn/normals-to-light" className={LINK}>
                         From normals to light
                     </Link>{' '}

@@ -1,13 +1,23 @@
 import type { ComponentType } from 'react';
 
+/** From the first pixels to what engines do. */
+export type Level = 'Basics' | 'Surfaces' | 'Effects' | 'Scenes' | 'Pro';
+
+export interface LessonBlock {
+    /** Its place in the page. */
+    id: string;
+    level: Level;
+    text: string;
+}
+
 /** What the lists need to know about a lesson. Its page loads apart, because lessons are long. */
 export interface LessonInfo {
     slug: string;
     title: string;
     summary: string;
-    /** From the first pixels to what engines do. */
-    level: 'Basics' | 'Surfaces' | 'Effects' | 'Scenes' | 'Pro';
-    /** Four pictures of what you see in it. */
+    /** The block where it is. */
+    level: Level;
+    /** Four pictures of what you see in it. The last one is also its cover. */
     images: string[];
     /** What you can do after it. */
     goals: string[];

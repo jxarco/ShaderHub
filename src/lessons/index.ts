@@ -19,9 +19,18 @@ import vectorsNormal from '@/assets/lessons/vectors-normal.jpg';
 import vectorsSensor from '@/assets/lessons/vectors-sensor.jpg';
 import vectorsSum from '@/assets/lessons/vectors-sum.jpg';
 import vectorsView from '@/assets/lessons/vectors-view.jpg';
-import type { LessonInfo } from './info';
+import type { LessonBlock, LessonInfo } from './info';
 
-/** In reading order. */
+/** The way from zero to pro. Each block needs what the ones before it teach. */
+export const BLOCKS: LessonBlock[] = [
+    { id: 'basics', level: 'Basics', text: 'The ground that everything else stands on: how a picture is made, the mathematics that you need, and your first patterns.' },
+    { id: 'surfaces', level: 'Surfaces', text: 'Why a material looks like what it is. How it takes the light, and how it fakes detail that is not there.' },
+    { id: 'effects', level: 'Effects', text: 'Noise, glows, holograms and things that dissolve. Small tricks, one on top of another.' },
+    { id: 'scenes', level: 'Scenes', text: 'Whole worlds without a single model, drawn by a formula.' },
+    { id: 'pro', level: 'Pro', text: 'Simulations, shadows, and what it takes to keep it all fast.' }
+];
+
+/** In reading order, one block after another. */
 export const LESSONS: LessonInfo[] = [
     {
         slug: 'triangle-to-pixel',
@@ -87,6 +96,24 @@ export const LESSONS: LessonInfo[] = [
         Page: lazy(() => import('./angles-and-waves'))
     },
     {
+        slug: 'uvs-to-stripes',
+        title: 'From UVs to stripes',
+        summary: 'Three steps to paint a pattern on a torus without any texture, then a twist to match by yourself.',
+        level: 'Basics',
+        images: [uv, bands, stripes, twist],
+        goals: ['Know where you are on a surface', 'Repeat and cut a pattern'],
+        parts: [
+            { id: 'uv', title: 'See the UVs' },
+            { id: 'bands', title: 'Repeat them' },
+            { id: 'stripes', title: 'Cut and color' },
+            { id: 'twist', title: 'Your turn: twist them' }
+        ],
+        Page: lazy(async () => {
+            const [{ ClassicLesson }, { uvsToStripes }] = await Promise.all([import('./classic-lesson'), import('./uvs-to-stripes')]);
+            return { default: ({ info }: { info: LessonInfo }) => createElement(ClassicLesson, { info, lesson: uvsToStripes }) };
+        })
+    },
+    {
         slug: 'normals-to-light',
         title: 'From normals to light',
         summary: 'Why a ball looks round: normals, the cosine law and the dot product, from the theory to a lit sphere with a glow at its edge.',
@@ -105,25 +132,8 @@ export const LESSONS: LessonInfo[] = [
             { id: 'takeaway', title: 'Take it with you' }
         ],
         Page: lazy(() => import('./normals-to-light'))
-    },
-    {
-        slug: 'uvs-to-stripes',
-        title: 'From UVs to stripes',
-        summary: 'Three steps to paint a pattern on a torus without any texture, then a twist to match by yourself.',
-        level: 'Surfaces',
-        images: [uv, bands, stripes, twist],
-        goals: ['Know where you are on a surface', 'Repeat and cut a pattern'],
-        parts: [
-            { id: 'uv', title: 'See the UVs' },
-            { id: 'bands', title: 'Repeat them' },
-            { id: 'stripes', title: 'Cut and color' },
-            { id: 'twist', title: 'Your turn: twist them' }
-        ],
-        Page: lazy(async () => {
-            const [{ ClassicLesson }, { uvsToStripes }] = await Promise.all([import('./classic-lesson'), import('./uvs-to-stripes')]);
-            return { default: ({ info }: { info: LessonInfo }) => createElement(ClassicLesson, { info, lesson: uvsToStripes }) };
-        })
     }
 ];
 
 export const lessonPath = (lesson: LessonInfo) => `/learn/${lesson.slug}`;
+export const blockPath = ({ level }: LessonInfo) => `/learn#${BLOCKS.find((block) => block.level === level)!.id}`;

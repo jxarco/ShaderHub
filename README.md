@@ -164,7 +164,7 @@ These are the parts of a lesson, in this order:
 5. **Your turn.** A picture to match, with hints that go from a nudge to the solution.
 6. **Take it with you.** What to remember, code to copy, when to use it, what it costs, what it is called in other engines, what usually goes wrong, and where to read more.
 
-The list of lessons is in [`src/lessons/index.ts`](src/lessons/index.ts), with what each one teaches and the names of its parts. The lesson itself loads apart. The blocks are in [`src/lessons/book/`](src/lessons/book/):
+The list of lessons is in [`src/lessons/index.ts`](src/lessons/index.ts), in the order of the page and with the block of each one. The last of its pictures is its cover. The lesson itself loads apart. The blocks are in [`src/lessons/book/`](src/lessons/book/):
 
 - `Figure`, `Formula` and `Table` have a number or a title, so the text can come back to them. Formulas are LaTeX, where `\N`, `\L` and `\V` are the normal, the light and the view, with the same color as in the figures. `\va`, `\vb` and `\vc` are three vectors without a job.
 - `Handle` is what can be dragged in a drawing, also with the keyboard. It calls for attention until someone moves it, and the `hint` of the `Figure` says it in words. `OnOff` takes away a part of a figure. `Plane` is a grid with numbers, with its arrows and its points to drag, and `useClock` is for what moves, always with a `PlayButton`. `LiveFigure` is a shader in a figure.

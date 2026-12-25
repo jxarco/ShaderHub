@@ -140,7 +140,7 @@ Hecho desde cero en `src/format/unity/`, sin reutilizar el código de `unity-to-
 - **El estilo de todas las clases:** figuras planas que se arrastran, con sus números y su fórmula moviéndose a la vez. Si una idea puede ser una figura, que lo sea. Sin preguntas ni exámenes: son para disfrutar aprendiendo. La receta está en el README
 - [ ] Probar la clase piloto con alguien del equipo y ajustar el formato antes de escribir más
 - [ ] Llevar "sigue a este píxel" al editor normal
-- [ ] Página *Learn* por niveles, cuando haya más clases
+- [ ] Buscador por concepto en *Learn*, cuando haya unas 10 clases: escribes "z-fighting" y vas a la parte que lo explica. Los términos ya están marcados con `<Term>`. De ahí sale también un glosario
 
 #### Temario
 Unas 30 clases, de cero a PRO, para compañeros que trabajan con gráficos y casi no tienen experiencia. Cada bloque se apoya en el anterior.
@@ -173,7 +173,7 @@ Unas 30 clases, de cero a PRO, para compañeros que trabajan con gráficos y cas
 - Los geometry shaders no existen en WebGL2 ni en WebGPU: solo teoría, y con qué se sustituyen (instancing o compute)
 
 **Para que la web siga este orden:**
-- [ ] Pasar *From UVs to stripes* al formato nuevo, a Basics y delante de *From normals to light*
+- [ ] Pasar *From UVs to stripes* al formato nuevo. En la web ya está en Basics
 
 ### Por explorar
 - [ ] Historial de versiones de un shader

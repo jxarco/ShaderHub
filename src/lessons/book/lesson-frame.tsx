@@ -5,7 +5,7 @@ import { LanguageToggle } from '@/components/language-toggle';
 import { Button } from '@/components/ui/button';
 import type { Language } from '@/format/project';
 import { cn } from '@/lib/utils';
-import { LESSONS, lessonPath } from '..';
+import { blockPath, LESSONS, lessonPath } from '..';
 import type { LessonInfo } from '../info';
 import { ReadingBar } from './reading-bar';
 
@@ -60,7 +60,11 @@ export function LessonFrame({ info, intro, language, onLanguage, current, done, 
             </nav>
             <article className="flex min-w-0 flex-1 flex-col gap-9">
                 <div className="max-w-[680px]">
-                    <p className="mb-1.5 text-sm text-muted-foreground">{info.level}</p>
+                    <p className="mb-1.5 text-sm text-muted-foreground">
+                        <Link to={blockPath(info)} className="rounded-sm underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
+                            {info.level}
+                        </Link>
+                    </p>
                     <h1 className="mb-3.5 text-[clamp(32px,4vw,40px)] leading-[1.1] font-semibold tracking-[-0.025em]">{info.title}</h1>
                     <div className="mb-5 text-[17px] leading-[1.65]">{intro}</div>
                     {!info.withoutCode && <LanguageToggle language={language} onChange={onLanguage} />}

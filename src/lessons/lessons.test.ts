@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { statementsIn } from '@/engine/trace';
-import { LESSONS } from '.';
+import { BLOCKS, LESSONS } from '.';
 import { readNumber, writeNumber } from './book/numbers';
 import * as code from './normals-to-light/code';
 import { uvsToStripes } from './uvs-to-stripes';
@@ -9,6 +9,11 @@ describe('the list of lessons', () => {
     it('has ids that do not repeat', () => {
         expect(new Set(LESSONS.map(({ slug }) => slug)).size).toBe(LESSONS.length);
         for (const { parts } of LESSONS) expect(new Set(parts.map(({ id }) => id)).size).toBe(parts.length);
+    });
+
+    it('goes from one block to the next', () => {
+        const order = LESSONS.map(({ level }) => BLOCKS.findIndex((block) => block.level === level));
+        expect(order).toEqual(order.toSorted((a, b) => a - b));
     });
 
     it('names the parts as the lesson does', () => {
