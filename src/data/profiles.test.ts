@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { initials, profilePath, readProfile } from './profiles';
+import { handleProblem, initials, profilePath, readProfile } from './profiles';
 
 const row = { user_id: '1', user_name: 'ana_cg', display_name: 'Ana', description: 'I like noise', avatar: 'https://example.com/ana.png', public: true };
 
@@ -33,4 +33,11 @@ it('makes initials', () => {
 
 it('escapes the handle in the address', () => {
     expect(profilePath('a/b c')).toBe('/user/a%2Fb%20c');
+});
+
+it('only takes usernames that a mention can find', () => {
+    expect(['ana', 'stefan-tb', 'ana_cg', 'a.b', '_ana_'].map(handleProblem)).toEqual([null, null, null, null, null]);
+    for (const handle of ['an', 'a'.repeat(31)]) expect(handleProblem(handle)).toMatch(/from 3 to 30/);
+    for (const handle of ['ana cg', 'aná', 'ana/cg', '@ana']) expect(handleProblem(handle)).toMatch(/only has/);
+    for (const handle of ['ana.', '-ana']) expect(handleProblem(handle)).toMatch(/starts and ends/);
 });

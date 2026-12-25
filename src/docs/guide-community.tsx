@@ -51,7 +51,10 @@ export const COMMUNITY: Section = {
                     <p>
                         Accounts from shaderhub.dev work here too. Each author has a page with their public shaders, at <C>/user/</C> and their name.
                     </p>
-                    <NotYet>Creating an account, editing your profile, saving shaders to it, likes and writing comments do not work here yet.</NotYet>
+                    <p>
+                        To create one, choose <Term>Sign in</Term> at the top of any page and then <Term>Create an account</Term>. Your username is in the address of your page, so everyone sees it. Your email is only for you: we send a link to confirm that it is yours, and another one if you forget your password.
+                    </p>
+                    <NotYet>Editing your profile, saving shaders to it, likes and writing comments do not work here yet.</NotYet>
                 </>
             )
         }

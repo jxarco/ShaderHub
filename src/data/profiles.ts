@@ -34,6 +34,16 @@ export function readProfile(row: Record<string, unknown>, own = false): Profile 
     };
 }
 
+export const HANDLE_LENGTH = { min: 3, max: 30 };
+
+/** Why a name cannot be the one of a new account, or null. Mentions have to be able to find where it ends. */
+export function handleProblem(handle: string): string | null {
+    if (handle.length < HANDLE_LENGTH.min || handle.length > HANDLE_LENGTH.max) return `A username has from ${HANDLE_LENGTH.min} to ${HANDLE_LENGTH.max} characters.`;
+    if (!/^[\w.-]+$/.test(handle)) return 'A username only has letters without accents, numbers, and . _ -';
+    if (!/^\w.*\w$/.test(handle)) return 'A username starts and ends with a letter, a number or _';
+    return null;
+}
+
 export const profilePath = (handle: string) => `/user/${encodeURIComponent(handle)}`;
 
 /** Up to two letters, for someone without a picture. */

@@ -20,7 +20,7 @@ Cerradas el 24-12-2026.
 | D2 | UI | React + shadcn/ui (con Tailwind) siempre que se pueda. Sin LexGUI |
 | D3 | Editor de código | CodeMirror 6 |
 | D4 | Backends | Paridad WebGPU (WGSL) y WebGL2 (GLSL) en todo lo posible. Lo que WebGL no pueda hacer se avisa en la interfaz |
-| D5 | Datos | Seguir en Appwrite, con un formato v2 que sepa leer el v1. Por ahora v2 **solo lee**; escribir va por fases, en *Comunidad* |
+| D5 | Datos | Seguir en Appwrite, con un formato v2 que sepa leer el v1. v2 ya escribe las cuentas; el resto va por fases, en *Comunidad* |
 | D6 | Publicación | v2 en [shaderhub-next.pages.dev](https://shaderhub-next.pages.dev), un proyecto de Cloudflare Pages aparte que compila `refactor`; `main` sigue sirviendo la v1 hasta el cambio |
 | D7 | Idioma | Todo en inglés: web, lecciones, código, comentarios, README, docs y commits. Solo este documento va en castellano |
 | D8 | Tema | Claro y oscuro desde el primer componente |
@@ -100,9 +100,8 @@ Con escritura en Appwrite, por fases. Se trabaja directamente sobre el proyecto 
 - No funcionan los likes ni las visitas, y quien se registra se queda sin perfil
 - Lo que se publica no lo ven los demás, y pasar algo a privado no lo cierra, hasta repetir el script
 
-**Fase 1. Cuentas**
-- [ ] Registro. Si se corta a medias, al volver se pide el nombre de usuario
-- [ ] Verificar el email, y recuperar y cambiar la contraseña
+**Fase 1. Cuentas.** Escrita y probada con un Appwrite simulado: registro, confirmar el email, y recuperar y cambiar la contraseña
+- [ ] Probarla con una cuenta y un correo de verdad
 - [ ] Entrar con GitHub o Google (la v1 no lo tiene: no bloquea el cambio)
 
 **Fase 2. Guardar shaders**

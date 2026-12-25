@@ -45,6 +45,19 @@ const router = createBrowserRouter([
                 path: '/snippets',
                 lazy: async () => ({ Component: (await import('@/pages/snippets-page')).SnippetsPage })
             },
+            {
+                path: '/account',
+                lazy: async () => ({ Component: (await import('@/pages/account-page')).AccountPage })
+            },
+            // The links of the emails, in src/data/account.ts
+            {
+                path: '/verify-email',
+                lazy: async () => ({ Component: (await import('@/pages/verify-email-page')).VerifyEmailPage })
+            },
+            {
+                path: '/reset-password',
+                lazy: async () => ({ Component: (await import('@/pages/reset-password-page')).ResetPasswordPage })
+            },
             { path: '*', element: <NoticePage title="Page not found" text="The address may be wrong, or the page may have moved." action={{ to: '/', label: 'Go to the home page' }} /> }
         ]
     },
