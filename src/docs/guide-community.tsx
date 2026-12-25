@@ -66,6 +66,26 @@ export const COMMUNITY: Section = {
             )
         },
         {
+            id: 'likes',
+            title: 'Likes and comments',
+            Body: () => (
+                <>
+                    <p>With an account, the heart at the top of the editor says that you like the shader of someone else. Everyone sees how many people like it, and Explore can sort by that.</p>
+                    <p>
+                        The comments are next to the details of each shader. To write one you need a username, and your email confirmed. It can have links, <C>**bold**</C>, <C>*italic*</C> and the <C>@name</C> of someone.
+                    </p>
+                    <List>
+                        <li>
+                            <Term>Replies stay under the comment they answer.</Term> If its author deletes that comment, its replies go too.
+                        </li>
+                        <li>
+                            <Term>There is a limit in a short time,</Term> for likes and for comments, to stop programs that write on their own.
+                        </li>
+                    </List>
+                </>
+            )
+        },
+        {
             id: 'accounts',
             title: 'Accounts and profiles',
             Body: () => (
@@ -76,7 +96,7 @@ export const COMMUNITY: Section = {
                     <p>
                         To create one, choose <Term>Sign in</Term> at the top of any page and then <Term>Create an account</Term>. Your username is in the address of your page, so everyone sees it. Your email is only for you: we send a link to confirm that it is yours, and another one if you forget your password.
                     </p>
-                    <NotYet>Editing your profile, likes and writing comments do not work here yet.</NotYet>
+                    <NotYet>Editing your profile does not work here yet.</NotYet>
                 </>
             )
         }

@@ -7,23 +7,23 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { countComments } from '@/data/comments';
-import { listComments, type CommunityShader } from '@/data/community';
+import type { CommunityShader } from '@/data/community';
+import { listComments } from '@/data/interactions';
 import { plainText } from '@/format/rich-text';
 import { useRequest } from '@/hooks/use-request';
-import { cn } from '@/lib/utils';
 import { Comments } from './comments';
 
 /** Who made a shader, what they say about it, and what others answer. */
 export function ShaderDetails({ shader, own = false }: { shader: CommunityShader; own?: boolean }) {
-    const { id, author } = shader;
-    const load = useCallback(() => listComments(id), [id]);
-    const { data: threads, failed, retry } = useRequest(load);
+    const { id, author, isPublic } = shader;
+    const load = useCallback(() => listComments({ id, isPublic }), [id, isPublic]);
+    const { data: threads, failed, retry, refresh } = useRequest(load);
     const count = threads ? countComments(threads) : 0;
     return (
         <Popover>
             <PopoverTrigger asChild>
                 <Button variant="ghost" size="sm" className="min-w-0 text-muted-foreground">
-                    <Info /> <span className={cn('truncate', own && 'max-sm:sr-only')}>{own ? 'Details' : `by ${author.name}`}</span>
+                    <Info /> <span className="truncate max-sm:sr-only">{own ? 'Details' : `by ${author.name}`}</span>
                     {count > 0 && (
                         <span className="flex items-center gap-1 pl-1 tabular-nums">
                             <MessageCircle aria-hidden /> {count}
@@ -43,10 +43,10 @@ export function ShaderDetails({ shader, own = false }: { shader: CommunityShader
                         </TabsTrigger>
                     </TabsList>
                     <TabsContent value="details" className="grid gap-3 overflow-y-auto p-4">
-                        <Details shader={shader} />
+                        <Details shader={shader} own={own} />
                     </TabsContent>
                     <TabsContent value="comments" className="max-h-96 overflow-y-auto p-4">
-                        <Comments threads={threads} failed={failed} onRetry={retry} />
+                        <Comments shaderId={id} threads={threads} failed={failed} onRetry={retry} onChanged={refresh} />
                     </TabsContent>
                 </Tabs>
             </PopoverContent>
@@ -54,12 +54,15 @@ export function ShaderDetails({ shader, own = false }: { shader: CommunityShader
     );
 }
 
-function Details({ shader: { author, description, createdAt, likes, views, tags } }: { shader: CommunityShader }) {
+function Details({ shader: { author, description, createdAt, likes, views, tags }, own }: { shader: CommunityShader; own: boolean }) {
     return (
         <>
             {plainText(description) ? <RichText source={description} /> : <p>It has no description.</p>}
             <p className="text-muted-foreground">
-                {new Date(createdAt).toLocaleDateString('en', { dateStyle: 'medium' })} · {likes} {likes === 1 ? 'like' : 'likes'} · {views} {views === 1 ? 'view' : 'views'}
+                {new Date(createdAt).toLocaleDateString('en', { dateStyle: 'medium' })} ·{' '}
+                {/* The others have a button that says it */}
+                {own && `${likes} ${likes === 1 ? 'like' : 'likes'} · `}
+                {views} {views === 1 ? 'view' : 'views'}
             </p>
             {tags.length > 0 && (
                 <ul className="flex flex-wrap gap-1.5">
@@ -72,10 +75,12 @@ function Details({ shader: { author, description, createdAt, likes, views, tags 
                     ))}
                 </ul>
             )}
-            {author.handle && (
+            {author.handle ? (
                 <AuthorLink handle={author.handle} className="justify-self-start underline">
                     More by {author.name}
                 </AuthorLink>
+            ) : (
+                !own && <p>By {author.name}</p>
             )}
         </>
     );

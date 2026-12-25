@@ -16,11 +16,13 @@ export function useRequest<T>(load: () => Promise<T>) {
         };
     }, [load, attempt]);
 
+    /** Asks again, and keeps what there is until the answer comes. */
+    const refresh = useCallback(() => setAttempt((current) => current + 1), []);
     const retry = useCallback(() => {
         setResult(null);
-        setAttempt((current) => current + 1);
-    }, []);
+        refresh();
+    }, [refresh]);
     // The answer to an earlier question is not an answer to this one
     const current = result?.load === load ? result : null;
-    return { data: current?.data ?? null, failed: current?.failed ?? false, retry };
+    return { data: current?.data ?? null, failed: current?.failed ?? false, retry, refresh };
 }

@@ -40,6 +40,7 @@ npm run dev
 | `npm test` | Unit tests |
 | `npm run build` | Type-check and build to `dist/` |
 | `npm run permissions` | Check who can read and change what is saved in Appwrite, and fix it |
+| `npm run function` | Upload `functions/community` to Appwrite: it does what browsers have no permission for, such as likes and comments |
 | `npm run legacy` | Serve the v1 app |
 
 ## Layout

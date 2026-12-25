@@ -10,11 +10,13 @@ interface Props {
     /** Gets the text of a field by its name. What it throws is shown with `explain`. */
     onSubmit: (value: (name: string) => string, form: HTMLFormElement) => Promise<void>;
     explain: (error: unknown) => string;
+    /** For one inside of something else, instead of a dialog. */
+    small?: boolean;
     children: ReactNode;
 }
 
 /** Some fields, a button, and what went wrong. */
-export function Form({ submit, working, onSubmit, explain, children }: Props) {
+export function Form({ submit, working, onSubmit, explain, small, children }: Props) {
     const [problem, setProblem] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
 
@@ -34,14 +36,14 @@ export function Form({ submit, working, onSubmit, explain, children }: Props) {
     };
 
     return (
-        <form onSubmit={(event) => void send(event)} className="grid gap-4">
+        <form onSubmit={(event) => void send(event)} className={small ? 'grid gap-2.5' : 'grid gap-4'}>
             {children}
             {problem && (
                 <p role="alert" className="text-destructive">
                     {problem}
                 </p>
             )}
-            <Button type="submit" size="lg" aria-disabled={busy}>
+            <Button type="submit" size={small ? 'sm' : 'lg'} className={small ? 'justify-self-start' : undefined} aria-disabled={busy}>
                 {busy ? working : submit}
             </Button>
         </form>

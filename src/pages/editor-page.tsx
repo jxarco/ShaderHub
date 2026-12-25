@@ -11,11 +11,13 @@ import { Toggle } from '@/components/ui/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import type { User } from '@/data/account';
 import { openCommunityShader, type CommunityShader, type OpenedShader } from '@/data/community';
+import { recordView } from '@/data/interactions';
 import { loadProject, saveThumbnail } from '@/data/local-projects';
 import { findOwnShader, openOwnShader } from '@/data/own-shaders';
 import { useSettings } from '@/data/settings';
 import { Channels } from '@/editor/channels';
 import { CodeEditor, type CodeEditorHandle } from '@/editor/code-editor';
+import { LikeButton } from '@/editor/like-button';
 import { PassTabs } from '@/editor/pass-tabs';
 import { SaveControls } from '@/editor/save-controls';
 import { ShaderDetails } from '@/editor/shader-details';
@@ -82,6 +84,7 @@ function AccountEditor({ id, onAgain }: { id: string; onAgain: () => void }) {
             (result) => {
                 if (stale) return;
                 found.current = result !== null;
+                if (result && !result.own) recordView(result.shader.id);
                 setOpened(result);
             },
             () => !stale && setOpened('failed')
@@ -456,8 +459,13 @@ function Editor({ initial, opened, onAgain }: EditorProps) {
                         className="field-sizing-content max-w-full min-w-24 rounded-md px-1.5 py-1 text-sm font-semibold outline-none hover:bg-secondary focus-visible:bg-secondary focus-visible:ring-2 focus-visible:ring-ring/50"
                     />
                 </h1>
-                <span className={cn('rounded-md border px-1.5 py-0.5 font-mono text-xs text-muted-foreground uppercase', own && 'max-sm:hidden')}>{project.language}</span>
-                {opened && !own && <ShaderDetails shader={opened.shader} />}
+                <span className="rounded-md border px-1.5 py-0.5 font-mono text-xs text-muted-foreground uppercase max-sm:hidden">{project.language}</span>
+                {opened && !own && (
+                    <>
+                        <ShaderDetails shader={opened.shader} />
+                        <LikeButton shader={opened.shader} />
+                    </>
+                )}
                 {own && shader && <ShaderDetails shader={shader} own />}
                 {own && shader && !shader.isPublic && <Lock role="img" aria-label="Private" className="size-3.5 shrink-0 text-muted-foreground" />}
                 {project.origin && (

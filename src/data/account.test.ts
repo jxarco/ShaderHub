@@ -37,7 +37,7 @@ vi.mock('appwrite', () => {
             server.permissions = permissions;
         };
     }
-    return { Client, Account, TablesDB, Storage: class {}, ID: { unique: () => 'new' }, Query: { equal: (...query: unknown[]) => query, limit: () => [] } };
+    return { Client, Account, TablesDB, Storage: class {}, Functions: class {}, ID: { unique: () => 'new' }, Query: { equal: (...query: unknown[]) => query, limit: () => [] } };
 });
 
 const { accountProblem, chooseHandle, getSession, sendRecovery, signUp } = await import('./account');

@@ -1,9 +1,9 @@
 import { ENDPOINT, PROJECT } from './appwrite';
 
 async function connect() {
-    const { Account, Client, ID, Query, Storage, TablesDB } = await import('appwrite');
+    const { Account, Client, Functions, ID, Query, Storage, TablesDB } = await import('appwrite');
     const client = new Client().setEndpoint(ENDPOINT).setProject(PROJECT);
-    return { client, account: new Account(client), tables: new TablesDB(client), storage: new Storage(client), ID, Query };
+    return { client, account: new Account(client), tables: new TablesDB(client), storage: new Storage(client), functions: new Functions(client), ID, Query };
 }
 
 let connection: ReturnType<typeof connect> | null = null;

@@ -25,7 +25,7 @@ it('puts new comments first and replies in order', () => {
 });
 
 it('only links to public profiles', () => {
-    expect(threads[1].author).toEqual({ name: 'ana', handle: 'ana_cg', avatar: null });
-    expect(threads[0].author).toEqual({ name: 'leo', handle: null, avatar: null });
-    expect(threads[1].replies[0].author).toEqual({ name: 'Anonymous', handle: null, avatar: null });
+    expect(threads[1].author).toEqual({ id: 'ana', name: 'ana', handle: 'ana_cg', avatar: null });
+    expect(threads[0].author).toEqual({ id: 'leo', name: 'leo', handle: null, avatar: null });
+    expect(threads[1].replies[0].author).toEqual({ id: 'gone', name: 'Anonymous', handle: null, avatar: null });
 });

@@ -8,5 +8,5 @@ export default defineConfig({
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
     // legacy/ has its own HTML files: keep Vite and Vitest out of it
     optimizeDeps: { entries: ['index.html'] },
-    test: { include: ['src/**/*.test.ts'] }
+    test: { include: ['{src,functions}/**/*.test.ts'] }
 });

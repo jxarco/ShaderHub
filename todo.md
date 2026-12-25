@@ -98,10 +98,11 @@ Solo con lectura:
 Con escritura en Appwrite, por fases. Se trabaja directamente sobre el proyecto real, sin uno de pruebas: casi nadie usa la v1 ahora, así que no pasa nada si se rompe algo unos días. Las fases 0 (permisos), 1 (cuentas) y 2 (guardar shaders) están hechas.
 
 **Fase 3. Interacción**
-- [ ] Dar likes, comentar, responder, y borrar lo tuyo
-- [ ] Decidir quién cuenta los likes y las visitas. El navegador no puede: necesitaría permiso para cambiar shaders ajenos. Propuesta: una función pequeña dentro de Appwrite, que también compruebe que quien firma es quien dice ser
-- [ ] Límites por cuenta contra bots: tantos shaders por hora, y un máximo en total. Por hablar
-- [ ] Al borrar un shader o hacerlo privado, hacer lo mismo con sus comentarios y likes, que son de otros
+Lo que cambia algo de otros lo hace una función dentro de Appwrite (`functions/community`), que sabe quién la llama y pone los límites. Se sube con `npm run function`. El plan gratis da 2 funciones: esta es la única.
+- [x] 3a. Dar likes, comentar, responder, borrar lo tuyo, y contar likes y visitas
+- [ ] 3b. Crear, guardar, cambiar y borrar shaders también por la función. Límites por cuenta: 10 nuevos por hora, 200 en total, 128 KB de código y 1 MB de captura; para hacerlos públicos, el email confirmado
+- [ ] 3b. Al borrar un shader tuyo, borrar también los likes y comentarios que dejaron otros. Al hacerlo privado, que tampoco se puedan leer
+- [ ] Al terminar 3b, `npm run permissions`. Desde ahí la v1 ya no puede guardar ni comentar
 
 **Fase 4. Perfil**
 - [ ] Editar tu perfil, avatar y visibilidad

@@ -1,7 +1,7 @@
 import { writeFileSync, readFileSync } from 'node:fs';
-import { createInterface } from 'node:readline';
-import { BUCKET, DATABASE, ENDPOINT, PICTURE_PREFIX, PROJECT } from '../src/data/appwrite.ts';
+import { BUCKET, DATABASE, PICTURE_PREFIX } from '../src/data/appwrite.ts';
 import { BUCKET_PERMISSIONS, collectionPermissions, interactionPermissions, LIBRARY_PERMISSIONS, profilePermissions, shaderPermissions, TABLE_PERMISSIONS } from '../src/data/permissions.ts';
+import { ask, askKey, hasKey, Refused, request } from './appwrite-api.ts';
 
 /**
  * Gives everything saved in Appwrite the permissions of src/data/permissions.ts.
@@ -31,28 +31,6 @@ const table = (name: string) => `/tablesdb/${DATABASE}/tables/${name}`;
 const bucket = `/storage/buckets/${BUCKET}`;
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
-let key = '';
-
-class Refused extends Error {
-    status: number;
-    constructor(status: number, message: string) {
-        super(message);
-        this.status = status;
-    }
-}
-
-async function request<T>(method: string, path: string, { queries = [], body, anonymous = false }: { queries?: object[]; body?: object; anonymous?: boolean } = {}): Promise<T> {
-    const search = new URLSearchParams(queries.map((query, i) => [`queries[${i}]`, JSON.stringify(query)]));
-    const response = await fetch(`${ENDPOINT}${path}${queries.length ? `?${search}` : ''}`, {
-        method,
-        headers: { 'X-Appwrite-Project': PROJECT, ...(key && !anonymous && { 'X-Appwrite-Key': key }), ...(body && { 'Content-Type': 'application/json' }) },
-        body: body && JSON.stringify(body)
-    });
-    const answer = (await response.json().catch(() => ({}))) as { message?: string };
-    if (!response.ok) throw new Refused(response.status, `${method} ${path}: ${answer.message ?? response.status}`);
-    return answer as T;
-}
-
 async function list(path: string, field: 'rows' | 'files', anonymous = false): Promise<Row[]> {
     const found: Row[] = [];
     for (;;) {
@@ -72,7 +50,7 @@ async function findChanges(): Promise<Change[]> {
         try {
             return await list(`${table(name)}/rows`, 'rows');
         } catch (error) {
-            if (key || !(error instanceof Refused)) throw error;
+            if (hasKey() || !(error instanceof Refused)) throw error;
             console.log(`  ${name}: cannot be read without a key`);
             return [];
         }
@@ -114,7 +92,7 @@ async function findChanges(): Promise<Change[]> {
         const group = shader ? `code and pictures of ${shader.isPublic ? 'public' : 'private'} shaders` : 'files of the library';
         changes.push({ group, method: 'PUT', path: `${bucket}/files/${file.$id}`, body: { name }, before: { permissions: file.$permissions }, after: { permissions } });
     }
-    if (!key) return changes;
+    if (!hasKey()) return changes;
 
     const settings = (group: string, path: string, body: Record<string, unknown>, before: { permissions: string[]; security: boolean }, permissions: string[]) => {
         const after = { permissions, security: true };
@@ -174,30 +152,13 @@ async function check() {
     console.log(`  private shaders: ${visible.filter((shader) => shader.public === false).length} of ${hidden.length} listed, ${codeOfPrivate} with their code`);
 }
 
-/** Asks for something in the terminal. Secrets are not shown while they are written. */
-function ask(question: string, secret = false): Promise<string> {
-    if (!process.stdin.isTTY) return Promise.resolve('');
-    return new Promise((resolve) => {
-        const terminal = createInterface({ input: process.stdin, output: process.stdout, terminal: true, historySize: 0 });
-        if (secret) {
-            process.stdout.write(question);
-            Object.assign(terminal, { _writeToOutput: () => {} });
-        }
-        terminal.question(secret ? '' : question, (answer) => {
-            terminal.close();
-            if (secret) console.log();
-            resolve(answer.trim());
-        });
-    });
-}
-
 async function main() {
     const restoring = process.argv.indexOf('--restore');
-    key = await ask('API key (not shown, empty to only look): ', true);
+    await askKey('API key (not shown, empty to only look): ');
 
     if (restoring !== -1) {
         const file = process.argv[restoring + 1];
-        if (!file || !key) throw new Error('Going back needs the file with the copy, and a key');
+        if (!file || !hasKey()) throw new Error('Going back needs the file with the copy, and a key');
         const changes = (JSON.parse(readFileSync(file, 'utf8')) as Change[]).reverse();
         if ((await ask(`Type "restore" to undo ${changes.length} changes: `)) !== 'restore') return console.log('Nothing changed');
         return write(changes, 'before');
@@ -207,7 +168,7 @@ async function main() {
     const changes = await findChanges();
     if (!changes.length) console.log('  Everything has the right permissions');
     else show(changes);
-    if (!key) return console.log('Nothing changed: this was only a look, without the tables and the storage');
+    if (!hasKey()) return console.log('Nothing changed: this was only a look, without the tables and the storage');
 
     if (changes.length) {
         if ((await ask(`Type "apply" to make these ${changes.length} changes: `)) !== 'apply') return console.log('Nothing changed');

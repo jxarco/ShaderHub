@@ -1,8 +1,11 @@
 import type { Profile } from './profiles';
 
+/** Of what is written, before turning it into rich text. */
+export const COMMENT_LENGTH = 1000;
+
 export interface Comment {
     id: string;
-    author: { name: string; handle: string | null; avatar: string | null };
+    author: { id: string; name: string; handle: string | null; avatar: string | null };
     /** Rich text. */
     text: string;
     createdAt: string;
@@ -21,7 +24,7 @@ export function readThreads(rows: Record<string, unknown>[], profiles: Profile[]
         const author = authors.get(text(row.author_id));
         return {
             id: text(row.$id),
-            author: { name: author?.name ?? 'Anonymous', handle: author?.isPublic ? author.handle : null, avatar: author?.avatar ?? null },
+            author: { id: text(row.author_id), name: author?.name ?? 'Anonymous', handle: author?.isPublic ? author.handle : null, avatar: author?.avatar ?? null },
             text: text(row.text),
             createdAt: text(row.$createdAt)
         };

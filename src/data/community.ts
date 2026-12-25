@@ -143,17 +143,16 @@ export const listCommunityShaders = once(async (): Promise<CommunityShader[]> =>
     return rows.filter((row) => isFrom(row, text(row.author_id))).map((row) => readShader(row, pictures, authors.get(text(row.author_id))));
 });
 
-/** What people say about a shader. Asked again every time, because it is a conversation. */
+/** What people say about a public shader. Asked again every time, because it is a conversation. */
 export async function listComments(shaderId: string): Promise<Thread[]> {
-    const [rows, profiles] = await Promise.all([
-        getAll(documents('interactions'), 'documents', [
-            { method: 'equal', attribute: 'shader_id', values: [shaderId] },
-            { method: 'equal', attribute: 'type', values: ['comment', 'comment-reply'] }
-        ]),
-        listProfiles()
-    ]);
+    const [rows, profiles] = await Promise.all([getAll(documents('interactions'), 'documents', commentsOf(shaderId)), listProfiles()]);
     return readThreads(rows, profiles);
 }
+
+const commentsOf = (shaderId: string): Query[] => [
+    { method: 'equal', attribute: 'shader_id', values: [shaderId] },
+    { method: 'equal', attribute: 'type', values: ['comment', 'comment-reply'] }
+];
 
 /** Textures, sounds, videos and cubemaps that shaders can use. */
 export const listAssets = once(async (): Promise<V1Asset[]> => {

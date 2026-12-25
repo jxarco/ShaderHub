@@ -10,6 +10,7 @@
         "typecheck": "tsc --noEmit",
         "test": "vitest run",
         "permissions": "node scripts/secure-appwrite.ts",
+        "function": "node scripts/upload-function.ts",
         "legacy": "npx serve -s legacy"
     },
     "dependencies": {
