@@ -21,6 +21,7 @@ import { LikeButton } from '@/editor/like-button';
 import { PassTabs } from '@/editor/pass-tabs';
 import { SaveControls } from '@/editor/save-controls';
 import { ShaderDetails } from '@/editor/shader-details';
+import { ShareDialog } from '@/editor/share-dialog';
 import { Preview } from '@/editor/preview';
 import { Uniforms } from '@/editor/uniforms';
 import { useInspecting } from '@/editor/use-inspecting';
@@ -298,6 +299,7 @@ function Editor({ initial, opened, onAgain }: EditorProps) {
                 onStopInspecting={() => toggleInspecting(false)}
                 onDiagnostics={setDiagnostics}
                 onEngine={setEngine}
+                actions={<ShareDialog project={project} shader={own ? shader : (opened?.shader ?? null)} changed={own && changed} />}
             />
             {wide && inputs && <div className="flex max-h-[45%] min-h-0 shrink-0 flex-col">{inputs}</div>}
         </div>

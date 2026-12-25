@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { C, Key, List, NotYet, Term } from './blocks';
+import { C, Key, List, Term } from './blocks';
 import type { Section } from './contents';
 
 const LINK = 'underline underline-offset-4 hover:no-underline';
@@ -146,9 +146,33 @@ export const COMMUNITY: Section = {
         {
             id: 'sharing',
             title: 'Sharing',
-            keywords: 'embed iframe link',
-            soon: true,
-            Body: () => <NotYet>Putting a shader in another page.</NotYet>
+            keywords: 'share embed iframe link blog website copy',
+            Body: () => (
+                <>
+                    <p>
+                        <Term>Share</Term>, below the result of a shader, has its link, and the code to put it in another page: a blog, a portfolio, or the slides of a class. It works for any public shader, yours or from others.
+                    </p>
+                    <p>Copy the code where the other page accepts HTML. If you change the shader later, it changes there too, once you save it.</p>
+                    <List>
+                        <li>
+                            <Term>With controls,</Term> it has a bar to restart it, pause it and see it in full screen, and a link to the shader with its name and its author. Without them, there is only the shader.
+                        </li>
+                        <li>
+                            <Term>Its size is the one of the iframe.</Term> Change <C>width</C> and <C>height</C> in the code. The bar takes 45 pixels of the height.
+                        </li>
+                        <li>
+                            <Term>Sound, the microphone and the webcam wait for a click.</Term> For the last two, the other page has to allow them, and the code already says so.
+                        </li>
+                        <li>
+                            <Term>The wheel moves the page,</Term> so there is no zoom, and <C>iMouse.scroll</C> does not change. Out of sight, the shader stops.
+                        </li>
+                        <li>
+                            <Term>The code cannot be changed there,</Term> and seeing it does not count as a view.
+                        </li>
+                    </List>
+                    <p>If you make a shader private or delete it, it can no longer be seen in other pages either.</p>
+                </>
+            )
         }
     ]
 };

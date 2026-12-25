@@ -23,6 +23,10 @@ interface Props {
     className?: string;
     /** Part of a page that scrolls: leaves it the wheel and vertical swipes, and stops while out of sight. */
     inPage?: boolean;
+    /** Only for one in a page. The others are paused from their engine. */
+    paused?: boolean;
+    /** What to do when it cannot run here. */
+    advice?: string;
     /** Pass to show instead of the final result. */
     viewedPassId?: string | null;
     /** How long to wait for a pause in typing, in milliseconds. */
@@ -37,7 +41,7 @@ interface Props {
 }
 
 /** Runs a project, shows errors that stop it from running, and the value being inspected. */
-export function ShaderCanvas({ ref, project, label, className, inPage = false, viewedPassId = null, patience = COMPILE_DELAY, inspecting, inspectTarget, onStopInspecting, onDiagnostics, onEngine, onStats, onFrame }: Props) {
+export function ShaderCanvas({ ref, project, label, className, inPage = false, paused = false, advice, viewedPassId = null, patience = COMPILE_DELAY, inspecting, inspectTarget, onStopInspecting, onDiagnostics, onEngine, onStats, onFrame }: Props) {
     const frame = useRef<HTMLDivElement>(null);
     const [engine, setEngine] = useState<Engine | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
@@ -122,10 +126,11 @@ export function ShaderCanvas({ ref, project, label, className, inPage = false, v
 
     useEffect(() => {
         if (!engine || !inPage) return;
+        if (paused) return engine.setPaused(true);
         const observer = new IntersectionObserver(([entry]) => engine.setPaused(!entry.isIntersecting));
         observer.observe(frame.current!);
         return () => observer.disconnect();
-    }, [engine, inPage]);
+    }, [engine, inPage, paused]);
 
     return (
         <div ref={ref} className={cn('@container relative overflow-hidden bg-black', inspecting ? 'cursor-crosshair' : hasCamera(project) && !volume && 'cursor-grab active:cursor-grabbing', className)} {...handlers}>
@@ -147,7 +152,7 @@ export function ShaderCanvas({ ref, project, label, className, inPage = false, v
                 <div role="alert" className="absolute inset-0 grid place-content-center gap-1 bg-card p-6 text-center">
                     <p className="font-medium">{problem}</p>
                     <p className="text-sm text-muted-foreground">
-                        {language === 'wgsl' ? 'Try another browser, or use GLSL instead.' : 'Try reloading the page or another browser.'}
+                        {advice ?? (language === 'wgsl' ? 'Try another browser, or use GLSL instead.' : 'Try reloading the page or another browser.')}
                     </p>
                 </div>
             )}

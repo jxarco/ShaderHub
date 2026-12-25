@@ -1,4 +1,4 @@
-import { hasCamera, isDrawable, outputPass, WEBCAM, type Channel, type Language, type Project } from '@/format/project';
+import { hasCamera, isDrawable, MICROPHONE, outputPass, WEBCAM, type Channel, type Language, type Project } from '@/format/project';
 import { DEFAULT_SAMPLES } from './antialiasing';
 import { resolveProject } from './declared';
 import { Inputs } from './inputs';
@@ -73,9 +73,18 @@ const RESIZE_DELAY = 200;
 /** How long to wait for the images of a project before showing it without them. */
 const IMAGE_PATIENCE = 600;
 
-/** Whether running a project would make noise, or ask for a camera: not something to do because the mouse went over it. */
-export const isIntrusive = (project: Project) =>
-    resolveProject(project).project.passes.some(({ channels }) => channels.some((channel: Channel) => channel?.kind === 'sound' || (channel?.kind === 'video' && channel.asset === WEBCAM)));
+export type Intrusion = 'sound' | 'microphone' | 'webcam';
+
+/** What people would notice if a project started to run by itself: a noise, or the browser asking for permission. */
+export function intrusions(project: Project): Intrusion[] {
+    const found = resolveProject(project).project.passes.flatMap(({ channels }) =>
+        channels.flatMap((channel: Channel): Intrusion[] => {
+            if (channel?.kind === 'sound') return [channel.asset === MICROPHONE ? 'microphone' : 'sound'];
+            return channel?.kind === 'video' && channel.asset === WEBCAM ? ['webcam'] : [];
+        })
+    );
+    return [...new Set(found)];
+}
 
 /** Runs a project on a canvas: time, input, camera and the frame loop. Knows nothing about the UI. */
 export class Engine {

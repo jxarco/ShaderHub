@@ -91,7 +91,11 @@ function once<T>(load: () => Promise<T>) {
         });
         return result;
     };
-    return Object.assign(get, { forget: () => void (result = null) });
+    return Object.assign(get, {
+        forget: () => void (result = null),
+        /** What was already asked for, or null. */
+        asked: () => result
+    });
 }
 
 const PROFILE_FIELDS: Query = { method: 'select', values: ['user_id', 'user_name', 'display_name', 'description', 'avatar', 'public'] };
@@ -138,17 +142,19 @@ export const listCommunityShaders = once(async (): Promise<CommunityShader[]> =>
     return rows.map((row) => readShader(row, pictures, authors.get(text(row.author_id))));
 });
 
+async function findPictureFile(id: string): Promise<Row | null> {
+    const name: Query = { method: 'equal', attribute: 'name', values: [pictureName(id)] };
+    const { files } = (await get(`/storage/buckets/${BUCKET}/files`, [name, { method: 'limit', values: [1] }])) as { files: Row[] };
+    return files[0] ?? null;
+}
+
 const shaderPictures = new Map<string, Promise<string | null>>();
 
 /** The address of the picture of a public shader, without asking for all of them. Null when there is none. */
 export function findShaderPicture(id: string): Promise<string | null> {
     let picture = shaderPictures.get(id);
     if (!picture) {
-        const name: Query = { method: 'equal', attribute: 'name', values: [pictureName(id)] };
-        picture = get(`/storage/buckets/${BUCKET}/files`, [name, { method: 'limit', values: [1] }]).then((page) => {
-            const [file] = (page as { files: Row[] }).files;
-            return file ? fileUrl(text(file.$id)) : null;
-        });
+        picture = findPictureFile(id).then((file) => file && fileUrl(text(file.$id)));
         shaderPictures.set(id, picture);
         picture.catch(() => shaderPictures.delete(id));
     }
@@ -195,11 +201,28 @@ export function readSaved(file: unknown, shader: CommunityShader, assets: V1Asse
     return current ?? readV1(file, shader, assets);
 }
 
+/** Null when there is no public shader with this id. The list of all of them is only used if it is already here. */
+async function findCommunityShader(id: string): Promise<CommunityShader | null> {
+    const list = await listCommunityShaders.asked()?.catch(() => null);
+    if (list) return list.find((shader) => shader.id === id) ?? null;
+    const [[row], file] = await Promise.all([
+        getAll(documents('shaders'), 'documents', [{ method: 'equal', attribute: '$id', values: [id] }, PUBLIC]),
+        // It can be shown without its picture
+        findPictureFile(id).catch(() => null)
+    ]);
+    if (!row) return null;
+    const [author] = await getAll(documents('users'), 'documents', [{ method: 'equal', attribute: 'user_id', values: [text(row.author_id)] }, PROFILE_FIELDS]);
+    return readShader(row, new Map(file && [[pictureName(id), file]]), author && readProfile(author));
+}
+
 /** Null when there is no public shader with this id. */
 export async function openCommunityShader(id: string): Promise<OpenedShader | null> {
-    const shader = (await listCommunityShaders()).find((shader) => shader.id === id);
+    const assetsAsked = listAssets();
+    // It is only a problem for a shader that exists
+    assetsAsked.catch(() => {});
+    const shader = await findCommunityShader(id);
     if (!shader) return null;
-    const [response, assets] = await Promise.all([fetch(fileDataUrl(shader.fileId)), listAssets()]);
+    const [response, assets] = await Promise.all([fetch(fileDataUrl(shader.fileId)), assetsAsked]);
     if (!response.ok) throw new Error(`Appwrite answered ${response.status}`);
     const project = readSaved(await response.json(), shader, assets);
     return project && { shader, project };

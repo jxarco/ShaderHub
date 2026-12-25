@@ -2,14 +2,13 @@
 
 Solo lo que queda por hacer, en orden. Lo hecho se borra de aquí. Las decisiones y las explicaciones están en el [README](README.md), y el uso de la web en sus docs (`src/docs/`).
 
-**Lo siguiente: el embed.**
+**Lo siguiente: dejarlo listo para publicar.**
 
 ---
 
 ## 1. Antes de sustituir a la v1
 
 ### Comunidad
-- [ ] **Embed:** compartir por enlace e iframe, sobre el motor común
 - [ ] Repasar el uso en móvil
 
 ### Probar

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="color-scheme" content="light dark" />
+        <meta name="robots" content="noindex" />
+        <title>ShaderHub</title>
+        <link rel="icon" href="/favicon.png" />
+        <script>
+            // Set the theme before the first paint
+            try {
+                const theme = localStorage.getItem('shaderhub:theme') ?? 'system';
+                const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+                document.documentElement.classList.toggle('dark', dark);
+            } catch {
+                // Some browsers give no storage to a page inside of another one
+                document.documentElement.classList.toggle('dark', matchMedia('(prefers-color-scheme: dark)').matches);
+            }
+        </script>
+    </head>
+    <body>
+        <div id="root"></div>
+        <script type="module" src="/src/embed/main.tsx"></script>
+    </body>
+</html>

@@ -35,8 +35,8 @@ export function LivePicture({ picture, active, load }: Props) {
         };
         const run = async (loading: ReturnType<typeof load>) => {
             // The engine is only downloaded by who uses it
-            const [{ Engine, isIntrusive }, project] = await Promise.all([import('@/engine/engine'), loading]);
-            if (!project || cancelled || isIntrusive(project)) return;
+            const [{ Engine, intrusions }, project] = await Promise.all([import('@/engine/engine'), loading]);
+            if (!project || cancelled || intrusions(project).length) return;
             frame.current!.append(canvas);
             const { antialiasing, resolution } = getSettings();
             const created = await Engine.create(canvas, project.language, { onFrame: () => setDrawn(true), onLost: stop }, { ignoreWheel: true, textureUrl: imageUrl, samples: antialiasing, resolution });

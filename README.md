@@ -41,6 +41,7 @@ It does not compete with other shader sites. An idea goes in when it is fun, or 
 - **Accounts**, the same ones as in the first version, and shaders saved in them, private or public. Without an account, they stay in the browser.
 - **Explore**, with search, filters, sorting and live previews.
 - **Profiles**, **collections**, **likes**, **comments** and **copies** of the shaders of others.
+- **Embedding** any public shader in another page, with an iframe.
 
 ## Getting started
 
@@ -80,6 +81,7 @@ src/
   data/        What is saved: in Appwrite, and in the browser
   editor/      Code editor, preview, passes, channels, comments and details
   export/      Pictures, GIFs and videos of a shader
+  embed/       A shader inside of another page, without the rest of the site
   snippets/    The library of functions, with its panel and its page
   unity/       The dialog to import a graph, and its examples
   lessons/     The lessons, and the blocks they are made of
@@ -136,6 +138,7 @@ Commenting, and making a shader or a collection public, need a confirmed email. 
 | **Images of your own are not uploaded** | Storage is limited. They stay in the browser, and saving a shader that uses them says so. An image with an address works for everyone |
 | **The importer of Unity is new** | It does not use the code of `unity-to-glsl`. Each node is written once in HLSL, and a translator turns it into both languages |
 | **The search runs in the browser** | The lists it needs are small, so it answers at once, keeps working for lessons and docs without Appwrite, and uses none of the limits of the free plan. With thousands of shaders, it would have to change |
+| **An embedded shader is a page apart**, [`embed/index.html`](embed/index.html) | Whoever visits a blog should not download the whole site. It has no router, no editor and no accounts. Its views do not count, because a page with many visits would use up the limits of the free plan |
 | **Snippets are copied into the shader** | There they can be changed and inspected, which a package with `#include` would not allow |
 | **Lessons have no quizzes** | They are to enjoy learning, not to feel examined |
 | **Preview on the left, code on the right** | Phones have the preview on top. A setting swaps the sides |
@@ -148,7 +151,7 @@ Some things of the first version do not come back: the Animated template, becaus
 
 ## What changed since the first version
 
-Its links `/view/…` and `/user/…` still work. `/create`, `/liked`, `/embed/` and the separate pages of its docs do not.
+Its links `/view/…` and `/user/…` still work, and so do the shaders that were embedded in other pages, with `/embed/?shader=…`. `/create`, `/liked` and the separate pages of its docs do not.
 
 Its shaders open here, with these differences:
 

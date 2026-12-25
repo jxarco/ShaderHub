@@ -1,5 +1,5 @@
 import { Maximize, Pause, Play, SkipBack, Square } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { IconButton } from '@/components/icon-button';
 import { Button } from '@/components/ui/button';
 import type { Engine, EngineStats } from '@/engine/engine';
@@ -22,9 +22,11 @@ interface Props {
     onStopInspecting: () => void;
     onDiagnostics: (diagnostics: Diagnostic[]) => void;
     onEngine: (engine: Engine | null) => void;
+    /** What else can be done with the shader. */
+    actions: ReactNode;
 }
 
-export function Preview({ engine, broken, ...canvas }: Props) {
+export function Preview({ engine, broken, actions, ...canvas }: Props) {
     const frame = useRef<HTMLDivElement>(null);
     const [paused, setPaused] = useState(false);
     const [stats, setStats] = useState<EngineStats | null>(null);
@@ -56,6 +58,7 @@ export function Preview({ engine, broken, ...canvas }: Props) {
                 )}
                 <div className="ml-auto flex shrink-0 gap-1">
                     {!job && <ExportDialog project={canvas.project} engine={engine} broken={broken} onExport={(order) => void start(order)} />}
+                    {!job && actions}
                     <IconButton label="Full screen" onClick={() => void frame.current?.requestFullscreen()}>
                         <Maximize />
                     </IconButton>

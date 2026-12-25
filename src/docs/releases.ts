@@ -24,6 +24,7 @@ export const RELEASES: Release[] = [
             ['Settings', 'Choose the antialiasing and the resolution of shaders, for devices of any speed, and the side of the preview. The change shows right away.'],
             ['Editor', 'A new design. Shaders are saved in the browser as you write, without an account, and removing something can be undone. Mistakes in Common are marked in Common, on their line.'],
             ['Remixing', 'Any shader opens in the same editor. The first change makes a copy of your own, with a link to the original.'],
+            ['Sharing', 'A new way to put a shader in another page, lighter, with or without controls. The ones that were already in other pages keep working, with the new design.'],
             ['Community', 'Every card runs its shader while the mouse is on it, and Explore has filters by language and by tag. Old links keep working.'],
             ['Preprocessor', 'Also `#undef`, `#ifdef`, `#ifndef` and `#elif`.'],
             ['Coordinates', '`fragCoord` starts at 0.5, not at 1, and `iMouse` uses the same pixels as `iResolution`.']
