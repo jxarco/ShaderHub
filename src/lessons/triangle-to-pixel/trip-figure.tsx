@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
-import { carMesh } from './car';
-import { Screen, useTurn, VIEW } from './screen';
+import { carMesh } from '../car/car';
+import { Screen, useTurn, VIEW } from '../car/screen';
 import { COARSE, paintColors, paintFragments, paintPicture, paintTriangles, paintVertices } from './stages';
 
 const [WIDTH, HEIGHT] = [1280, 800];

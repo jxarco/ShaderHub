@@ -1,42 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Slider } from '@/components/ui/slider';
 import { Readout } from '../book/text';
-import { carMesh } from './car';
-import { render, toScreen, toView, type Buffers, type Camera, type Mesh, type Point2 } from './raster';
-import { paintPixels, Screen, useTurn, VIEW } from './screen';
+import { carMesh } from '../car/car';
+import { findEdges } from '../car/edges';
+import { render, toScreen, toView } from '../car/raster';
+import { paintPixels, Screen, useTurn, VIEW } from '../car/screen';
 
 const [WIDTH, HEIGHT] = [960, 600];
-/** How long each piece of an edge is, in pixels. */
-const PIECE = 6;
 const PICKED = '#8f8cff';
 const CORNERS = ['A', 'B', 'C'];
-
-/** The pieces of the edges that nothing covers. They ask the depth buffer, as the last part of the lesson explains. */
-function findEdges({ vertices, triangles }: Mesh, buffers: Buffers, camera: Camera) {
-    const view = vertices.map((vertex) => toView(vertex, camera));
-    const at = view.map((vertex) => toScreen(vertex, camera.focal, WIDTH, HEIGHT));
-    const pieces: [Point2, Point2][] = [];
-    const done = new Set<string>();
-    for (const i of new Set(buffers.triangle)) {
-        if (i < 0) continue;
-        triangles[i].forEach((a, corner) => {
-            const b = triangles[i][(corner + 1) % 3];
-            const name = `${Math.min(a, b)}-${Math.max(a, b)}`;
-            if (done.has(name)) return;
-            done.add(name);
-            const count = Math.ceil(Math.hypot(at[a].x - at[b].x, at[a].y - at[b].y) / PIECE);
-            const along = (t: number) => ({ x: at[a].x + (at[b].x - at[a].x) * t, y: at[a].y + (at[b].y - at[a].y) * t });
-            for (let piece = 0; piece < count; piece++) {
-                const t = (piece + 0.5) / count;
-                const { x, y } = along(t);
-                const depth = 1 / ((1 - t) / view[a][2] + t / view[b][2]);
-                const pixel = Math.floor((y / HEIGHT) * buffers.height) * buffers.width + Math.floor((x / WIDTH) * buffers.width);
-                if (depth <= (buffers.depth[pixel] ?? Infinity) + 0.05) pieces.push([along(piece / count), along((piece + 1) / count)]);
-            }
-        });
-    }
-    return pieces;
-}
 
 /** What is inside of a model: the triangle that you click, and its three vertices. */
 export function MeshFigure() {
@@ -53,7 +25,7 @@ export function MeshFigure() {
     const triangle = Math.min(picked, car.triangles.length - 1);
     const corners = car.triangles[triangle];
     const at = car.vertices.map((vertex) => toScreen(toView(vertex, { ...VIEW, yaw, pitch }), VIEW.focal, WIDTH, HEIGHT));
-    const edgesInSight = useMemo(() => findEdges(car, buffers, { ...VIEW, yaw, pitch }), [car, buffers, yaw, pitch]);
+    const edgesInSight = useMemo(() => findEdges(car, buffers, { ...VIEW, yaw, pitch }, WIDTH, HEIGHT), [car, buffers, yaw, pitch]);
 
     return (
         <>

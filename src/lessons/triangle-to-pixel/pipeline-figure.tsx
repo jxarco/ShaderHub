@@ -1,9 +1,9 @@
 import { ArrowDown, ArrowRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { cn } from '@/lib/utils';
-import { carMesh } from './car';
-import { covered, render } from './raster';
-import { Screen, VIEW } from './screen';
+import { carMesh } from '../car/car';
+import { covered, render } from '../car/raster';
+import { Screen, VIEW } from '../car/screen';
 import { paintColors, paintDepth, paintFragments, paintPicture, paintTriangles, paintVertices, type Paint } from './stages';
 
 const [WIDTH, HEIGHT] = [800, 500];

@@ -3,7 +3,7 @@ import { Slider } from '@/components/ui/slider';
 import { Handle, Label, type Point } from '../book/handle';
 import { OnOff } from '../book/on-off';
 import { Readout } from '../book/text';
-import { isInside, weights } from './raster';
+import { isInside, weights } from '../car/raster';
 
 const [WIDTH, HEIGHT] = [480, 300];
 const NAMES = ['A', 'B', 'C'];

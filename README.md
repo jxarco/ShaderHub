@@ -166,8 +166,8 @@ These are the parts of a lesson, in this order:
 
 The list of lessons is in [`src/lessons/index.ts`](src/lessons/index.ts), with what each one teaches and the names of its parts. The lesson itself loads apart. The blocks are in [`src/lessons/book/`](src/lessons/book/):
 
-- `Figure`, `Formula` and `Table` have a number or a title, so the text can come back to them. Formulas are LaTeX, where `\N`, `\L` and `\V` are the normal, the light and the view, with the same color as in the figures.
-- `Handle` is what can be dragged in a drawing, also with the keyboard. It calls for attention until someone moves it, and the `hint` of the `Figure` says it in words. `OnOff` takes away a part of a figure. `LiveFigure` is a shader in a figure.
+- `Figure`, `Formula` and `Table` have a number or a title, so the text can come back to them. Formulas are LaTeX, where `\N`, `\L` and `\V` are the normal, the light and the view, with the same color as in the figures. `\va`, `\vb` and `\vc` are three vectors without a job.
+- `Handle` is what can be dragged in a drawing, also with the keyboard. It calls for attention until someone moves it, and the `hint` of the `Figure` says it in words. `OnOff` takes away a part of a figure. `Plane` is a grid with numbers, with its arrows and its points to drag, and `useClock` is for what moves, always with a `PlayButton`. `LiveFigure` is a shader in a figure.
 - `BuildSteps` keeps the picture in sight and writes what each line gives at one pixel. The task of a step looks at those values, or at the picture.
 - In its text, `<Look>normal</Look>` shows the value of a name or an expression, and `<Scrub name="ambient" />` moves a number of the code. Both have to be in the code exactly like that.
 - `LessonChallenge` is for what has to match a picture. It goes from 0%, the starting code, to 100%, the target, and counts as solved from 95%.

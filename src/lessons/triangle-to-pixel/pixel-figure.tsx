@@ -3,9 +3,9 @@ import { Slider } from '@/components/ui/slider';
 import { Handle } from '../book/handle';
 import { OnOff } from '../book/on-off';
 import { Readout } from '../book/text';
-import { carMesh } from './car';
-import { render } from './raster';
-import { paintPixels, Screen, VIEW } from './screen';
+import { carMesh } from '../car/car';
+import { render } from '../car/raster';
+import { paintPixels, Screen, VIEW } from '../car/screen';
 
 const [WIDTH, HEIGHT] = [96, 60];
 /** How many pixels the magnifier shows. */

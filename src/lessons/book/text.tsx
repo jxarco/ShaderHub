@@ -7,11 +7,18 @@ import { cn } from '@/lib/utils';
 
 /** The blocks of a lesson that are there to be read: text, formulas, figures and notes. */
 
+/** Tailwind looks for whole words, so they cannot be written inside of the formulas. */
+const [VIOLET, ORANGE, BLUE] = ['text-inspect', 'text-light', 'text-view'];
+const bold = (color: string, name: string) => `\\htmlClass{${color}}{\\mathbf{${name}}}`;
+
 /** The vectors have the same color in the formulas and in the figures. */
 const MACROS = {
-    '\\N': '\\htmlClass{text-inspect}{\\mathbf{N}}',
-    '\\L': '\\htmlClass{text-light}{\\mathbf{L}}',
-    '\\V': '\\htmlClass{text-view}{\\mathbf{V}}'
+    '\\N': bold(VIOLET, 'N'),
+    '\\L': bold(ORANGE, 'L'),
+    '\\V': bold(BLUE, 'V'),
+    '\\va': bold(VIOLET, 'a'),
+    '\\vb': bold(ORANGE, 'b'),
+    '\\vc': bold(BLUE, 'c')
 };
 
 function useMath(tex: string, displayMode: boolean) {

@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Handle, Label, type Point } from '../book/handle';
 import { M } from '../book/text';
-import { isInside, weights, type Vec3 } from './raster';
-import { css, Screen } from './screen';
+import { isInside, weights, type Vec3 } from '../car/raster';
+import { css, Screen } from '../car/screen';
 
 const [WIDTH, HEIGHT] = [400, 300];
 const CORNERS: Point[] = [

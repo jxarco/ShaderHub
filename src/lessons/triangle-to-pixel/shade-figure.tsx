@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Handle } from '../book/handle';
 import { Readout } from '../book/text';
-import { carMesh } from './car';
-import { render, shade, type Vec3 } from './raster';
-import { css, paintPixels, Screen, VIEW } from './screen';
+import { carMesh } from '../car/car';
+import { render, shade, type Vec3 } from '../car/raster';
+import { css, paintPixels, Screen, VIEW } from '../car/screen';
 import { paintGrid } from './stages';
 
 const [WIDTH, HEIGHT] = [56, 35];

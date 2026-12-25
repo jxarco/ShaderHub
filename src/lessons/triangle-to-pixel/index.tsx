@@ -402,11 +402,15 @@ function Takeaway() {
                 </ul>
                 <H3>Where to go now</H3>
                 <p>
-                    The next lesson,{' '}
+                    Positions, directions and which way a surface faces: most of what goes through this trip are arrows with numbers. The next lesson,{' '}
+                    <Link to="/learn/vectors" className={LINK}>
+                        Vectors
+                    </Link>
+                    , is about them. If you are curious about where that number for the light came from, it is in{' '}
                     <Link to="/learn/normals-to-light" className={LINK}>
                         From normals to light
                     </Link>
-                    , goes inside of the fragment shader to find out where that number for the light comes from. If you would rather write something right away, start with{' '}
+                    . If you would rather write something right away, start with{' '}
                     <Link to="/docs#first-shader" className={LINK}>
                         Your first shader
                     </Link>

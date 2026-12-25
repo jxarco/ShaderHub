@@ -1,4 +1,8 @@
 import { createElement, lazy } from 'react';
+import anglesAim from '@/assets/lessons/angles-aim.jpg';
+import anglesCircle from '@/assets/lessons/angles-circle.jpg';
+import anglesSquare from '@/assets/lessons/angles-square.jpg';
+import anglesWave from '@/assets/lessons/angles-wave.jpg';
 import carColors from '@/assets/lessons/car-colors.jpg';
 import carPicture from '@/assets/lessons/car-picture.jpg';
 import carTriangles from '@/assets/lessons/car-triangles.jpg';
@@ -11,6 +15,10 @@ import bands from '@/assets/lessons/torus-bands.jpg';
 import stripes from '@/assets/lessons/torus-stripes.jpg';
 import twist from '@/assets/lessons/torus-twist.jpg';
 import uv from '@/assets/lessons/torus-uv.jpg';
+import vectorsNormal from '@/assets/lessons/vectors-normal.jpg';
+import vectorsSensor from '@/assets/lessons/vectors-sensor.jpg';
+import vectorsSum from '@/assets/lessons/vectors-sum.jpg';
+import vectorsView from '@/assets/lessons/vectors-view.jpg';
 import type { LessonInfo } from './info';
 
 /** In reading order. */
@@ -35,6 +43,48 @@ export const LESSONS: LessonInfo[] = [
             { id: 'takeaway', title: 'The map to take with you' }
         ],
         Page: lazy(() => import('./triangle-to-pixel'))
+    },
+    {
+        slug: 'vectors',
+        title: 'Vectors',
+        summary: 'The arrows behind everything in graphics. With a parking sensor as the excuse: how far something is, whether it is in front, and on which side.',
+        level: 'Basics',
+        images: [vectorsSensor, vectorsSum, vectorsView, vectorsNormal],
+        goals: ['Tell a point from a direction, and go from one place to another', 'Know when to normalize, and why', 'Understand what the dot and the cross product are for'],
+        withoutCode: true,
+        parts: [
+            { id: 'see', title: 'What an arrow can do' },
+            { id: 'arrow', title: 'A point and a direction' },
+            { id: 'length', title: 'How long it is' },
+            { id: 'adding', title: 'One arrow after another' },
+            { id: 'difference', title: 'From here to there' },
+            { id: 'unit', title: 'Only the direction' },
+            { id: 'dot', title: 'How much two agree' },
+            { id: 'cross', title: 'Perpendicular to both' },
+            { id: 'takeaway', title: 'Take it with you' }
+        ],
+        Page: lazy(() => import('./vectors'))
+    },
+    {
+        slug: 'angles-and-waves',
+        title: 'Angles and waves',
+        summary: 'Trigonometry with a wheel. From how much it turns to where its valve is, and from there to everything that swings, flows or breathes.',
+        level: 'Basics',
+        images: [anglesCircle, anglesAim, anglesWave, anglesSquare],
+        goals: ['Think in radians, and know why they exist', 'See the sine and the cosine as the shadow of a point that turns', 'Animate with waves: amplitude, frequency and phase'],
+        withoutCode: true,
+        parts: [
+            { id: 'see', title: 'A circle seen from the side' },
+            { id: 'radians', title: 'How to measure a turn' },
+            { id: 'circle', title: 'From an angle to a point' },
+            { id: 'aim', title: 'From an arrow to its angle' },
+            { id: 'waves', title: 'Something that swings' },
+            { id: 'travel', title: 'A wave that travels' },
+            { id: 'adding', title: 'Waves on top of waves' },
+            { id: 'shapes', title: 'The shape of an animation' },
+            { id: 'takeaway', title: 'Take it with you' }
+        ],
+        Page: lazy(() => import('./angles-and-waves'))
     },
     {
         slug: 'normals-to-light',

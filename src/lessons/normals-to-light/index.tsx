@@ -551,6 +551,10 @@ export default function NormalsToLight({ info }: { info: LessonInfo }) {
                         <Link to="/docs#first-shader" className={LINK}>
                             Your first shader
                         </Link>
+                        . And if you are not friends with vectors yet, with{' '}
+                        <Link to="/learn/vectors" className={LINK}>
+                            Vectors
+                        </Link>
                         .
                     </p>
                 </>

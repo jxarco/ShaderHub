@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react';
 import { Slider } from '@/components/ui/slider';
 import { Handle } from '../book/handle';
 import { OnOff } from '../book/on-off';
-import { BLUE, carMesh } from './car';
-import { createBuffers, draw, type Buffers, type Camera, type Vec3 } from './raster';
-import { paintPixels, Screen, VIEW } from './screen';
+import { BLUE, carMesh } from '../car/car';
+import { createBuffers, draw, type Buffers, type Camera, type Vec3 } from '../car/raster';
+import { paintPixels, Screen, VIEW } from '../car/screen';
 import { grayOf } from './stages';
 
 const [WIDTH, HEIGHT] = [160, 110];

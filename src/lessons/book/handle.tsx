@@ -25,19 +25,25 @@ interface Props {
     scale?: number;
     onDrag: (to: Point) => void;
     /** With the arrows of the keyboard: 1 or -1. */
-    onStep: (direction: number) => void;
+    onStep?: (direction: number) => void;
+    /** The same for what moves in two directions, to the right and up. */
+    onNudge?: (right: number, up: number) => void;
 }
 
+const KEYS: Record<string, [number, number]> = { ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowLeft: [-1, 0], ArrowDown: [0, -1] };
+
 /** The part of a drawing that can be moved, with the pointer or with the keyboard. */
-export function Handle({ label, text, value, min, max, at, color, scale = 1, onDrag, onStep }: Props) {
+export function Handle({ label, text, value, min, max, at, color, scale = 1, onDrag, onStep, onNudge }: Props) {
     const [used, setUsed] = useState(false);
     const drag = (event: PointerEvent<SVGGElement>) => event.currentTarget.hasPointerCapture(event.pointerId) && onDrag(toDrawing(event));
     const press = (event: KeyboardEvent) => {
-        const direction = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[event.key];
+        const direction = KEYS[event.key];
         if (!direction) return;
+        const [right, up] = direction;
         event.preventDefault();
         setUsed(true);
-        onStep(direction);
+        onStep?.(right + up);
+        onNudge?.(right, up);
     };
     return (
         <g
@@ -93,3 +99,5 @@ export const Label = ({ at, color, children, anchor = 'middle' }: { at: Point; c
 
 export const NORMAL = 'var(--inspect)';
 export const LIGHT = 'var(--light)';
+/** Two vectors and what comes out of them, in the lessons where they are only a, b and c. */
+export const [A, B, C] = ['var(--inspect)', 'var(--light)', 'var(--view)'];

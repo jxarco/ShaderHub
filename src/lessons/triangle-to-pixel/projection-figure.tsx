@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Arrow, Handle, Label, LIGHT } from '../book/handle';
 import { M, Readout } from '../book/text';
-import { carMesh } from './car';
-import { MIDDLE, render, toScreen } from './raster';
-import { paintPixels, Screen } from './screen';
+import { carMesh } from '../car/car';
+import { MIDDLE, render, toScreen } from '../car/raster';
+import { paintPixels, Screen } from '../car/screen';
 
 /** The side view, in meters from the eye. */
 const EYE = { x: 34, y: 96 };

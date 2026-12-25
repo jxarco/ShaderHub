@@ -5,7 +5,7 @@ export const BLUE: Vec3 = [0.25, 0.55, 1];
 const GLASS: Vec3 = [0.2, 0.27, 0.36];
 const TIRE: Vec3 = [0.07, 0.07, 0.08];
 const RIM: Vec3 = [0.78, 0.79, 0.83];
-const HEADLIGHT: Vec3 = [1, 0.96, 0.82];
+export const HEADLIGHT: Vec3 = [1, 0.96, 0.82];
 const TAILLIGHT: Vec3 = [0.85, 0.08, 0.1];
 
 /** Slices of the body from the back to the front: where, and the height and half width of its sill, waist, shoulder and top. */

@@ -1,5 +1,5 @@
-import { BACKGROUND, render, toScreen, toView, type Camera, type Mesh } from './raster';
-import { css, paintPixels } from './screen';
+import { BACKGROUND, render, toScreen, toView, type Camera, type Mesh } from '../car/raster';
+import { css, paintPixels } from '../car/screen';
 
 /** The car at each point of its way, from numbers to a picture. Each one fills the whole canvas. */
 export type Paint = (context: CanvasRenderingContext2D, mesh: Mesh, camera: Camera) => void;
