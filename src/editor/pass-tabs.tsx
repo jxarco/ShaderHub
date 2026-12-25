@@ -1,4 +1,4 @@
-import { Box, Cpu, FileCode, Layers, Plus, X } from 'lucide-react';
+import { Box, Cpu, Cuboid, FileCode, Layers, Plus, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { IconButton } from '@/components/icon-button';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,7 @@ const THUMBNAIL_INTERVAL = 1000;
 const ADDABLE: { type: PassType; label: string; hint: string; Icon: typeof Box }[] = [
     { type: 'common', label: 'Common', hint: 'Code shared by every pass', Icon: FileCode },
     { type: 'buffer', label: 'Buffer', hint: 'Draws to a texture other passes can read', Icon: Layers },
+    { type: 'volume', label: 'Volume', hint: 'Fills a 3D texture other passes can read', Icon: Cuboid },
     { type: 'compute', label: 'Compute', hint: 'Writes wherever it wants, and has memory', Icon: Cpu },
     { type: 'mesh', label: 'Mesh', hint: 'Draws a 3D model', Icon: Box },
     { type: 'image', label: 'Image', hint: 'Draws the final result', Icon: Layers }

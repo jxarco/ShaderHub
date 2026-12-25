@@ -3,11 +3,16 @@
 export const LANGUAGES = ['wgsl', 'glsl'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
-export const PASS_TYPES = ['common', 'buffer', 'compute', 'mesh', 'image'] as const;
+export const PASS_TYPES = ['common', 'buffer', 'volume', 'compute', 'mesh', 'image'] as const;
 export type PassType = (typeof PASS_TYPES)[number];
 
 export const MODELS = ['torus', 'sphere', 'cube', 'plane'] as const;
 export type ModelName = (typeof MODELS)[number];
+
+/** How many voxels a volume has on each side. */
+export const VOLUME_SIZES = [32, 64, 128] as const;
+export type VolumeSize = (typeof VOLUME_SIZES)[number];
+export const DEFAULT_VOLUME_SIZE: VolumeSize = 64;
 
 export const CHANNEL_COUNT = 4;
 /** Shaders made by hand have the first 4. Imported ones can need more. */
@@ -17,9 +22,14 @@ export const MAX_CHANNELS = 12;
 export interface PassChannel {
     kind: 'pass';
     passId: string;
+    /** How to read a volume, linear and clamp unless it says something else. Like the ones of an image, they only apply to GLSL. */
+    filter?: 'linear' | 'nearest';
+    wrap?: 'clamp' | 'repeat';
 }
 
 export const FILTERS = ['linear', 'nearest', 'mipmap'] as const;
+/** Volumes have no smaller versions to choose from. */
+export const VOLUME_FILTERS = ['linear', 'nearest'] as const;
 export const WRAPS = ['clamp', 'repeat'] as const;
 
 /** Images that ShaderHub draws by itself. */
@@ -102,6 +112,8 @@ export interface Pass {
     channels: Channel[];
     /** Mesh passes only. */
     model?: ModelName;
+    /** Volume passes only. */
+    size?: VolumeSize;
     uniforms?: Uniform[];
 }
 
@@ -134,15 +146,16 @@ export const isDrawable = (pass: Pass) => pass.type !== 'common';
 
 export const outputPass = (project: Project) => project.passes.findLast(isDrawable) ?? null;
 
-export const hasMesh = (project: Project) => project.passes.some((pass) => pass.type === 'mesh');
+/** Whether there is something to turn around: the camera of iScene moves with the pointer. */
+export const hasCamera = (project: Project) => project.passes.some(({ type }) => type === 'mesh' || type === 'volume');
 
 /** Common and Image are unique, and the rest can repeat. WebGL has no compute. */
 export const canAddPass = (project: Project, type: PassType) => {
     if (type === 'compute') return project.language === 'wgsl';
-    return type === 'buffer' || type === 'mesh' || !project.passes.some((pass) => pass.type === type);
+    return type === 'buffer' || type === 'mesh' || type === 'volume' || !project.passes.some((pass) => pass.type === type);
 };
 
-const PASS_LABELS: Record<PassType, string> = { common: 'Common', buffer: 'Buffer', compute: 'Compute', mesh: 'Mesh', image: 'Image' };
+const PASS_LABELS: Record<PassType, string> = { common: 'Common', buffer: 'Buffer', volume: 'Volume', compute: 'Compute', mesh: 'Mesh', image: 'Image' };
 
 export function nextPassName(project: Project, type: PassType): string {
     const label = PASS_LABELS[type];
@@ -198,7 +211,7 @@ export function sameContent(a: Project, b: Project): boolean {
         return JSON.stringify([
             name,
             language,
-            passes.map(({ type, name, code, model, channels, uniforms = [] }) => [type, name, code, model, uniforms, channels.map((channel) => (channel?.kind === 'pass' ? index(channel.passId) : channel))])
+            passes.map(({ type, name, code, model, size, channels, uniforms = [] }) => [type, name, code, model, size, uniforms, channels.map((channel) => (channel?.kind === 'pass' ? [index(channel.passId), channel.filter, channel.wrap] : channel))])
         ]);
     };
     return content(a) === content(b);
@@ -209,7 +222,9 @@ const isOneOf = <T extends string>(options: readonly T[], value: unknown): value
 
 function parseChannel(value: unknown): Channel {
     if (!isRecord(value)) return null;
-    if (value.kind === 'pass' && typeof value.passId === 'string') return { kind: 'pass', passId: value.passId };
+    if (value.kind === 'pass' && typeof value.passId === 'string') {
+        return { kind: 'pass', passId: value.passId, ...(isOneOf(VOLUME_FILTERS, value.filter) && { filter: value.filter }), ...(isOneOf(WRAPS, value.wrap) && { wrap: value.wrap }) };
+    }
     if (value.kind === 'keyboard') return { kind: 'keyboard' };
     const { asset } = value;
     if (typeof asset !== 'string') return null;
@@ -248,6 +263,7 @@ export function parseProject(value: unknown): Project | null {
         }
         const pass: Pass = { id: raw.id, type: raw.type, name: typeof raw.name === 'string' ? raw.name : PASS_LABELS[raw.type], code: raw.code, channels };
         if (pass.type === 'mesh') pass.model = isOneOf(MODELS, raw.model) ? raw.model : 'torus';
+        if (pass.type === 'volume') pass.size = VOLUME_SIZES.find((size) => size === raw.size) ?? DEFAULT_VOLUME_SIZE;
         const uniforms = Array.isArray(raw.uniforms) ? raw.uniforms.map(parseUniform).filter((uniform) => uniform !== null) : [];
         if (uniforms.length) pass.uniforms = uniforms.slice(0, MAX_UNIFORMS);
         passes.push(pass);

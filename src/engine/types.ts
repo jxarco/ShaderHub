@@ -39,6 +39,8 @@ export interface FrameState {
     date: [number, number, number, number];
     mouse: MouseState;
     scene: SceneState;
+    /** Which slice of the volumes to show, from 0 to 1. */
+    slice: number;
 }
 
 /**

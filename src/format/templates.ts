@@ -1,4 +1,4 @@
-import { createId, emptyChannels, type Channel, type Language, type ModelName, type Pass, type PassType, type Project } from './project';
+import { createId, DEFAULT_VOLUME_SIZE, emptyChannels, type Channel, type Language, type ModelName, type Pass, type PassType, type Project, type VolumeSize } from './project';
 
 export type Sources = Record<Language, string>;
 
@@ -171,6 +171,23 @@ const SHOW_BUFFER: Sources = {
     glsl: `vec4 mainImage(vec2 fragUV, vec2 fragCoord) {
     vec3 trails = texture(iChannel0, fragUV).rgb;
     return vec4(trails + vec3(0.02, 0.02, 0.035), 1.0);
+}
+`
+};
+
+const VOLUME: Sources = {
+    wgsl: `fn mainVolume(uvw : vec3f, voxel : vec3i) -> vec4f {
+    // uvw goes from 0 to 1, voxel counts from 0 to VOLUME_SIZE - 1
+    let ball = step(length(uvw - 0.5), 0.5);
+
+    return vec4f(uvw * ball, ball);
+}
+`,
+    glsl: `vec4 mainVolume(vec3 uvw, ivec3 voxel) {
+    // uvw goes from 0 to 1, voxel counts from 0 to VOLUME_SIZE - 1
+    float ball = step(length(uvw - 0.5), 0.5);
+
+    return vec4(uvw * ball, ball);
 }
 `
 };
@@ -641,13 +658,14 @@ vec4 mainImage(vec2 fragUV, vec2 fragCoord) {
 `
 };
 
-const STARTERS: Record<PassType, Sources> = { common: COMMON, buffer: BUFFER, compute: COMPUTE, mesh: MESH, image: IMAGE };
+const STARTERS: Record<PassType, Sources> = { common: COMMON, buffer: BUFFER, volume: VOLUME, compute: COMPUTE, mesh: MESH, image: IMAGE };
 
-export function createPass(type: PassType, name: string, language: Language, options: { code?: Sources; channels?: Channel[]; model?: ModelName } = {}): Pass {
+export function createPass(type: PassType, name: string, language: Language, options: { code?: Sources; channels?: Channel[]; model?: ModelName; size?: VolumeSize } = {}): Pass {
     const channels = emptyChannels();
     options.channels?.forEach((channel, i) => (channels[i] = channel));
     const pass: Pass = { id: createId(), type, name, code: (options.code ?? STARTERS[type])[language], channels };
     if (type === 'mesh') pass.model = options.model ?? 'torus';
+    if (type === 'volume') pass.size = options.size ?? DEFAULT_VOLUME_SIZE;
     return pass;
 }
 

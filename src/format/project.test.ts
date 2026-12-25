@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addPass, canAddPass, hasMesh, nextPassName, outputPass, parseProject, removePass, restorePass, sameContent, updatePass } from './project';
+import { addPass, canAddPass, hasCamera, nextPassName, outputPass, parseProject, removePass, restorePass, sameContent, updatePass } from './project';
 import { createPass, createProject, TEMPLATES, type TemplateId } from './templates';
 
 const types = (project: { passes: { type: string }[] }) => project.passes.map((pass) => pass.type);
@@ -42,7 +42,7 @@ describe('passes', () => {
         project = addPass(project, createPass('mesh', 'Mesh', 'wgsl'));
         expect(types(project)).toEqual(['common', 'buffer', 'mesh', 'image']);
         expect(outputPass(project)?.type).toBe('image');
-        expect(hasMesh(project)).toBe(true);
+        expect(hasCamera(project)).toBe(true);
     });
 
     it('allows one Common and one Image, and any number of buffers', () => {

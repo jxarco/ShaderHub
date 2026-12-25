@@ -1,4 +1,4 @@
-import { hasMesh, isDrawable, outputPass, WEBCAM, type Channel, type Language, type Project } from '@/format/project';
+import { hasCamera, isDrawable, outputPass, WEBCAM, type Channel, type Language, type Project } from '@/format/project';
 import { DEFAULT_SAMPLES } from './antialiasing';
 import { resolveProject } from './declared';
 import { Inputs } from './inputs';
@@ -36,7 +36,11 @@ export interface Probe extends Pixel {
     values: number[] | null;
 }
 
-export type InspectionOutcome = { status: 'shown'; expression: string; type: ValueType } | { status: 'broken' | 'unsupported'; expression: string };
+export type InspectionOutcome = {
+    expression: string;
+    /** The pass that runs it, which is not the one with the code when that is in Common. */
+    passId?: string;
+} & ({ status: 'shown'; type: ValueType } | { status: 'broken' | 'unsupported' });
 
 export interface EngineEvents {
     /** After drawing a frame. Paused engines only draw when something changes. */
@@ -95,6 +99,8 @@ export class Engine {
     private resizing = 0;
     /** Pass shown instead of the final result. */
     private viewed: string | null = null;
+    /** Which slice of the volumes to show, from 0 to 1. */
+    private slice = 0.5;
     private request = 0;
     private paused = false;
     /** Draw once more even if paused. The inspection alone can be redrawn without advancing any pass. */
@@ -185,8 +191,8 @@ export class Engine {
         if (result !== 'broken') this.inspecting = result !== 'unsupported';
         this.dirty ??= 'inspection';
         this.probeStale = true;
-        const expression = inspection?.expression ?? '';
-        return typeof result === 'string' ? { status: result, expression } : { status: 'shown', expression, type: result };
+        const place = { expression: inspection?.expression ?? '', passId: inspection?.passId };
+        return typeof result === 'string' ? { status: result, ...place } : { status: 'shown', type: result, ...place };
     }
 
     stopInspecting() {
@@ -253,7 +259,7 @@ export class Engine {
 
     /** Turns the camera as if the pointer had moved this far, in CSS pixels. */
     orbit(dx: number, dy: number) {
-        if (!this.project || !hasMesh(this.project)) return;
+        if (!this.project || !hasCamera(this.project)) return;
         const speed = Math.PI / this.canvas.clientHeight;
         this.camera.rotate(dx * speed, dy * speed);
         this.dirty = 'all';
@@ -262,6 +268,12 @@ export class Engine {
     view(passId: string | null) {
         this.viewed = passId;
         this.dirty = 'all';
+    }
+
+    /** Shows the volumes cut at another depth, from 0 to 1. The passes stay as they are. */
+    setSlice(depth: number) {
+        this.slice = Math.min(0.9999, Math.max(0, depth));
+        this.dirty ??= 'inspection';
     }
 
     /** Copies a pass, or the final result, to a 2D canvas. */
@@ -308,6 +320,7 @@ export class Engine {
     follow(other: Engine) {
         this.camera.copy(other.camera);
         this.viewed = other.viewed;
+        this.slice = other.slice;
         this.inputs.follow(other.inputs);
         this.mouse.scroll = other.mouse.scroll;
         if (!other.touched) return;
@@ -336,7 +349,8 @@ export class Engine {
             refreshRate: this.fps,
             date: [today.getFullYear(), today.getMonth(), today.getDate(), (today.getTime() % 864e5) / 1000],
             mouse: this.mouse,
-            scene: this.camera.scene(this.canvas.width / this.canvas.height)
+            scene: this.camera.scene(this.canvas.width / this.canvas.height),
+            slice: this.slice
         }, onlyInspection);
         this.present();
     }
@@ -475,7 +489,7 @@ export class Engine {
         canvas.addEventListener('wheel', (event) => {
             event.preventDefault();
             mouse.scroll -= event.deltaY * 0.001;
-            if (this.project && hasMesh(this.project)) camera.zoom(Math.exp(event.deltaY * 0.001));
+            if (this.project && hasCamera(this.project)) camera.zoom(Math.exp(event.deltaY * 0.001));
             this.dirty = 'all';
         }, { ...options, passive: false });
     }

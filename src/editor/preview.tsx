@@ -24,14 +24,13 @@ interface Props {
     onEngine: (engine: Engine | null) => void;
 }
 
-export function Preview({ engine, viewedPassId, broken, ...canvas }: Props) {
+export function Preview({ engine, broken, ...canvas }: Props) {
     const frame = useRef<HTMLDivElement>(null);
     const [paused, setPaused] = useState(false);
     const [stats, setStats] = useState<EngineStats | null>(null);
 
     const { job, start, stop, cancel } = useExport(engine, canvas.project, paused);
 
-    useEffect(() => engine?.view(viewedPassId), [engine, viewedPassId]);
     useEffect(() => engine?.setPaused(paused), [engine, paused]);
 
     return (

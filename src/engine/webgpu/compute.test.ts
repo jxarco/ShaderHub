@@ -67,7 +67,7 @@ ${MAIN}
 
 it('declares cubemaps with their own type, and adds the functions of the keyboard', () => {
     const [mesh] = TEMPLATES.cubemap.build('wgsl');
-    expect(composeWgsl(mesh, undefined)).toMatchObject({ cubes: [true, ...Array<boolean>(11).fill(false)] });
+    expect(composeWgsl(mesh, undefined)).toMatchObject({ shapes: ['cube', ...Array<string>(11).fill('2d')] });
     const [state] = TEMPLATES.keyboard.build('wgsl');
     expect(composeWgsl(state, undefined).code).toContain('fn keyDown(');
     expect(composeWgsl({ ...state, code: `fn keyDown() {}\n${state.code}` }, undefined).code.match(/fn keyDown\(/g)).toHaveLength(1);

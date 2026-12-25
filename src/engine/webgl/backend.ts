@@ -1,4 +1,4 @@
-import { isDrawable, MAX_CHANNELS, type Channel, type ModelName, type Pass, type Project, type TextureChannel, type VideoChannel } from '@/format/project';
+import { DEFAULT_VOLUME_SIZE, isDrawable, MAX_CHANNELS, type Channel, type ModelName, type Pass, type Project, type TextureChannel } from '@/format/project';
 import { closestSamples, readFormats, samplesFor, type Samples } from '../antialiasing';
 import { dedupe, locate } from '../compose';
 import { createGeometry, VERTEX_FLOATS } from '../geometry';
@@ -6,7 +6,8 @@ import { CHECKER_CELL, EMPTY_VALUE, INSPECT_MODES, isEmptyValue, recorder, value
 import { inputKey, type InputFrame } from '../inputs';
 import { TextureLibrary, type TextureUrl } from '../textures';
 import { UnsupportedError, type Backend, type Diagnostic, type FrameState, type InspectionResult } from '../types';
-import { ANY_RECORDER, composeGlsl, composeInspection, FINISH_MESH, parseInfoLog, PRESENT_FRAGMENT, PRESENT_INSPECTION, PRESENT_VERTEX, type GlslSources } from './source';
+import { isStill, placeSlice, readsChannels } from '../volume';
+import { ANY_RECORDER, composeGlsl, composeInspection, FINISH_MESH, parseInfoLog, PRESENT_FRAGMENT, PRESENT_INSPECTION, PRESENT_VERTEX, PRESENT_VOLUME, type GlslSources } from './source';
 
 interface Target {
     texture: WebGLTexture;
@@ -32,7 +33,13 @@ interface PassState {
     attempted: string;
     diagnostics: Diagnostic[];
     program: Program | null;
+    /** A volume whose code gives the same every frame. */
+    still: boolean;
+    /** Whether that volume already has what its program gives. */
+    filled: boolean;
     targets: [Target, Target] | null;
+    /** Of each side of those textures, in a volume. */
+    size: number;
     /** How much of each pixel the model fills. Only meshes with smooth edges have it. */
     coverage: Target | null;
     /** Index of the last finished texture. */
@@ -64,7 +71,9 @@ export class WebGLBackend implements Backend {
     private readonly inspectionFormat: GLenum | null;
     private readonly presentProgram: Program;
     private readonly finishProgram: Program;
+    private readonly volumeProgram: Program;
     private readonly empty: WebGLTexture;
+    private readonly emptyVolume: WebGLTexture;
     /** The coverage of the passes that fill the canvas. */
     private readonly full: WebGLTexture;
     /** How many times each pixel of a mesh is drawn, for smooth edges. 0 when it is only once. */
@@ -86,6 +95,8 @@ export class WebGLBackend implements Backend {
     private inspectionProgram: Program | null = null;
     private width = 0;
     private height = 0;
+    /** Which one of the volumes is being shown. */
+    private slice = 0.5;
 
     private constructor(
         private readonly gl: WebGL2RenderingContext,
@@ -109,17 +120,22 @@ export class WebGLBackend implements Backend {
         };
         this.empty = pixel(0);
         this.full = pixel(255);
+        this.emptyVolume = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_3D, this.emptyVolume);
+        gl.texStorage3D(gl.TEXTURE_3D, 1, gl.RGBA8, 1, 1, 1);
         this.available = samplesFor(gl, [this.passFormat, gl.R8, gl.DEPTH_COMPONENT24]);
         this.samples = closestSamples(samples, this.available);
 
         this.textures = new TextureLibrary(textureUrl, { image: (bitmap, linear) => this.uploadImage(bitmap, linear), cubemap: (faces) => this.uploadCubemap(faces) });
 
-        const present = this.link(PRESENT_VERTEX, PRESENT_FRAGMENT);
-        const finish = this.link(PRESENT_VERTEX, FINISH_MESH);
-        if (!('program' in present)) throw new UnsupportedError(present.linkLog || 'WebGL could not start.');
-        if (!('program' in finish)) throw new UnsupportedError(finish.linkLog || 'WebGL could not start.');
-        this.presentProgram = present;
-        this.finishProgram = finish;
+        const copyWith = (fragment: string) => {
+            const program = this.link(PRESENT_VERTEX, fragment);
+            if (!('program' in program)) throw new UnsupportedError(program.linkLog || 'WebGL could not start.');
+            return program;
+        };
+        this.presentProgram = copyWith(PRESENT_FRAGMENT);
+        this.finishProgram = copyWith(FINISH_MESH);
+        this.volumeProgram = copyWith(PRESENT_VOLUME);
     }
 
     async setProject(project: Project, onCompiled: () => void): Promise<Diagnostic[]> {
@@ -137,11 +153,12 @@ export class WebGLBackend implements Backend {
         this.order = passes.map((pass) => {
             let state = this.states.get(pass.id);
             if (!state) {
-                state = { pass, attempted: '', diagnostics: [], program: null, targets: null, coverage: null, front: 0 };
+                state = { pass, attempted: '', diagnostics: [], program: null, still: false, filled: false, targets: null, size: 0, coverage: null, front: 0 };
                 this.states.set(pass.id, state);
                 this.allocate(state);
             }
             state.pass = pass;
+            state.filled = false;
             return state;
         });
 
@@ -154,6 +171,10 @@ export class WebGLBackend implements Backend {
             if (result.program) {
                 if (state.program) this.gl.deleteProgram(state.program.program);
                 state.program = result.program;
+                state.still = isStill(state.pass, common);
+                // A new size waits for code that works with it
+                const { type, size = DEFAULT_VOLUME_SIZE } = state.pass;
+                if (type === 'volume' && size !== state.size) this.allocate(state, size);
             }
         }
         const compiled = this.order.flatMap((state) => state.diagnostics);
@@ -164,7 +185,7 @@ export class WebGLBackend implements Backend {
     setValues(project: Project) {
         for (const { id, uniforms } of project.passes) {
             const state = this.states.get(id);
-            if (state) state.pass = { ...state.pass, uniforms };
+            if (state) Object.assign(state, { pass: { ...state.pass, uniforms }, filled: false });
         }
     }
 
@@ -207,9 +228,7 @@ export class WebGLBackend implements Backend {
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     }
 
-    private sampler({ kind, filter: wanted, wrap }: TextureChannel | VideoChannel): WebGLSampler {
-        // There is no time to make the mipmaps of a video
-        const filter = kind === 'video' && wanted === 'mipmap' ? 'linear' : wanted;
+    private sampler(filter: TextureChannel['filter'], wrap: TextureChannel['wrap']): WebGLSampler {
         const key = `${filter} ${wrap}`;
         let sampler = this.samplers.get(key);
         if (!sampler) {
@@ -218,11 +237,18 @@ export class WebGLBackend implements Backend {
             const edge = wrap === 'repeat' ? gl.REPEAT : gl.CLAMP_TO_EDGE;
             gl.samplerParameteri(sampler, gl.TEXTURE_MAG_FILTER, filter === 'nearest' ? gl.NEAREST : gl.LINEAR);
             gl.samplerParameteri(sampler, gl.TEXTURE_MIN_FILTER, { nearest: gl.NEAREST, linear: gl.LINEAR, mipmap: gl.LINEAR_MIPMAP_LINEAR }[filter]);
-            gl.samplerParameteri(sampler, gl.TEXTURE_WRAP_S, edge);
-            gl.samplerParameteri(sampler, gl.TEXTURE_WRAP_T, edge);
+            for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.samplerParameteri(sampler, side, edge);
             this.samplers.set(key, sampler);
         }
         return sampler;
+    }
+
+    private samplerOf(channel: Channel): WebGLSampler | null {
+        if (channel?.kind === 'texture') return this.sampler(channel.filter, channel.wrap);
+        // There is no time to make the mipmaps of a video
+        if (channel?.kind === 'video') return this.sampler(channel.filter === 'mipmap' ? 'linear' : channel.filter, channel.wrap);
+        // The other passes always have the one of their texture
+        return channel?.kind === 'pass' && this.finished(channel.passId, true) ? this.sampler(channel.filter ?? 'linear', channel.wrap ?? 'clamp') : null;
     }
 
     private compile(pass: Pass, sources: GlslSources): { program: Program | null; diagnostics: Diagnostic[] } {
@@ -278,10 +304,26 @@ export class WebGLBackend implements Backend {
         this.gl.deleteFramebuffer(framebuffer);
     }
 
-    private allocate(state: PassState) {
+    private allocate(state: PassState, size = state.size || (state.pass.size ?? DEFAULT_VOLUME_SIZE)) {
         this.release(state);
+        state.filled = false;
+        if (state.pass.type === 'volume') {
+            state.size = size;
+            state.targets = [this.createVolume(size), this.createVolume(size)];
+            return;
+        }
         if (!this.width || !this.height) return;
         state.targets = [this.createTarget(this.passFormat), this.createTarget(this.passFormat)];
+    }
+
+    /** Empty until the first frame. Each layer takes its turn in the framebuffer. */
+    private createVolume(size: number): Target {
+        const { gl } = this;
+        const texture = gl.createTexture();
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_3D, texture);
+        gl.texStorage3D(gl.TEXTURE_3D, 1, this.passFormat, size, size, size);
+        return { texture, framebuffer: gl.createFramebuffer() };
     }
 
     private createSmoothTarget(): SmoothTarget {
@@ -346,7 +388,8 @@ export class WebGLBackend implements Backend {
         gl.bindRenderbuffer(gl.RENDERBUFFER, this.depth);
         gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, width, height);
         this.releaseSmoothTarget();
-        this.order.forEach((state) => this.allocate(state));
+        // A volume has its own size, and what it holds is still good
+        for (const state of this.order) if (state.pass.type !== 'volume') this.allocate(state);
         this.releaseInspectionTarget();
         if (this.inspection) this.allocateInspectionTarget();
     }
@@ -441,14 +484,18 @@ export class WebGLBackend implements Backend {
     }
 
     render(frame: FrameState, onlyInspection: boolean) {
+        this.slice = frame.slice;
         this.gl.viewport(0, 0, this.width, this.height);
         for (const state of this.order) {
             const { pass, program, targets } = state;
             // Before the pass finishes, so both read the same channels
             if (this.inspection?.passId === pass.id && this.inspectionTarget) this.draw(pass, this.inspection.program, this.inspectionTarget, frame, EMPTY_VALUE);
-            if (onlyInspection || !program || !targets) continue;
+            if (onlyInspection || !program || !targets || (state.still && state.filled && !readsChannels(pass))) continue;
+            state.filled = true;
             const back = state.front === 0 ? 1 : 0;
-            if (pass.type === 'mesh' && this.samples) {
+            if (pass.type === 'volume') {
+                this.fill(state, program, targets[back], frame);
+            } else if (pass.type === 'mesh' && this.samples) {
                 state.coverage ??= this.createTarget(this.gl.R8);
                 this.smoothTarget ??= this.createSmoothTarget();
                 this.draw(pass, program, this.smoothTarget, frame, 0);
@@ -479,6 +526,37 @@ export class WebGLBackend implements Backend {
         gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
         gl.clearColor(clear, clear, clear, clear);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        this.prepare(pass, program, frame);
+        if (pass.type === 'mesh') {
+            const mesh = this.mesh(pass.model ?? 'torus');
+            gl.enable(gl.DEPTH_TEST);
+            gl.bindVertexArray(mesh.array);
+            gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0);
+        } else {
+            gl.disable(gl.DEPTH_TEST);
+            gl.bindVertexArray(this.fullscreen);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
+    }
+
+    private fill({ pass, size }: PassState, program: Program, { texture, framebuffer }: Target, frame: FrameState) {
+        const { gl } = this;
+        this.prepare(pass, program, frame);
+        gl.disable(gl.DEPTH_TEST);
+        gl.bindVertexArray(this.fullscreen);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+        gl.viewport(0, 0, size, size);
+        for (let layer = 0; layer < size; layer++) {
+            gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, texture, 0, layer);
+            gl.uniform1i(program.location('layer_'), layer);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
+        gl.viewport(0, 0, this.width, this.height);
+    }
+
+    /** Gives a program everything that its code can read. */
+    private prepare(pass: Pass, program: Program, frame: FrameState) {
+        const { gl } = this;
         gl.useProgram(program.program);
         this.setUniforms(program, frame);
         for (const { name, type, value } of pass.uniforms ?? []) {
@@ -494,23 +572,15 @@ export class WebGLBackend implements Backend {
             gl.activeTexture(gl.TEXTURE0 + i);
             gl.bindTexture(gl.TEXTURE_2D, this.source(channel) ?? this.empty);
             gl.bindTexture(gl.TEXTURE_CUBE_MAP, channel?.kind === 'cubemap' ? (this.textures.get(channel) ?? null) : null);
-            gl.bindSampler(i, channel?.kind === 'texture' || channel?.kind === 'video' ? this.sampler(channel) : null);
+            gl.bindTexture(gl.TEXTURE_3D, (channel?.kind === 'pass' && this.finished(channel.passId, true)) || this.emptyVolume);
+            gl.bindSampler(i, this.samplerOf(channel));
             gl.uniform1i(program.location(`iChannel${i}`), i);
-        }
-        if (pass.type === 'mesh') {
-            const mesh = this.mesh(pass.model ?? 'torus');
-            gl.enable(gl.DEPTH_TEST);
-            gl.bindVertexArray(mesh.array);
-            gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0);
-        } else {
-            gl.disable(gl.DEPTH_TEST);
-            gl.bindVertexArray(this.fullscreen);
-            gl.drawArrays(gl.TRIANGLES, 0, 3);
         }
     }
 
-    private setUniforms({ location }: Program, { time, timeDelta, frame, refreshRate, date, mouse, scene }: FrameState) {
+    private setUniforms({ location }: Program, { time, timeDelta, frame, refreshRate, date, mouse, scene, slice }: FrameState) {
         const { gl } = this;
+        gl.uniform3fv(location('slice_'), placeSlice(this.width, this.height, slice));
         gl.uniform1f(location('iTime'), time);
         gl.uniform1f(location('iTimeDelta'), timeDelta);
         gl.uniform1i(location('iFrame'), frame);
@@ -537,13 +607,25 @@ export class WebGLBackend implements Backend {
         return channel.kind === 'pass' ? this.finished(channel.passId) : this.inputs.get(inputKey(channel));
     }
 
-    private finished(passId: string): WebGLTexture | undefined {
+    private finished(passId: string, volume = false): WebGLTexture | undefined {
         const state = this.states.get(passId);
-        return state?.targets?.[state.front].texture;
+        return (state?.pass.type === 'volume') === volume ? state?.targets?.[state.front].texture : undefined;
     }
 
     present(passId: string) {
+        const volume = this.finished(passId, true);
+        if (volume) return this.presentVolume(volume);
         this.presentWith(this.presentProgram, this.finished(passId) ?? this.empty, this.states.get(passId)?.coverage?.texture);
+    }
+
+    private presentVolume(volume: WebGLTexture) {
+        const { gl, volumeProgram: program } = this;
+        gl.useProgram(program.program);
+        gl.uniform3fv(program.location('slice_'), placeSlice(this.width, this.height, this.slice));
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_3D, volume);
+        // The picture is only there because the other programs need one
+        this.presentWith(program, this.empty);
     }
 
     presentInspection(mode: InspectMode) {

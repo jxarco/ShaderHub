@@ -1,13 +1,15 @@
-import { MAX_CHANNELS, type Pass, type UniformType } from '@/format/project';
+import { DEFAULT_VOLUME_SIZE, MAX_CHANNELS, type Pass, type UniformType } from '@/format/project';
 import { compose, declaresVaryings, type ComposedSource, type SourcePart } from '../compose';
 import type { ResolvedPass } from '../declared';
 import { EMPTY_VALUE, recorder, valueTypes, type InspectionCode, type InspectionRequest } from '../inspect';
+import { AROUND_SLICE } from '../volume';
 
 const HEADER = `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
-precision highp samplerCube;`;
+precision highp samplerCube;
+precision highp sampler3D;`;
 
 const PRELUDE = `struct MouseData {
     vec2 pos;
@@ -33,7 +35,8 @@ uniform vec4 iDate;
 uniform MouseData iMouse;
 uniform SceneData iScene;`;
 
-const channels = (pass: Pass) => Array.from({ length: MAX_CHANNELS }, (_, i) => `uniform sampler${pass.channels[i]?.kind === 'cubemap' ? 'Cube' : '2D'} iChannel${i};`).join('\n');
+const samplerOf = (pass: ResolvedPass, i: number) => (pass.channels[i]?.kind === 'cubemap' ? 'samplerCube' : pass.volumes?.includes(i) ? 'sampler3D' : 'sampler2D');
+const channels = (pass: ResolvedPass) => Array.from({ length: MAX_CHANNELS }, (_, i) => `uniform ${samplerOf(pass, i)} iChannel${i};`).join('\n');
 
 const KEYBOARD: Record<string, number> = { keyDown: 0, keyPressed: 1, keyState: 2 };
 /** Unless the code already has its own. */
@@ -98,6 +101,14 @@ void main() {
     coverage_ = vec4(1.0);
 }`;
 
+/** WebGL draws a volume layer by layer. */
+const VOLUME_FRAGMENT = `uniform int layer_;
+out vec4 fragColor_;
+void main() {
+    ivec3 voxel = ivec3(ivec2(gl_FragCoord.xy), layer_);
+    fragColor_ = mainVolume((vec3(voxel) + 0.5) / float(VOLUME_SIZE), voxel);
+}`;
+
 export const ANY_RECORDER = 'inspect_any';
 
 export interface GlslSources {
@@ -123,6 +134,24 @@ const INSPECT_FULLSCREEN = `in vec2 uv_;
 out vec4 fragColor_;
 void main() {
     mainImage(uv_, uv_ * iResolution);
+    if (!wasRecorded_) discard;
+    fragColor_ = inspected_;
+}`;
+
+/** Where a pixel of the canvas falls in the slice that is being shown. */
+const SLICE = `uniform vec3 slice_;
+in vec2 uv_;
+out vec4 fragColor_;
+vec3 inSlice_() { return vec3((uv_ - 0.5) * slice_.xy + 0.5, slice_.z); }
+bool isOutside_(vec3 p) { return any(lessThan(p, vec3(0.0))) || any(greaterThanEqual(p, vec3(1.0))); }`;
+
+const INSPECT_VOLUME = `${SLICE}
+void main() {
+    vec3 at = inSlice_();
+    if (isOutside_(at)) discard;
+    // The same voxels that the pass fills, so the values are the ones it gets
+    ivec3 voxel = ivec3(at * float(VOLUME_SIZE));
+    mainVolume((vec3(voxel) + 0.5) / float(VOLUME_SIZE), voxel);
     if (!wasRecorded_) discard;
     fragColor_ = inspected_;
 }`;
@@ -167,6 +196,7 @@ function engineParts(pass: Pass, user: SourcePart[]): SourcePart[] {
         parts.push(VERTEX_INPUT);
         if (!user.some(({ text }) => declaresVaryings(text))) parts.push(VARYINGS);
     }
+    if (pass.type === 'volume') parts.push(`#define VOLUME_SIZE ${pass.size ?? DEFAULT_VOLUME_SIZE}`);
     return parts.map((text) => ({ text }));
 }
 
@@ -176,7 +206,7 @@ export function composeGlsl(pass: Pass, common: Pass | undefined): GlslSources {
     const engine = engineParts(pass, user);
     return {
         vertex: mesh ? compose([...engine, { text: VERTEX_STAND_INS }, ...user, { text: MESH_VERTEX }]) : compose([{ text: FULLSCREEN_VERTEX }]),
-        fragment: compose([...engine, ...user, { text: mesh ? MESH_FRAGMENT : FULLSCREEN_FRAGMENT }])
+        fragment: compose([...engine, ...user, { text: mesh ? MESH_FRAGMENT : pass.type === 'volume' ? VOLUME_FRAGMENT : FULLSCREEN_FRAGMENT }])
     };
 }
 
@@ -185,7 +215,7 @@ export function composeInspection(code: InspectionCode, stage: InspectionRequest
     const mesh = code.pass.type === 'mesh';
     const user = userParts(code);
     const build = (main: string, standIns = '') => compose([...engineParts(code.pass, user), { text: standIns }, { text: RECORDERS }, ...user, { text: main }]).code;
-    if (!mesh) return { vertex: FULLSCREEN_VERTEX, fragment: build(INSPECT_FULLSCREEN) };
+    if (!mesh) return { vertex: FULLSCREEN_VERTEX, fragment: build(code.pass.type === 'volume' ? INSPECT_VOLUME : INSPECT_FULLSCREEN) };
     return stage === 'vertex'
         ? { vertex: build(INSPECT_VERTEX, VERTEX_STAND_INS), fragment: SHOW_VERTEX_VALUE }
         : { vertex: build(MESH_VERTEX, VERTEX_STAND_INS), fragment: build(INSPECT_FRAGMENT) };
@@ -200,6 +230,15 @@ in vec2 uv_;
 out vec4 fragColor_;
 void main() {
     fragColor_ = vec4(texture(source, uv_).rgb * texture(coverage, uv_).r, 1.0);
+}`;
+
+/** One slice of a volume, with its voxels as they are. */
+export const PRESENT_VOLUME = `${HEADER}
+uniform sampler3D source;
+${SLICE}
+void main() {
+    vec3 at = inSlice_();
+    fragColor_ = vec4(isOutside_(at) ? vec3(${AROUND_SLICE}) : texelFetch(source, ivec3(at * vec3(textureSize(source, 0))), 0).rgb, 1.0);
 }`;
 
 /**

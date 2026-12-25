@@ -1,5 +1,5 @@
 import { readDeclarations, type Declaration } from '@/format/declarations';
-import { MAX_CHANNELS, MAX_UNIFORMS, type Language, type Pass, type Project } from '@/format/project';
+import { channelPass, MAX_CHANNELS, MAX_UNIFORMS, type Language, type Pass, type Project } from '@/format/project';
 import { dedupe } from './compose';
 import type { InspectionCode } from './inspect';
 import type { Diagnostic } from './types';
@@ -8,6 +8,8 @@ import type { Diagnostic } from './types';
 export interface ResolvedPass extends Pass {
     /** Engine code that gives each declared image the name it has in the code. */
     aliases?: string;
+    /** The channels that read a volume. */
+    volumes?: number[];
     /** Where each image was declared, by channel. */
     origins?: Record<number, { passId: string; line: number; name: string }>;
 }
@@ -60,17 +62,24 @@ function resolvePass(pass: Pass, declarations: Owned[], report?: (diagnostic: Di
     return { ...withoutDeclarations(pass, declarations), uniforms: [...uniforms.values()].slice(0, MAX_UNIFORMS), channels, origins, aliases: aliases.join('\n') };
 }
 
+/** Volumes are read in another way, and only the project knows which passes are one. */
+function withVolumes(pass: ResolvedPass, { passes }: Project): ResolvedPass {
+    const volumes = pass.channels.flatMap((channel, i) => (passes.some(({ id, type }) => type === 'volume' && id === channelPass(channel)) ? [i] : []));
+    return volumes.length ? { ...pass, volumes } : pass;
+}
+
 /** What the backends run. The mistakes in the declarations come once, even if every pass gets them from Common. */
 export function resolveProject(project: Project): { project: Project; diagnostics: Diagnostic[] } {
     const { language, passes } = project;
     const common = passes.find((pass) => pass.type === 'common');
     const shared = owned(common, language);
     const diagnostics: Diagnostic[] = [];
-    const resolved = passes.map((pass) => (pass === common ? withoutDeclarations(pass, shared) : resolvePass(pass, [...shared, ...owned(pass, language)], (diagnostic) => diagnostics.push(diagnostic))));
+    const resolved = passes.map((pass) => (pass === common ? withoutDeclarations(pass, shared) : withVolumes(resolvePass(pass, [...shared, ...owned(pass, language)], (diagnostic) => diagnostics.push(diagnostic)), project)));
     return { project: { ...project, passes: resolved }, diagnostics: dedupe(diagnostics) };
 }
 
-export function resolveCode({ pass, common }: InspectionCode, language: Language): InspectionCode {
+export function resolveCode({ pass, common }: InspectionCode, project: Project): InspectionCode {
+    const { language } = project;
     const shared = owned(common, language);
-    return { pass: resolvePass(pass, [...shared, ...owned(pass, language)]), common: common && withoutDeclarations(common, shared) };
+    return { pass: withVolumes(resolvePass(pass, [...shared, ...owned(pass, language)]), project), common: common && withoutDeclarations(common, shared) };
 }

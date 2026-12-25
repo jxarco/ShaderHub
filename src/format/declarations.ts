@@ -52,17 +52,17 @@ export interface BrokenDeclaration extends Place {
 
 export type Declaration = ValueDeclaration | ImageDeclaration | BrokenDeclaration;
 
-const TYPES: Record<Language, Record<string, UniformType | 'image' | 'cubemap'>> = {
-    glsl: { float: 'float', int: 'int', bool: 'bool', vec2: 'vec2', vec3: 'vec3', vec4: 'vec4', sampler2D: 'image', samplerCube: 'cubemap' },
+const TYPES: Record<Language, Record<string, UniformType | 'image' | 'cubemap' | 'volume'>> = {
+    glsl: { float: 'float', int: 'int', bool: 'bool', vec2: 'vec2', vec3: 'vec3', vec4: 'vec4', sampler2D: 'image', samplerCube: 'cubemap', sampler3D: 'volume' },
     wgsl: {
         f32: 'float', i32: 'int', bool: 'bool', vec2f: 'vec2', vec3f: 'vec3', vec4f: 'vec4',
-        'vec2<f32>': 'vec2', 'vec3<f32>': 'vec3', 'vec4<f32>': 'vec4', 'texture_2d<f32>': 'image', 'texture_cube<f32>': 'cubemap'
+        'vec2<f32>': 'vec2', 'vec3<f32>': 'vec3', 'vec4<f32>': 'vec4', 'texture_2d<f32>': 'image', 'texture_cube<f32>': 'cubemap', 'texture_3d<f32>': 'volume'
     }
 };
 /** What a declaration looks like in each language, up to its semicolon. */
 const PATTERNS: Record<Language, RegExp> = {
     glsl: /^[ \t]*uniform\s+(?:(?:lowp|mediump|highp)\s+)?(?<type>\w+)\s+(?<name>\w+)\s*(?:=\s*(?<initial>[^;]+))?;/,
-    wgsl: /^[ \t]*var\s*(?:<\s*uniform\s*>\s*)?(?<name>\w+)\s*:\s*(?<type>texture_(?:2d|cube)\s*<\s*f32\s*>|(?<=<\s*uniform\s*>\s*\w+\s*:\s*)[\w<>\s]+?)\s*;/
+    wgsl: /^[ \t]*var\s*(?:<\s*uniform\s*>\s*)?(?<name>\w+)\s*:\s*(?<type>texture_(?:2d|3d|cube)\s*<\s*f32\s*>|(?<=<\s*uniform\s*>\s*\w+\s*:\s*)[\w<>\s]+?)\s*;/
 };
 
 const NUMBER = String.raw`[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?f?`;
@@ -159,6 +159,7 @@ function readLine(match: RegExpExecArray, text: string, start: number, line: num
     const at = slashes === -1 ? end : slashes + 2;
     const comment = slashes === -1 ? '' : text.slice(at);
 
+    if (type === 'volume') return [{ ...place, kind: 'broken', problem: 'A volume is read through a channel. Choose a Volume pass in one of them, and use its iChannel here' }];
     if (type === 'image' || type === 'cubemap') {
         const read = type === 'image' ? readImage(comment) : readCubemap(comment);
         if (typeof read === 'string') return [{ ...place, kind: 'broken', problem: read }];

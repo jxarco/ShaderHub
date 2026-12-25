@@ -149,11 +149,11 @@ export function createInspection(project: Project, target: InspectTarget): Inspe
         passId: host.id,
         stage: host.type === 'mesh' && fn.name === 'mainVertex' ? 'vertex' : 'fragment',
         expression,
-        original: resolveCode({ pass: host, common }, project.language),
+        original: resolveCode({ pass: host, common }, project),
         variants: recordingPoints(masked, fn, target).map((at) => (call) => {
             // No line breaks, so the rest of the code keeps its line numbers
             const code = `${owner.code.slice(0, at)} ${call}(${expression}); ${owner.code.slice(at)}`;
-            return resolveCode(owner === host ? { pass: { ...host, code }, common } : { pass: host, common: { ...owner, code } }, project.language);
+            return resolveCode(owner === host ? { pass: { ...host, code }, common } : { pass: host, common: { ...owner, code } }, project);
         })
     };
 }

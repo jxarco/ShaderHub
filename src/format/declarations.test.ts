@@ -155,7 +155,7 @@ describe('in a project', () => {
         const [glsl] = resolveProject(project('glsl', pass('image', 'uniform samplerCube sky; // https://example.com/a.jpg'))).project.passes;
         expect(composeGlsl(glsl, undefined).fragment.code).toMatch(/uniform samplerCube iChannel4;[^]*#define sky iChannel4/);
         const [wgsl] = resolveProject(project('wgsl', pass('image', 'var sky : texture_cube<f32>; // https://example.com/a.jpg'))).project.passes;
-        expect(composeWgsl(wgsl, undefined)).toMatchObject({ code: expect.stringMatching(/iChannel4 : texture_cube<f32>/), cubes: expect.arrayContaining([true]) });
+        expect(composeWgsl(wgsl, undefined)).toMatchObject({ code: expect.stringMatching(/iChannel4 : texture_cube<f32>/), shapes: expect.arrayContaining(['cube']) });
     });
 
     it('reports each mistake once, where it is', () => {

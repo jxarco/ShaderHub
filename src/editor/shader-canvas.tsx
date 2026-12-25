@@ -6,10 +6,11 @@ import { getSettings, useSettings } from '@/data/settings';
 import { Engine, type EngineStats } from '@/engine/engine';
 import type { InspectMode, InspectTarget } from '@/engine/inspect';
 import type { Diagnostic } from '@/engine/types';
-import { hasMesh, type Project } from '@/format/project';
+import { DEFAULT_VOLUME_SIZE, hasCamera, outputPass, type Project } from '@/format/project';
 import { cn } from '@/lib/utils';
 import { useBlocked } from '@/hooks/use-player';
 import { InspectBar } from './inspect-bar';
+import { SliceBar } from './slice-bar';
 import { useInspection } from './use-inspection';
 import { ValueProbe } from './value-probe';
 
@@ -22,6 +23,8 @@ interface Props {
     className?: string;
     /** Part of a page that scrolls: leaves it the wheel and vertical swipes, and stops while out of sight. */
     inPage?: boolean;
+    /** Pass to show instead of the final result. */
+    viewedPassId?: string | null;
     inspecting: boolean;
     inspectTarget: InspectTarget | null;
     onStopInspecting: () => void;
@@ -32,7 +35,7 @@ interface Props {
 }
 
 /** Runs a project, shows errors that stop it from running, and the value being inspected. */
-export function ShaderCanvas({ ref, project, label, className, inPage = false, inspecting, inspectTarget, onStopInspecting, onDiagnostics, onEngine, onStats, onFrame }: Props) {
+export function ShaderCanvas({ ref, project, label, className, inPage = false, viewedPassId = null, inspecting, inspectTarget, onStopInspecting, onDiagnostics, onEngine, onStats, onFrame }: Props) {
     const frame = useRef<HTMLDivElement>(null);
     const [engine, setEngine] = useState<Engine | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
@@ -41,6 +44,10 @@ export function ShaderCanvas({ ref, project, label, className, inPage = false, i
     const { language } = project;
     const { antialiasing, resolution } = useSettings();
     const blocked = useBlocked(engine);
+    const [depth, setDepth] = useState(0.5);
+    const inspectedId = inspecting && outcome?.status !== 'unsupported' ? outcome?.passId : undefined;
+    const shownId = inspectedId ?? viewedPassId ?? outputPass(project)?.id;
+    const volume = project.passes.find(({ id, type }) => type === 'volume' && id === shownId);
 
     const events = useRef({ onEngine, onStats, onFrame });
     useEffect(() => {
@@ -87,6 +94,8 @@ export function ShaderCanvas({ ref, project, label, className, inPage = false, i
         };
     }, [language, label, inPage, setProbe]);
 
+    useEffect(() => engine?.view(viewedPassId), [engine, viewedPassId]);
+    useEffect(() => engine?.setSlice(depth), [engine, depth]);
     useEffect(() => engine?.adjust({ samples: antialiasing, resolution }), [engine, antialiasing, resolution]);
 
     // The first compile is immediate. Later ones wait for a pause in typing
@@ -117,13 +126,14 @@ export function ShaderCanvas({ ref, project, label, className, inPage = false, i
     }, [engine, inPage]);
 
     return (
-        <div ref={ref} className={cn('@container relative overflow-hidden bg-black', inspecting ? 'cursor-crosshair' : hasMesh(project) && 'cursor-grab active:cursor-grabbing', className)} {...handlers}>
+        <div ref={ref} className={cn('@container relative overflow-hidden bg-black', inspecting ? 'cursor-crosshair' : hasCamera(project) && !volume && 'cursor-grab active:cursor-grabbing', className)} {...handlers}>
             <div className="absolute inset-0 grid place-items-center [container-type:size]">
                 <div ref={frame} className={cn('relative', project.wide ? 'aspect-video w-[min(100cqw,177.78cqh)]' : 'size-full')}>
                     {inspecting && probe && outcome?.status === 'shown' && <ValueProbe probe={probe} type={outcome.type} pinned={pinned} />}
                 </div>
             </div>
             {inspecting && <InspectBar outcome={outcome} mode={mode} onMode={setMode} onStop={onStopInspecting} />}
+            {volume && !problem && <SliceBar size={volume.size ?? DEFAULT_VOLUME_SIZE} depth={depth} inspecting={inspecting} onChange={setDepth} />}
             {blocked && !problem && (
                 <div className="absolute inset-0 grid place-items-center">
                     <Button size="lg" onClick={() => engine?.inputs.unblock()}>

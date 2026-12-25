@@ -1,7 +1,7 @@
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { fileUrl } from '@/data/community';
 import type { Engine } from '@/engine/engine';
-import { BUILTIN_IMAGES, builtinAsset, FILTERS, isDrawable, MICROPHONE, WEBCAM, WRAPS, type BuiltinImage, type Channel, type Pass, type Project, type TextureChannel, type VideoChannel } from '@/format/project';
+import { BUILTIN_IMAGES, builtinAsset, FILTERS, isDrawable, MICROPHONE, VOLUME_FILTERS, WEBCAM, WRAPS, type BuiltinImage, type Channel, type Pass, type Project, type TextureChannel } from '@/format/project';
 import type { V1Asset } from '@/format/v1';
 import { useAssets } from '@/hooks/use-assets';
 import { useLocalImages } from '@/hooks/use-local-images';
@@ -116,7 +116,12 @@ export function Channels({ project, pass, engine, onChange }: Props) {
                             </SelectContent>
                         </Select>
                         {/* WGSL chooses a sampler in the code instead */}
-                        {(channel?.kind === 'texture' || channel?.kind === 'video') && project.language === 'glsl' && <TextureOptions channel={channel} index={i} onChange={(next) => change(i, next)} />}
+                        {project.language === 'glsl' && (channel?.kind === 'texture' || channel?.kind === 'video') && (
+                            <ReadOptions index={i} filters={FILTERS} filter={channel.filter} wrap={channel.wrap} onChange={(changes) => change(i, { ...channel, ...changes })} />
+                        )}
+                        {project.language === 'glsl' && channel?.kind === 'pass' && project.passes.some(({ id, type }) => type === 'volume' && id === channel.passId) && (
+                            <ReadOptions index={i} filters={VOLUME_FILTERS} filter={channel.filter ?? 'linear'} wrap={channel.wrap ?? 'clamp'} onChange={(changes) => change(i, { ...channel, ...changes })} />
+                        )}
                         <MediaControls engine={engine} channel={channel} />
                         {channel?.kind === 'keyboard' && <p className="text-xs text-muted-foreground">Click the picture, then use the keys.</p>}
                     </div>
@@ -126,22 +131,30 @@ export function Channels({ project, pass, engine, onChange }: Props) {
     );
 }
 
-function TextureOptions({ channel, index, onChange }: { channel: TextureChannel | VideoChannel; index: number; onChange: (channel: TextureChannel | VideoChannel) => void }) {
+interface ReadOptionsProps<Filter> {
+    index: number;
+    filters: readonly Filter[];
+    filter: Filter;
+    wrap: TextureChannel['wrap'];
+    onChange: (changes: { filter?: Filter; wrap?: TextureChannel['wrap'] }) => void;
+}
+
+function ReadOptions<Filter extends TextureChannel['filter']>({ index, filters, filter, wrap, onChange }: ReadOptionsProps<Filter>) {
     return (
         <div className="flex flex-wrap gap-1.5">
-            <Select value={channel.filter} onValueChange={(filter) => onChange({ ...channel, filter: filter as TextureChannel['filter'] })}>
+            <Select value={filter} onValueChange={(filter) => onChange({ filter: filter as Filter })}>
                 <SelectTrigger size="sm" className="flex-auto" aria-label={`Filter of iChannel${index}`}>
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                    {FILTERS.map((filter) => (
+                    {filters.map((filter) => (
                         <SelectItem key={filter} value={filter}>
                             {FILTER_NAMES[filter]}
                         </SelectItem>
                     ))}
                 </SelectContent>
             </Select>
-            <Select value={channel.wrap} onValueChange={(wrap) => onChange({ ...channel, wrap: wrap as TextureChannel['wrap'] })}>
+            <Select value={wrap} onValueChange={(wrap) => onChange({ wrap: wrap as TextureChannel['wrap'] })}>
                 <SelectTrigger size="sm" className="flex-auto" aria-label={`Wrap of iChannel${index}`}>
                     <SelectValue />
                 </SelectTrigger>

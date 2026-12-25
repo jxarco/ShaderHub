@@ -22,7 +22,7 @@ import { useInspecting } from '@/editor/use-inspecting';
 import type { Engine } from '@/engine/engine';
 import type { Diagnostic } from '@/engine/types';
 import type { Edit } from '@/format/declarations';
-import { addPass, isDrawable, MODELS, nextPassName, outputPass, removePass, restorePass, updatePass, type ModelName, type Origin, type Pass, type PassType, type Project } from '@/format/project';
+import { addPass, DEFAULT_VOLUME_SIZE, isDrawable, MODELS, nextPassName, outputPass, removePass, restorePass, updatePass, VOLUME_SIZES, type ModelName, type Origin, type Pass, type PassType, type Project, type VolumeSize } from '@/format/project';
 import { createPass } from '@/format/templates';
 import { useLocalProject } from '@/hooks/use-local-project';
 import { useMediaQuery } from '@/hooks/use-media-query';
@@ -262,6 +262,23 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
                                 {MODELS.map((model) => (
                                     <SelectItem key={model} value={model} className="capitalize">
                                         {model}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                )}
+                {selected.type === 'volume' && (
+                    <div className="flex items-center gap-2">
+                        <label htmlFor="volume-size">Size</label>
+                        <Select value={String(selected.size ?? DEFAULT_VOLUME_SIZE)} onValueChange={(size) => update((current) => updatePass(current, selected.id, { size: Number(size) as VolumeSize }))}>
+                            <SelectTrigger id="volume-size" size="sm" className="text-foreground tabular-nums">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {VOLUME_SIZES.map((size) => (
+                                    <SelectItem key={size} value={String(size)} className="tabular-nums">
+                                        {size} × {size} × {size}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
