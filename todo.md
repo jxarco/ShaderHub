@@ -26,7 +26,6 @@ Solo lo que queda por hacer, en orden. Lo hecho se borra de aquí. Las decisione
 
 ### El cambio
 - [ ] Subdominio propio para Appwrite: sin él, algunos navegadores bloquean la cookie de sesión
-- [ ] `robots.txt` y `sitemap.xml` con las páginas de la v2
 - [ ] Escribir los capítulos de los docs marcados con "Soon"
 - [ ] Publicar en `shaderhub.dev`
 - [ ] Retirar `legacy/` y `npm run legacy`, y quitar del README lo que habla de la espera

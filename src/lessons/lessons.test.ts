@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { statementsIn } from '@/engine/trace';
-import { BLOCKS, LESSONS } from '.';
+import { BLOCKS, LESSONS, lessonPath } from '.';
 import { readNumber, writeNumber } from './book/numbers';
 import * as code from './normals-to-light/code';
 import { uvsToStripes } from './uvs-to-stripes';
@@ -14,6 +15,11 @@ describe('the list of lessons', () => {
     it('goes from one block to the next', () => {
         const order = LESSONS.map(({ level }) => BLOCKS.findIndex((block) => block.level === level));
         expect(order).toEqual(order.toSorted((a, b) => a - b));
+    });
+
+    it('is in the sitemap', () => {
+        const pages = [...readFileSync('public/sitemap.xml', 'utf8').matchAll(/<loc>https:\/\/shaderhub\.dev(.+)<\/loc>/g)].map(([, path]) => path);
+        expect(pages.filter((path) => path.startsWith('/learn/'))).toEqual(LESSONS.map(lessonPath));
     });
 
     it('names the parts as the lesson does', () => {
