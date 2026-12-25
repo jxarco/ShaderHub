@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
 import { IconButton } from '@/components/icon-button';
 import { Soon } from '@/components/soon';
+import { SupportLink } from '@/components/support-link';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 import { sectionOf, type Chapter, type Section } from './contents';
@@ -34,6 +35,7 @@ export function DocsLayout({ title, intro, sections, controls }: Props) {
             <SmallIndex sections={sections} current={current} />
             <div className={cn('lg:grid lg:gap-14 lg:transition-[grid-template-columns] lg:duration-200 motion-reduce:transition-none', shown ? 'lg:grid-cols-[minmax(0,1fr)_250px]' : 'lg:grid-cols-[minmax(0,1fr)_32px]')}>
                 <main className={cn('w-full max-w-[760px] min-w-0 pt-8 pb-32 lg:pt-10', !shown && 'lg:mx-auto')}>
+                    <SupportLink className="mb-5 text-xs [&_svg]:size-3.5">Support ShaderHub on Ko-fi</SupportLink>
                     <nav aria-label="Docs" className="mb-7 flex gap-5 text-sm">
                         {PAGES.map(({ to, label }) => (
                             <NavLink
