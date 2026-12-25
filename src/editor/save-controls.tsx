@@ -10,7 +10,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { accountProblem, type User } from '@/data/account';
 import type { CommunityShader } from '@/data/community';
 import { localImages } from '@/data/local-projects';
-import { ChangedElsewhere, copyProblem, createShader, detailsOf, NEW_DETAILS, updateDetails, updateShader, type Details } from '@/data/own-shaders';
+import { NEW_DETAILS, type Details } from '@/data/details';
+import { ChangedElsewhere, copyProblem, createShader, detailsOf, updateDetails, updateShader } from '@/data/own-shaders';
 import type { Project } from '@/format/project';
 import { useSession } from '@/hooks/use-session';
 

@@ -1,27 +1,11 @@
-import type { Action, Answers } from '../../functions/community/actions';
-import { AccountError } from './account';
+import type { Action } from '../../functions/community/actions';
 import { DATABASE, ENDPOINT, FUNCTION, PROJECT } from './appwrite';
+import { ask } from './ask';
 import { listComments as listPublicComments, listCommunityShaders, listProfiles, type CommunityShader } from './community';
 import { readThreads, type Thread } from './comments';
 import { getConnection } from './connection';
 
-/**
- * Likes, comments and views. They change things that belong to others, which a browser has no permission to do:
- * a function inside Appwrite does it, in functions/community. Reading them needs nothing special.
- */
-
-type Asked<Name extends Action['action']> = Extract<Action, { action: Name }>;
-
-async function ask<Name extends Action['action']>(action: Asked<Name>): Promise<Answers[Name]> {
-    const { functions } = await getConnection();
-    const { responseStatusCode: status, responseBody } = await functions.createExecution({ functionId: FUNCTION, body: JSON.stringify(action) }).catch((error: unknown) => {
-        // The one that is missing is the function, not what it was asked for
-        throw (error as { code?: unknown }).code === 404 ? Object.assign(new Error('There is no function'), { code: 503 }) : error;
-    });
-    if (status === 200) return JSON.parse(responseBody) as Answers[Name];
-    if (status >= 400 && status < 500) throw new AccountError((JSON.parse(responseBody) as { problem: string }).problem);
-    throw Object.assign(new Error(`The function answered ${status}`), { code: 500 });
-}
+/** Likes, comments and views. The function of the community changes them, and reading them needs nothing special. */
 
 const ROWS = { databaseId: DATABASE, tableId: 'interactions' };
 

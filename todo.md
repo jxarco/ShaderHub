@@ -1,6 +1,6 @@
 # ShaderHub v2: plan
 
-> Los 51 shaders públicos de la v1 ya se ejecutan en la v2. Lo siguiente: la fase 3 de *Comunidad*.
+> Los 51 shaders públicos de la v1 ya se ejecutan en la v2. Lo siguiente: la fase 4 de *Comunidad*.
 > La app actual está intacta en `legacy/`.
 > Mockups: en `design/mockups/` (solo en local, fuera de git), y en un lienzo privado: https://claude.ai/artifact/4N9wccMVSaFgdt8yGwNN9C
 
@@ -20,7 +20,7 @@ Cerradas el 24-12-2026.
 | D2 | UI | React + shadcn/ui (con Tailwind) siempre que se pueda. Sin LexGUI |
 | D3 | Editor de código | CodeMirror 6 |
 | D4 | Backends | Paridad WebGPU (WGSL) y WebGL2 (GLSL) en todo lo posible. Lo que WebGL no pueda hacer se avisa en la interfaz |
-| D5 | Datos | Seguir en Appwrite, con un formato v2 que sepa leer el v1. v2 ya escribe las cuentas y los shaders; el resto va por fases, en *Comunidad* |
+| D5 | Datos | Seguir en Appwrite, con un formato v2 que sepa leer el v1. v2 ya escribe las cuentas, los shaders, los likes y los comentarios; el resto va por fases, en *Comunidad* |
 | D6 | Publicación | v2 en [shaderhub-next.pages.dev](https://shaderhub-next.pages.dev), un proyecto de Cloudflare Pages aparte que compila `refactor`; `main` sigue sirviendo la v1 hasta el cambio |
 | D7 | Idioma | Todo en inglés: web, lecciones, código, comentarios, README, docs y commits. Solo este documento va en castellano |
 | D8 | Tema | Claro y oscuro desde el primer componente |
@@ -95,14 +95,7 @@ Solo con lectura:
 - [ ] Compartir por enlace e iframe (embed nuevo, sobre el motor común)
 - [ ] Uso en móvil
 
-Con escritura en Appwrite, por fases. Se trabaja directamente sobre el proyecto real, sin uno de pruebas: casi nadie usa la v1 ahora, así que no pasa nada si se rompe algo unos días. Las fases 0 (permisos), 1 (cuentas) y 2 (guardar shaders) están hechas.
-
-**Fase 3. Interacción**
-Lo que cambia algo de otros lo hace una función dentro de Appwrite (`functions/community`), que sabe quién la llama y pone los límites. Se sube con `npm run function`. El plan gratis da 2 funciones: esta es la única.
-- [x] 3a. Dar likes, comentar, responder, borrar lo tuyo, y contar likes y visitas
-- [ ] 3b. Crear, guardar, cambiar y borrar shaders también por la función. Límites por cuenta: 10 nuevos por hora, 200 en total, 128 KB de código y 1 MB de captura; para hacerlos públicos, el email confirmado
-- [ ] 3b. Al borrar un shader tuyo, borrar también los likes y comentarios que dejaron otros. Al hacerlo privado, que tampoco se puedan leer
-- [ ] Al terminar 3b, `npm run permissions`. Desde ahí la v1 ya no puede guardar ni comentar
+Con escritura en Appwrite, por fases. Se trabaja directamente sobre el proyecto real, sin uno de pruebas: casi nadie usa la v1 ahora, así que no pasa nada si se rompe algo unos días. Las fases 0 (permisos), 1 (cuentas), 2 (guardar shaders) y 3 (likes, comentarios y visitas) están hechas.
 
 **Fase 4. Perfil**
 - [ ] Editar tu perfil, avatar y visibilidad
@@ -111,9 +104,12 @@ Lo que cambia algo de otros lo hace una función dentro de Appwrite (`functions/
 - [ ] Compartir los snippets propios, que ahora solo están en el navegador
 - [ ] Entrar con GitHub o Google (la v1 no lo tiene: no bloquea el cambio)
 
-**Permisos.** Cada cosa solo la cambia su autor (`author_id`, también en un remix), y lo privado solo lo lee él. Las reglas están en `src/data/permissions.ts`, y `npm run permissions` las comprueba y las repone. Hasta el cambio, en la v1:
-- No funcionan los likes ni las visitas, y quien se registra se queda sin perfil (la v2 se lo pide al entrar)
-- Lo que se publica no lo ven los demás, y pasar algo a privado no lo cierra, hasta repetir el script
+**La función.** Los shaders, los likes y los comentarios solo los escribe una función dentro de Appwrite (`functions/community`): sabe quién la llama, pone los límites, y al borrar u ocultar un shader hace lo mismo con lo que otros dijeron de él. Se sube con `npm run function` cada vez que cambia. El plan gratis da 2 funciones, y esta es la única.
+- Límites por cuenta: 10 shaders nuevos por hora y 200 en total, 128 KB de código y 1 MB de captura; 10 comentarios cada 10 minutos; 60 likes por hora. Para comentar o tener algo público, el email confirmado
+- La primera llamada tarda unos 2,3 s, y las siguientes 0,2 s
+
+**Permisos.** El navegador solo lee: lo público, y lo privado de cada uno (`author_id` es el dueño, también en un remix). Solo escribe directamente el perfil y las colecciones, que cambia su dueño. Las reglas están en `src/data/permissions.ts`, y `npm run permissions` las comprueba y las repone. Hasta el cambio, en la v1:
+- No se puede guardar, publicar, comentar ni dar likes, y no se cuentan visitas. Quien se registra se queda sin perfil (la v2 se lo pide al entrar)
 - No se abren los shaders guardados desde la v2
 
 ### Diferencias con la v1 al importar shaders
@@ -199,7 +195,7 @@ Unas 30 clases, de cero a PRO, para compañeros que trabajan con gráficos y cas
 
 ## 5. Orden de trabajo
 
-1. **Comunidad.** Falta: las fases 3 y 4, y el embed. **Es lo siguiente.**
+1. **Comunidad.** Falta: la fase 4 y el embed. **Es lo siguiente.**
 2. **Modelos 3D propios.**
 3. **Cambio:** v2 sustituye a v1 y se retira `legacy/`. Se publica directamente en `shaderhub.dev` cuando esté todo. Para poder hacerlo:
    - [ ] Terminar Comunidad (sección 3), con el embed incluido

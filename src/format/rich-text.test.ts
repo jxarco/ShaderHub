@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { editableText, plainText, readRichText, writeRichText } from './rich-text';
+import { cleanRichText, editableText, plainText, readRichText, writeRichText } from './rich-text';
 
 describe('readRichText', () => {
     it('reads links, marks and line breaks', () => {
@@ -51,4 +51,13 @@ describe('writeRichText', () => {
         expect(writeRichText(text)).not.toMatch(/<b>/);
         expect(readRichText(writeRichText('[x](javascript:alert(1))'))).toEqual([{ kind: 'text', text: '[x](javascript:alert(1))' }]);
     });
+});
+
+it('cleans rich text without changing how it reads', () => {
+    const source = '<b>Bold <i>both</i></b><br><u>under</u> <a href="https://example.com/?a=1&amp;b=2" onclick="x()">a &lt;link&gt;</a> @ana <img src=x onerror=x>';
+    const clean = cleanRichText(source);
+    expect(clean).not.toMatch(/<img|onclick/);
+    expect(plainText(clean)).toBe(plainText(source));
+    expect(readRichText(clean).filter(({ kind }) => kind === 'link')).toEqual(readRichText(source).filter(({ kind }) => kind === 'link'));
+    expect(cleanRichText(clean)).toBe(clean);
 });

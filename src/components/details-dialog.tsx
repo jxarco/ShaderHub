@@ -6,7 +6,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { accountProblem } from '@/data/account';
-import { describe, MAX_TAGS, readTags, type Details } from '@/data/own-shaders';
+import { MAX_TAGS, readTags, type Details } from '@/data/details';
+import { describe } from '@/data/own-shaders';
 import { editableText } from '@/format/rich-text';
 
 interface Props {

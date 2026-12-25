@@ -1,12 +1,15 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { COMMENT_LENGTH } from '../../src/data/comments.ts';
+import type { Details } from '../../src/data/details.ts';
 import { interactionPermissions } from '../../src/data/permissions.ts';
 import { writeRichText } from '../../src/format/rich-text.ts';
-import { after, equal, Failure, limit, type Database, type Row } from './database.ts';
+import { countSince, findShader, newId, PAGE, Refusal, removeAll, signedIn, text, type Context } from './context.ts';
+import { equal, Failure, limit } from './database.ts';
+import { changeDetails, createShader, deleteShader, updateShader, type Saved } from './shaders.ts';
 
 /**
- * What people do with the shaders of others. Nobody can change the rows of someone else, or say that they are someone else,
- * so all of it goes through here: this knows for sure who is asking, and can count, check and clean what belongs to others.
+ * Everything that people do with shaders. Browsers can only read, and all the changes go through here: this knows for sure
+ * who is asking, and can check, count, and clean what belongs to others.
  */
 
 export type Action =
@@ -14,7 +17,13 @@ export type Action =
     /** An answer has the id of the comment that started the thread. */
     | { action: 'comment'; shaderId: string; text: string; threadId?: string }
     | { action: 'delete-comment'; commentId: string }
-    | { action: 'view'; shaderId: string };
+    | { action: 'view'; shaderId: string }
+    /** `code` is the project as it is saved, and `picture` is a PNG in base 64. */
+    | { action: 'create-shader'; code: string; picture: string | null; details: Details }
+    /** `base` is the file with the version that it comes from. */
+    | { action: 'update-shader'; shaderId: string; base: string; overwrite: boolean; code: string; picture: string | null }
+    | { action: 'change-details'; shaderId: string; details: Details }
+    | { action: 'delete-shader'; shaderId: string };
 
 /** What each action answers when it ends well. */
 export interface Answers {
@@ -22,23 +31,10 @@ export interface Answers {
     comment: { id: string };
     'delete-comment': object;
     view: object;
-}
-
-export interface Context {
-    db: Database;
-    /** Empty for someone without a session. */
-    userId: string;
-    isVerified: () => Promise<boolean>;
-    now: number;
-}
-
-/** Why something cannot be done, to show to whoever tried. */
-export class Refusal extends Error {
-    status: number;
-    constructor(status: number, problem: string) {
-        super(problem);
-        this.status = status;
-    }
+    'create-shader': Saved;
+    'update-shader': Saved;
+    'change-details': Saved;
+    'delete-shader': object;
 }
 
 const MINUTE = 60_000;
@@ -46,29 +42,6 @@ export const LIMITS = {
     likes: { most: 60, time: 60 * MINUTE },
     comments: { most: 10, time: 10 * MINUTE }
 };
-const PAGE = 100;
-
-const text = (value: unknown) => (typeof value === 'string' ? value : '');
-
-function signedIn({ userId }: Context): string {
-    if (!userId) throw new Refusal(401, 'Your session is over. Sign out, and sign in again.');
-    return userId;
-}
-
-/** Private shaders do not exist for anyone but their author. */
-async function findShader({ db, userId }: Context, id: unknown) {
-    const row = text(id) ? await db.get('shaders', text(id)) : null;
-    const author = text(row?.author_id);
-    // Null means public: the first shaders were saved before there was a choice
-    const isPublic = row?.public !== false;
-    if (!row || !(isPublic || (userId && author === userId))) throw new Refusal(404, 'This shader is not here any more.');
-    return { id: row.$id, author, isPublic };
-}
-
-async function countSince({ db, userId, now }: Context, types: string[], time: number): Promise<number> {
-    const totals = await Promise.all(types.map((type) => db.list('interactions', [equal('author_id', userId), equal('type', type), after(now - time), limit(1)])));
-    return totals.reduce((sum, { total }) => sum + total, 0);
-}
 
 /** The same person liking the same shader is always the same row, even from two tabs at once. */
 const likeId = (shaderId: string, userId: string) => `like-${createHash('sha256').update(`${shaderId} ${userId}`).digest('hex').slice(0, 30)}`;
@@ -79,7 +52,7 @@ async function like(context: Context, shaderId: unknown, liked: boolean): Promis
     const shader = await findShader(context, shaderId);
     const { rows } = await db.list('interactions', [equal('type', 'like'), equal('shader_id', shader.id), equal('author_id', userId), limit(PAGE)]);
     if (liked && !rows.length) {
-        if ((await countSince(context, ['like'], LIMITS.likes.time)) >= LIMITS.likes.most) throw new Refusal(429, 'That is a lot of likes in a short time. Try again in a while.');
+        if ((await countSince(context, 'interactions', ['like'], LIMITS.likes.time)) >= LIMITS.likes.most) throw new Refusal(429, 'That is a lot of likes in a short time. Try again in a while.');
         await db.create('interactions', likeId(shader.id, userId), { type: 'like', shader_id: shader.id, author_id: userId }, interactionPermissions(userId, shader));
     }
     if (!liked) for (const row of rows) await db.remove('interactions', row.$id);
@@ -94,18 +67,18 @@ async function comment(context: Context, shaderId: unknown, written: string, thr
     const userId = signedIn(context);
     if (!written) throw new Refusal(400, 'Write something first.');
     if (written.length > COMMENT_LENGTH) throw new Refusal(400, `A comment has up to ${COMMENT_LENGTH} characters.`);
-    const [shader, verified, profile, thread, recent] = await Promise.all([
+    const [shader, { verified }, profile, thread, recent] = await Promise.all([
         findShader(context, shaderId),
-        context.isVerified(),
+        context.account(),
         db.list('users', [equal('user_id', userId), limit(1)]),
         threadId ? db.get('interactions', threadId) : null,
-        countSince(context, ['comment', 'comment-reply'], LIMITS.comments.time)
+        countSince(context, 'interactions', ['comment', 'comment-reply'], LIMITS.comments.time)
     ]);
     if (!verified) throw new Refusal(403, 'Confirm your email first. You can ask for a new link in your account.');
     if (!profile.total) throw new Refusal(403, 'Choose your username first.');
     if (threadId && !(thread?.type === 'comment' && thread.shader_id === shader.id)) throw new Refusal(404, 'The comment you are answering is not here any more.');
     if (recent >= LIMITS.comments.most) throw new Refusal(429, 'That is a lot of comments in a short time. Try again in a few minutes.');
-    const id = randomUUID().replaceAll('-', '');
+    const id = newId();
     const data = { type: threadId ? 'comment-reply' : 'comment', shader_id: shader.id, author_id: userId, text: writeRichText(written), ...(threadId && { comment_id: threadId }) };
     await db.create('interactions', id, data, interactionPermissions(userId, shader)).catch((error: unknown) => {
         // Links and marks take more space once they are saved
@@ -128,10 +101,6 @@ async function deleteComment(context: Context, commentId: string): Promise<Answe
     return {};
 }
 
-async function removeAll(db: Database, find: () => Promise<{ rows: Row[] }>) {
-    for (let { rows } = await find(); rows.length; { rows } = await find()) await Promise.all(rows.map(({ $id }) => db.remove('interactions', $id)));
-}
-
 /** Only an idea of how much it is seen: the browser decides when to say it, and nobody has to sign in. */
 async function view(context: Context, shaderId: unknown): Promise<Answers['view']> {
     const shader = await findShader(context, shaderId);
@@ -151,6 +120,14 @@ export async function act(asked: unknown, context: Context): Promise<Answers[Act
             return deleteComment(context, text(request.commentId));
         case 'view':
             return view(context, request.shaderId);
+        case 'create-shader':
+            return createShader(context, request);
+        case 'update-shader':
+            return updateShader(context, request);
+        case 'change-details':
+            return changeDetails(context, request);
+        case 'delete-shader':
+            return deleteShader(context, request.shaderId);
         default:
             throw new Refusal(400, 'There is nothing like that to do here.');
     }

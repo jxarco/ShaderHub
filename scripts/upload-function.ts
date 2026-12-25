@@ -31,7 +31,7 @@ const SETTINGS = {
     entrypoint: 'main.js',
     commands: '',
     // What the function can do with the key that Appwrite gives it in every call
-    scopes: ['rows.read', 'rows.write']
+    scopes: ['rows.read', 'rows.write', 'files.read', 'files.write']
 };
 const path = `/functions/${FUNCTION}`;
 

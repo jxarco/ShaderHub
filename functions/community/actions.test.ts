@@ -1,51 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { act, LIMITS, type Action } from './actions';
-import { Failure, type Condition, type Database, type Row, type Table } from './database';
-
-const NOW = Date.parse('2026-12-25T12:00:00Z');
-const at = (minutes: number) => new Date(NOW + minutes * 60_000).toISOString();
-
-let tables: Record<Table, Map<string, Row & { $permissions?: string[] }>>;
-let writes: string[];
-
-const matches = (row: Row, { method, attribute = '', values }: Condition) => (method === 'equal' ? values.includes(row[attribute]) : method === 'greaterThan' ? String(row[attribute]) > String(values[0]) : true);
-
-const db: Database = {
-    list: async (table, conditions) => {
-        const rows = [...tables[table].values()].filter((row) => conditions.every((condition) => matches(row, condition)));
-        return { rows: rows.slice(0, Number(conditions.find(({ method }) => method === 'limit')?.values[0] ?? 25)), total: rows.length };
-    },
-    get: async (table, id) => tables[table].get(id) ?? null,
-    create: async (table, id, data, permissions) => {
-        if (tables[table].has(id)) return false;
-        if (String(data.text ?? '').length > 5000) throw new Failure(400, 'Too long');
-        tables[table].set(id, { $id: id, $createdAt: at(0), $permissions: permissions, ...data });
-        writes.push(`create ${table}`);
-        return true;
-    },
-    update: async (table, id, data) => {
-        Object.assign(tables[table].get(id)!, data);
-        writes.push(`update ${table}`);
-    },
-    remove: async (table, id) => {
-        tables[table].delete(id);
-        writes.push(`remove ${table}`);
-    },
-    increment: async (table, id, column) => {
-        const row = tables[table].get(id)!;
-        row[column] = Number(row[column] ?? 0) + 1;
-    }
-};
+import { act, LIMITS } from './actions';
+import { add, asked, at, NOW, refused, reset, tables, writes } from './fake-appwrite';
 
 const verified = new Set(['ana', 'leo']);
-const as = (userId: string, action: Action | object | null, now = NOW) => act(action, { db, userId, isVerified: async () => verified.has(userId), now });
-const add = (table: Table, id: string, data: object) => void tables[table].set(id, { $id: id, $createdAt: at(-600), ...data });
+const as = (userId: string, action: unknown, now = NOW) => act(action, asked(userId, { verified: verified.has(userId), now }));
 const interactions = (type: string) => [...tables.interactions.values()].filter((row) => row.type === type);
-const refused = (status: number, problem: RegExp | string = '') => ({ status, message: expect.stringMatching(problem) });
 
 beforeEach(() => {
-    tables = { shaders: new Map(), users: new Map(), interactions: new Map() };
-    writes = [];
+    reset();
     add('shaders', 'waves', { author_id: 'ana', public: true, like_count: 0, view_count: 7 });
     add('shaders', 'old', { author_id: 'ana', public: null });
     add('shaders', 'secret', { author_id: 'ana', public: false, view_count: 0 });
@@ -150,6 +112,6 @@ it('counts the views of anyone', async () => {
 });
 
 it('refuses anything else', async () => {
-    for (const asked of [null, 'like', [], { action: 'delete' }, { action: 'constructor' }]) await expect(act(asked, { db, userId: 'leo', isVerified: async () => true, now: NOW })).rejects.toMatchObject(refused(400));
+    for (const action of [null, 'like', [], { action: 'delete' }, { action: 'constructor' }]) await expect(as('leo', action)).rejects.toMatchObject(refused(400));
     await expect(as('leo', { action: 'like', shaderId: { $id: 'waves' }, liked: true })).rejects.toMatchObject(refused(404));
 });

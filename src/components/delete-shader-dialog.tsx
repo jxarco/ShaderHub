@@ -27,7 +27,7 @@ export function DeleteShaderDialog({ shader, onDeleted, onClose }: { shader: Com
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>Delete {shader?.name}?</DialogTitle>
-                    <DialogDescription>It is deleted from your account for good. This cannot be undone.</DialogDescription>
+                    <DialogDescription>It is deleted for good, with its likes and comments. This cannot be undone.</DialogDescription>
                 </DialogHeader>
                 <DialogFooter>
                     <Button variant="outline" size="lg" onClick={onClose}>

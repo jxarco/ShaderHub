@@ -1,6 +1,7 @@
 import { ENDPOINT, PROJECT } from '../../src/data/appwrite.ts';
-import { act, Refusal } from './actions.ts';
-import { createRequest, openDatabase } from './database.ts';
+import { act } from './actions.ts';
+import { Refusal } from './context.ts';
+import { createRequest, openDatabase, openFiles } from './database.ts';
 
 /** Where Appwrite calls this. `npm run function` uploads it. */
 
@@ -23,13 +24,15 @@ export default async function main({ req, res, error }: Call) {
     const endpoint = process.env.APPWRITE_FUNCTION_API_ENDPOINT ?? ENDPOINT;
     const connect = (credentials: Record<string, string>) => createRequest(endpoint, { 'X-Appwrite-Project': PROJECT, ...credentials });
     try {
+        // The key and the user are written by Appwrite in every call, whatever the caller says. The key only lasts for this one
+        const request = connect({ 'X-Appwrite-Key': headers['x-appwrite-key'] ?? '' });
         const answer = await act(parse(req.bodyText), {
-            // The key and the user are written by Appwrite in every call, whatever the caller says. The key only lasts for this one
-            db: openDatabase(connect({ 'X-Appwrite-Key': headers['x-appwrite-key'] ?? '' })),
+            db: openDatabase(request),
+            files: openFiles(request),
             userId: headers['x-appwrite-user-id'] ?? '',
-            isVerified: async () => {
-                const account = await connect({ 'X-Appwrite-JWT': headers['x-appwrite-user-jwt'] ?? '' })<{ emailVerification: boolean }>('GET', '/account');
-                return account.emailVerification === true;
+            account: async () => {
+                const { name, emailVerification } = await connect({ 'X-Appwrite-JWT': headers['x-appwrite-user-jwt'] ?? '' })<{ name: string; emailVerification: boolean }>('GET', '/account');
+                return { name, verified: emailVerification === true };
             },
             now: Date.now()
         });

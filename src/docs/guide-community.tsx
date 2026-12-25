@@ -59,6 +59,12 @@ export const COMMUNITY: Section = {
                             <Term>Your profile has all of them,</Term> also the private ones, which only you see. The ones that are not saved yet come first. There you can change their details, make them public or private, and delete them.
                         </li>
                         <li>
+                            <Term>To show a shader to everyone,</Term> your email has to be confirmed. If you make it private again, nobody else can read its comments either.
+                        </li>
+                        <li>
+                            <Term>There is room for 200 shaders</Term> in an account, with up to 128 KB of code in each one, and for 10 new ones in an hour.
+                        </li>
+                        <li>
                             <Term>Your own images are not saved with them.</Term> The ones that come with a Unity graph stay in this browser. In other places, the shader reads an empty texture instead.
                         </li>
                     </List>

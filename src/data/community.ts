@@ -101,15 +101,12 @@ export const listProfiles = once(async () => {
     return rows.map((row) => readProfile(row));
 });
 
-/** Anyone can save something with the name of someone else in it, but only its owner has permission to change it. */
-const isFrom = (row: Row, author: string) => Array.isArray(row.$permissions) && row.$permissions.includes(`update("user:${author}")`);
-
 /** `files` are the pictures it can have. */
 export function readShader(row: Row, files: Map<string, Row>, author: Pick<Profile, 'name' | 'handle' | 'isPublic'> | undefined): CommunityShader {
     const id = text(row.$id);
     const authorId = text(row.author_id);
     const file = files.get(pictureName(id));
-    const pictureId = file && isFrom(file, authorId) ? text(file.$id) : null;
+    const pictureId = file ? text(file.$id) : null;
     // Null means yes in both: the first shaders were saved before there was a choice
     const isPublic = row.public !== false;
     return {
@@ -136,11 +133,9 @@ export const listCommunityShaders = once(async (): Promise<CommunityShader[]> =>
         getAll(`/storage/buckets/${BUCKET}/files`, 'files', [{ method: 'startsWith', attribute: 'name', values: [PICTURE_PREFIX] }]),
         listProfiles()
     ]);
-    // The one of its author wins, whatever others call theirs
-    const authorOf = new Map(rows.map((row) => [pictureName(text(row.$id)), text(row.author_id)]));
-    const pictures = new Map(files.filter((file) => isFrom(file, authorOf.get(text(file.name)) ?? '')).map((file) => [text(file.name), file]));
+    const pictures = new Map(files.map((file) => [text(file.name), file]));
     const authors = new Map(profiles.map((profile) => [profile.id, profile]));
-    return rows.filter((row) => isFrom(row, text(row.author_id))).map((row) => readShader(row, pictures, authors.get(text(row.author_id))));
+    return rows.map((row) => readShader(row, pictures, authors.get(text(row.author_id))));
 });
 
 /** What people say about a public shader. Asked again every time, because it is a conversation. */

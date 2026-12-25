@@ -1,43 +1,22 @@
+import type { Saved } from '../../functions/community/shaders';
 import type { Project } from '@/format/project';
 import { writeRichText } from '@/format/rich-text';
 import { AccountError, type User } from './account';
 import { BUCKET, DATABASE, pictureName } from './appwrite';
+import { ask, Refused } from './ask';
 import { fileDataUrl, listAssets, listCommunityShaders, readSaved, readShader, type CommunityShader, type OpenedShader } from './community';
 import { getConnection } from './connection';
+import { MAX_CODE, type Details } from './details';
 import { deleteProject, keepImages, localImages } from './local-projects';
-import { shaderPermissions } from './permissions';
 
 /**
  * The shaders in the account of whoever is signed in. Each one is a row with what is told about it, a file with its
- * code, and a picture. Only code goes up: the images of this browser never leave it.
+ * code, and a picture. The function of the community saves them, and only code goes up: the images of this browser never leave it.
  */
 
 const TABLE = { databaseId: DATABASE, tableId: 'shaders' };
 const FILES = { bucketId: BUCKET };
 const PAGE = 100;
-
-/** Most shaders are under 30 KB. Something bigger has a picture written inside. */
-const MAX_CODE = 128 * 1024;
-export const MAX_TAGS = 5;
-const MAX_TAG = 24;
-
-/** What its author tells about a shader. */
-export interface Details {
-    name: string;
-    /** Rich text. */
-    description: string;
-    tags: string[];
-    isPublic: boolean;
-    remixable: boolean;
-}
-
-export const NEW_DETAILS: Omit<Details, 'name'> = { description: '', tags: [], isPublic: false, remixable: true };
-
-/** From what someone writes, separated by commas. */
-export function readTags(written: string): string[] {
-    const tags = written.split(',').map((tag) => tag.trim().replace(/^#\s*/, '').slice(0, MAX_TAG));
-    return [...new Set(tags.filter(Boolean))].slice(0, MAX_TAGS);
-}
 
 type Row = Record<string, unknown> & { $id: string };
 
@@ -94,35 +73,27 @@ export async function readPicture(pictureId: string): Promise<string> {
     return URL.createObjectURL(new Blob([(await readFile(pictureId, 'arrayBuffer')) as ArrayBuffer], { type: 'image/png' }));
 }
 
-async function uploadCode({ base: _, updatedAt: __, ...project }: Project, permissions: string[]): Promise<string> {
+/** What goes to the account, which is not all that this browser knows about it. */
+function codeOf({ base: _, updatedAt: __, ...project }: Project): string {
     const code = JSON.stringify(project);
     const size = new Blob([code]).size;
     if (size > MAX_CODE) throw new AccountError(`This shader has ${Math.ceil(size / 1024)} KB, and the most that can be saved is ${MAX_CODE / 1024} KB. A picture written inside of the code takes a lot of space.`);
-    const { storage, ID } = await getConnection();
-    const file = new File([code], 'shader.json', { type: 'application/json' });
-    return (await storage.createFile({ ...FILES, fileId: ID.unique(), file, permissions })).$id;
+    return code;
 }
 
-/** What is left over does not change what anyone sees, so it can stay when it cannot be deleted. */
-async function deleteFiles(ids: string[]) {
-    const { storage } = await getConnection();
-    await Promise.allSettled(ids.map((fileId) => storage.deleteFile({ ...FILES, fileId })));
+/** In base 64, because the function is asked with text. */
+async function pictureOf(picture: Blob | null): Promise<string | null> {
+    if (!picture) return null;
+    const bytes = new Uint8Array(await picture.arrayBuffer());
+    let binary = '';
+    for (let from = 0; from < bytes.length; from += 0x8000) binary += String.fromCharCode(...bytes.subarray(from, from + 0x8000));
+    return btoa(binary);
 }
 
-/** Without a picture, a shader is still a shader. */
-async function uploadPicture(id: string, picture: Blob | null, permissions: string[]) {
-    if (!picture) return;
-    try {
-        const { storage, ID } = await getConnection();
-        const before = (await findPictures([id])).get(pictureName(id));
-        await storage.createFile({ ...FILES, fileId: ID.unique(), file: new File([picture], pictureName(id), { type: 'image/png' }), permissions });
-        if (before) await deleteFiles([before.$id]);
-    } catch {
-        // The next time it is saved
-    }
+function read(user: User, { row, picture }: Saved): CommunityShader {
+    listCommunityShaders.forget();
+    return readShader(row, new Map(picture ? [[picture.name, { ...picture }]] : []), author(user));
 }
-
-const backend = ({ language }: Project) => (language === 'glsl' ? 'webgl' : 'webgpu');
 
 /** Why this copy can only stay in this browser, or null. */
 export async function copyProblem(user: User, { origin }: Project): Promise<string | null> {
@@ -134,76 +105,35 @@ export async function copyProblem(user: User, { origin }: Project): Promise<stri
 
 /** Saves a shader in the account for the first time. */
 export async function createShader(user: User, project: Project, details: Details, picture: Blob | null): Promise<CommunityShader> {
-    const { tables, ID } = await getConnection();
-    const permissions = shaderPermissions(user.id, details.isPublic);
-    const rowId = ID.unique();
-    const fileId = await uploadCode({ ...project, id: rowId, name: details.name }, permissions);
-    const data = {
-        ...columns(details),
-        author_id: user.id,
-        author_name: user.name,
-        file_id: fileId,
-        like_count: 0,
-        backend: backend(project),
-        ...(project.origin && { original_id: project.origin.id })
-    };
-    const row = await tables.createRow({ ...TABLE, rowId, data, permissions }).catch(async (error: unknown) => {
-        await deleteFiles([fileId]);
-        throw error;
-    });
-    await uploadPicture(rowId, picture, permissions);
-    keepImages(rowId, localImages(project));
-    listCommunityShaders.forget();
-    return readShader(row, await findPictures([rowId]).catch(() => new Map()), author(user));
+    const shader = read(user, await ask({ action: 'create-shader', code: codeOf(project), picture: await pictureOf(picture), details }));
+    keepImages(shader.id, localImages(project));
+    return shader;
 }
 
 /** Someone changed it from somewhere else after it was opened here. */
 export class ChangedElsewhere extends Error {}
 
-/** Saves the new code of a shader that is already in the account. The old one is deleted at the end, so nothing is lost halfway. */
+/** Saves the new code of a shader that is already in the account. Null when it is not there any more, or belongs to someone else. */
 export async function updateShader(user: User, project: Project, picture: Blob | null, overwrite = false): Promise<CommunityShader | null> {
-    const before = await findOwnShader(user, project.id);
-    if (!before) return null;
-    if (before.fileId !== project.base && !overwrite) throw new ChangedElsewhere();
-    const { tables } = await getConnection();
-    const permissions = shaderPermissions(user.id, before.isPublic);
-    const fileId = await uploadCode(project, permissions);
-    const row = await tables.updateRow({ ...TABLE, rowId: project.id, data: { file_id: fileId, name: project.name || 'Untitled shader', backend: backend(project) } }).catch(async (error: unknown) => {
-        await deleteFiles([fileId]);
+    try {
+        const shader = read(user, await ask({ action: 'update-shader', shaderId: project.id, base: project.base ?? '', overwrite, code: codeOf(project), picture: await pictureOf(picture) }));
+        keepImages(project.id, localImages(project));
+        return shader;
+    } catch (error) {
+        if (error instanceof Refused && error.status === 409) throw new ChangedElsewhere();
+        if (error instanceof Refused && (error.status === 404 || error.status === 403)) return null;
         throw error;
-    });
-    await Promise.all([deleteFiles([before.fileId]), uploadPicture(project.id, picture, permissions)]);
-    keepImages(project.id, localImages(project));
-    listCommunityShaders.forget();
-    return readShader(row, await findPictures([project.id]).catch(() => new Map()), author(user));
+    }
 }
-
-const columns = ({ name, description, tags, isPublic, remixable }: Details) => ({ name: name.trim() || 'Untitled shader', description, tags, public: isPublic, remixable });
 
 /** Changes what is told about a shader, and who can see it. */
-export async function updateDetails(user: User, shader: CommunityShader, details: Details): Promise<CommunityShader> {
-    const { tables, storage } = await getConnection();
-    const permissions = shaderPermissions(user.id, details.isPublic);
-    const fileIds = [shader.fileId, ...(shader.pictureId ? [shader.pictureId] : [])];
-    const updateFiles = () => Promise.all(fileIds.map((fileId) => storage.updateFile({ ...FILES, fileId, permissions })));
-    const updateRow = () => tables.updateRow({ ...TABLE, rowId: shader.id, data: columns(details), permissions });
-    const visibility = shader.isPublic !== details.isPublic;
-    // Something public always has its code, and something private is never listed: if it stops halfway, it can be repeated
-    if (visibility && details.isPublic) await updateFiles();
-    const row = await updateRow();
-    if (visibility && !details.isPublic) await updateFiles();
-    listCommunityShaders.forget();
-    const pictures = await findPictures([shader.id]).catch(() => new Map<string, Row>());
-    return readShader(row, pictures, author(user));
-}
+export const updateDetails = async (user: User, { id }: CommunityShader, details: Details): Promise<CommunityShader> => read(user, await ask({ action: 'change-details', shaderId: id, details }));
 
-/** For good: there is no way back. */
-export async function deleteShader(shader: CommunityShader) {
-    const { tables } = await getConnection();
-    await tables.deleteRow({ ...TABLE, rowId: shader.id });
-    await deleteFiles([shader.fileId, ...(shader.pictureId ? [shader.pictureId] : [])]);
-    keepImages(shader.id, []);
-    deleteProject(shader.id);
+/** For good, with its likes and comments: there is no way back. */
+export async function deleteShader({ id }: CommunityShader) {
+    await ask({ action: 'delete-shader', shaderId: id });
+    keepImages(id, []);
+    deleteProject(id);
     listCommunityShaders.forget();
 }
 

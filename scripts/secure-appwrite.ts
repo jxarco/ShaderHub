@@ -27,6 +27,8 @@ interface Change {
 }
 
 const TABLES = Object.keys(TABLE_PERMISSIONS) as Table[];
+/** What the key has to be able to do. Adding the unique indexes, only the first time, also needs indexes.write. */
+const SCOPES = ['tables', 'rows', 'buckets', 'files'].flatMap((what) => [`${what}.read`, `${what}.write`]);
 const table = (name: string) => `/tablesdb/${DATABASE}/tables/${name}`;
 const bucket = `/storage/buckets/${BUCKET}`;
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
@@ -154,6 +156,7 @@ async function check() {
 
 async function main() {
     const restoring = process.argv.indexOf('--restore');
+    console.log(`The API key needs ${SCOPES.join(', ')}`);
     await askKey('API key (not shown, empty to only look): ');
 
     if (restoring !== -1) {

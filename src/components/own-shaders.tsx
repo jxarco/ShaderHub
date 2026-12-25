@@ -12,7 +12,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { accountProblem, type User } from '@/data/account';
 import type { CommunityShader } from '@/data/community';
 import { sortShaders, type Sort } from '@/data/explore';
-import { detailsOf, listOwnShaders, openOwnShader, readPicture, updateDetails, type Details } from '@/data/own-shaders';
+import type { Details } from '@/data/details';
+import { detailsOf, listOwnShaders, openOwnShader, readPicture, updateDetails } from '@/data/own-shaders';
 import { useRequest } from '@/hooks/use-request';
 
 /** All the shaders of whoever is signed in, also the private ones, and what can be done with them. */

@@ -67,6 +67,17 @@ export function writeRichText(markdown: string): string {
     return (source + encode(markdown.trim().slice(from))).replace(/\r?\n/g, '<br>');
 }
 
+/** The same text, with only the tags that are read here. For what someone else says that is rich text. */
+export const cleanRichText = (source: string) =>
+    readRichText(source)
+        .map((span) => {
+            const marks = [span.bold && 'b', span.italic && 'i', span.underline && 'u'].filter((mark) => typeof mark === 'string');
+            const inside = span.kind === 'link' ? `<a href="${encode(span.href)}">${encode(span.text)}</a>` : encode(span.text);
+            return marks.map((mark) => `<${mark}>`).join('') + inside + marks.reverse().map((mark) => `</${mark}>`).join('');
+        })
+        .join('')
+        .replace(/\r?\n/g, '<br>');
+
 /** The way back, to change it. */
 export const editableText = (source: string) =>
     readRichText(source)
