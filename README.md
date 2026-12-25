@@ -4,7 +4,7 @@ A workshop for seeing how a shader works: write it, take it apart, put it on a 3
 
 It does not compete with other shader sites. An idea goes in when it is fun, or when it helps someone to go from almost zero to working with graphics.
 
-> This branch is the rewrite that will be version 1.0. Try it at [shaderhub-next.pages.dev](https://shaderhub-next.pages.dev). The current site, [shaderhub.dev](https://shaderhub.dev/), still runs the first version, whose code is in [`legacy/`](legacy/).
+**Try it at [shaderhub.dev](https://shaderhub.dev/).** The code of the first version is still in [`legacy/`](legacy/), for a few days.
 
 - [What it has](#what-it-has)
 - [Getting started](#getting-started)
@@ -14,7 +14,7 @@ It does not compete with other shader sites. An idea goes in when it is fun, or 
 - [What changed since the first version](#what-changed-since-the-first-version)
 - [Adding things](#adding-things)
 
-**Where to look for what:** this file explains the project and why it is like this. [The docs of the site](https://shaderhub-next.pages.dev/docs), in [`src/docs/`](src/docs/), explain how to use ShaderHub and how to write a shader in it. [`todo.md`](todo.md), in Spanish, is only what is left to do.
+**Where to look for what:** this file explains the project and why it is like this. [The docs of the site](https://shaderhub.dev/docs), in [`src/docs/`](src/docs/), explain how to use ShaderHub and how to write a shader in it.
 
 ## What it has
 
@@ -65,7 +65,7 @@ It uses the real community, so there is nothing else to set up. There is no sepa
 
 The last two are only for who runs the site. They ask for an Appwrite API key, which is never saved, and say what the key has to be able to do.
 
-**Publishing.** Cloudflare Pages builds the `refactor` branch at shaderhub-next.pages.dev, and `main` keeps serving the first version until this one replaces it.
+**Publishing.** Cloudflare Pages builds the `refactor` branch, and every push to it goes straight to shaderhub.dev. `main` still has the first version, and will take its place soon.
 
 ## How it is built
 
@@ -145,7 +145,7 @@ Commenting, and making a shader or a collection public, need a confirmed email. 
 | **The shader of someone else opens in the same editor** | With its details and comments next to it. The first change makes a copy |
 | **Light and dark from the start** | Every component is made for both |
 | **From 0.18.1 to 1.0** | It is a new application, not one more version |
-| **Everything in English** | The site, the lessons, the code, the comments and the commits. Only `todo.md` is in Spanish |
+| **Everything in English** | The site, the lessons, the code, the comments and the commits |
 
 Some things of the first version do not come back: the Animated template, because almost every template already uses `iTime`, and explaining a shader with AI.
 
@@ -161,8 +161,6 @@ Its shaders open here, with these differences:
 - Their cubemaps are upside down, because their code makes up for it. In new shaders, the sky is up.
 - In the keyboard, row 1 is the press and row 2 the switch, as its docs said. Its code had them the other way round.
 - A compute pass has one storage. There used to be two, which took turns in each frame.
-
-Until this version replaces it, the first one can only read: nothing can be saved, liked or commented there, and it does not open the shaders saved from here. Who signs up there gets no profile, and is asked for a username when they come here.
 
 ## Adding things
 
@@ -194,9 +192,11 @@ These are the parts of a lesson, in this order:
 5. **Your turn.** A picture to match, with hints that go from a nudge to the solution.
 6. **Take it with you.** What to remember, code to copy, when to use it, what it costs, what it is called in other engines, what usually goes wrong, and where to read more.
 
-The list of lessons is in [`src/lessons/index.ts`](src/lessons/index.ts), in the order of the page and with the block of each one. The last of its pictures is its cover. The lesson itself loads apart. With `hidden` it is in no list, and only opens with its address. Its address also goes in [`sitemap.xml`](public/sitemap.xml), and the words marked with `Term` in the `terms` of their part, so the search finds them. The tests say when one is missing. The blocks are in [`src/lessons/book/`](src/lessons/book/):
+The list of lessons is in [`src/lessons/index.ts`](src/lessons/index.ts), in the order of the page and with the block of each one. The last of its pictures is its cover. The lesson itself loads apart. Its address also goes in [`sitemap.xml`](public/sitemap.xml), and the words marked with `Term` in the `terms` of their part, so the search finds them. The tests say when one is missing. With `hidden`, a lesson is not in any list nor in the sitemap, and only opens with its address.
 
-- `Figure`, `Formula` and `Table` have a number or a title, so the text can come back to them. Formulas are LaTeX, where `\N`, `\L` and `\V` are the normal, the light and the view, with the same color as in the figures. `\va`, `\vb` and `\vc` are three vectors without a job.
+The pieces to write it are in [`src/lessons/book/`](src/lessons/book/):
+
+- `Figure`, `Formula` and `Table` have a number or a title, so the text can come back to them. Formulas are LaTeX, where `\N`, `\L` and `\V` are the normal, the light and the view, with the same color as in the figures. `\va`, `\vb` and `\vc` are three vectors without a job. On a phone, what `\qquad` keeps apart goes one below the other.
 - `Handle` is what can be dragged in a drawing, also with the keyboard. It calls for attention until someone moves it, and the `hint` of the `Figure` says it in words. `OnOff` takes away a part of a figure. `Plane` is a grid with numbers, with its arrows and its points to drag, and `useClock` is for what moves, always with a `PlayButton`. `LiveFigure` is a shader in a figure.
 - `BuildSteps` keeps the picture in sight and writes what each line gives at one pixel. The task of a step looks at those values, or at the picture.
 - In its text, `<Look>normal</Look>` shows the value of a name or an expression, and `<Scrub name="ambient" />` moves a number of the code. Both have to be in the code exactly like that.

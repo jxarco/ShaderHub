@@ -4,3 +4,4 @@ dist/
 .claude/
 design/
 appwrite-permissions-*.json
+todo.md
