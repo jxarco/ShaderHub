@@ -1,5 +1,5 @@
-import { ENDPOINT, ownProfile, PROJECT } from './community';
-import type { Profile } from './profiles';
+import { DATABASE, ENDPOINT, PROJECT } from './appwrite';
+import { readProfile, type Profile } from './profiles';
 
 /**
  * Who is signed in, with an account of the first version.
@@ -50,18 +50,30 @@ function hasHint() {
     }
 }
 
-let account: Promise<import('appwrite').Account> | null = null;
+async function connect() {
+    const { Account, Client, Query, TablesDB } = await import('appwrite');
+    const client = new Client().setEndpoint(ENDPOINT).setProject(PROJECT);
+    return { account: new Account(client), tables: new TablesDB(client), Query };
+}
 
-/** The SDK is only downloaded by who has an account. */
-function getAccount() {
-    account ??= import('appwrite').then(
-        ({ Account, Client }) => new Account(new Client().setEndpoint(ENDPOINT).setProject(PROJECT)),
-        (error: unknown) => {
-            account = null;
-            throw error;
-        }
-    );
-    return account;
+let connection: ReturnType<typeof connect> | null = null;
+
+/** The SDK is only downloaded by who has an account. Its requests carry the session, so they can read what is private. */
+function getConnection() {
+    connection ??= connect().catch((error: unknown) => {
+        connection = null;
+        throw error;
+    });
+    return connection;
+}
+
+const getAccount = async () => (await getConnection()).account;
+
+/** The profile of whoever is signed in, complete even when it is private. */
+async function ownProfile(id: string): Promise<Profile | null> {
+    const { tables, Query } = await getConnection();
+    const { rows } = await tables.listRows({ databaseId: DATABASE, tableId: 'users', queries: [Query.equal('user_id', id), Query.limit(1)] });
+    return rows.length ? readProfile(rows[0], true) : null;
 }
 
 async function loadUser(): Promise<User> {

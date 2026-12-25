@@ -34,8 +34,8 @@ export function ProfilePage() {
 
     const own = user?.profile?.handle === handle ? user.profile : null;
     const profile = own ?? data.profiles.find((profile) => profile.handle === handle);
-    if (!profile) return <NoticePage title="There is nobody with this name" text="The address may be wrong, or they may have changed their name." action={EXPLORE} />;
-    if (!profile.isPublic && !own) return <NoticePage title="This profile is private" text="Whoever it belongs to prefers not to show it." action={EXPLORE} />;
+    // Appwrite does not tell a private profile from one that does not exist
+    if (!profile || (!profile.isPublic && !own)) return <NoticePage title="There is no public profile here" text="The address may be wrong, or whoever it belongs to may prefer not to show it." action={EXPLORE} />;
 
     const shaders = data.shaders.filter(({ author }) => author.id === profile.id);
     const sort = readSort(params);

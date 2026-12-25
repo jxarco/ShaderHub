@@ -39,6 +39,7 @@ npm run dev
 | `npm run dev` | Development server |
 | `npm test` | Unit tests |
 | `npm run build` | Type-check and build to `dist/` |
+| `npm run permissions` | Check who can read and change what is saved in Appwrite, and fix it |
 | `npm run legacy` | Serve the v1 app |
 
 ## Layout

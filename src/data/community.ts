@@ -1,20 +1,15 @@
 import type { Language, Project } from '@/format/project';
 import { readV1, type V1Asset } from '@/format/v1';
+import { BUCKET, DATABASE, ENDPOINT, PICTURE_PREFIX, pictureName, PROJECT } from './appwrite';
 import { readThreads, type Thread } from './comments';
-import { readProfile, type Profile } from './profiles';
+import { readProfile } from './profiles';
 
 /**
  * The shaders of the community, stored in Appwrite by the first version of ShaderHub.
  * Everything here only reads: plain GET requests, without the session of whoever is signed in.
  */
 
-export const ENDPOINT = 'https://cloud.appwrite.io/v1';
-export const PROJECT = '68b709f30027f98a667b';
-const DATABASE = '68b70c8f002d2fe08d90';
-const BUCKET = '68b70c6b0004ae91e454';
-
 const PAGE = 100;
-const PICTURE_PREFIX = '_preview_';
 
 export interface CommunityShader {
     id: string;
@@ -101,12 +96,6 @@ export const listProfiles = once(async () => {
     return rows.map((row) => readProfile(row));
 });
 
-/** The profile of whoever is signed in, complete even when it is private. */
-export async function ownProfile(userId: string): Promise<Profile | null> {
-    const [row] = await getAll(documents('users'), 'documents', [PROFILE_FIELDS, { method: 'equal', attribute: 'user_id', values: [userId] }]);
-    return row ? readProfile(row, true) : null;
-}
-
 export const listCommunityShaders = once(async (): Promise<CommunityShader[]> => {
     const [rows, files, profiles] = await Promise.all([
         getAll(documents('shaders'), 'documents', [PUBLIC]),
@@ -117,7 +106,7 @@ export const listCommunityShaders = once(async (): Promise<CommunityShader[]> =>
     const authors = new Map(profiles.map((profile) => [profile.id, profile]));
     return rows.map((row) => {
         const id = text(row.$id);
-        const picture = pictures.get(`${PICTURE_PREFIX}${id}.png`);
+        const picture = pictures.get(pictureName(id));
         const authorId = text(row.author_id);
         const author = authors.get(authorId);
         return {

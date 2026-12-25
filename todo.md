@@ -20,7 +20,7 @@ Cerradas el 24-12-2026.
 | D2 | UI | React + shadcn/ui (con Tailwind) siempre que se pueda. Sin LexGUI |
 | D3 | Editor de código | CodeMirror 6 |
 | D4 | Backends | Paridad WebGPU (WGSL) y WebGL2 (GLSL) en todo lo posible. Lo que WebGL no pueda hacer se avisa en la interfaz |
-| D5 | Datos | Seguir en Appwrite, con un formato v2 que sepa leer el v1. Por ahora v2 **solo lee**; antes de escribir nada se habla |
+| D5 | Datos | Seguir en Appwrite, con un formato v2 que sepa leer el v1. Por ahora v2 **solo lee**; escribir va por fases, en *Comunidad* |
 | D6 | Publicación | v2 en [shaderhub-next.pages.dev](https://shaderhub-next.pages.dev), un proyecto de Cloudflare Pages aparte que compila `refactor`; `main` sigue sirviendo la v1 hasta el cambio |
 | D7 | Idioma | Todo en inglés: web, lecciones, código, comentarios, README, docs y commits. Solo este documento va en castellano |
 | D8 | Tema | Claro y oscuro desde el primer componente |
@@ -28,6 +28,8 @@ Cerradas el 24-12-2026.
 | D10 | Shader ajeno | Se abre en el mismo editor, con detalles y comentarios en pestañas |
 | D11 | Versiones | De la 0.18.1 se pasa a la 1.0, que es lo que aquí llamamos v2 |
 | D12 | Plantillas | La de Animated de la v1 no vuelve: `iTime` ya sale en casi todas |
+| D13 | Explicar con IA | No vuelve |
+| D14 | Enlaces de la v1 | Se mantienen `/view/…` y `/user/…`, que ya funcionan. `/create`, `/liked`, `/embed/` y las páginas sueltas de los docs no se redirigen |
 
 **Por qué CodeMirror y no Monaco** (el que usa `unity-to-glsl`): las lecciones llevan varios editores en la misma página, pesa bastante menos, va mejor en móvil y permite incrustar marcas y valores entre las líneas, justo lo que pide el debug visual. A cambio hay que buscar o escribir el resaltado de WGSL.
 
@@ -85,7 +87,6 @@ src/
 - [ ] Lista completa de errores (ahora se ve el primero y cuántos más hay)
 - [ ] Valores al pasar el ratón
 - [ ] Probar la exportación en Safari y en Firefox
-- [ ] Explicar líneas con IA: hoy la clave de la API vive en `localStorage`; repensarlo o quitarlo
 
 ### Comunidad
 Solo con lectura:
@@ -93,13 +94,32 @@ Solo con lectura:
 - [ ] Compartir por enlace e iframe (embed nuevo, sobre el motor común)
 - [ ] Uso en móvil
 
-Necesita escribir en Appwrite (hablarlo antes):
-- [ ] Revisar los permisos de lectura y escritura de cada colección
-- [ ] Crear cuentas, recuperar la contraseña y entrar con GitHub o Google
+Con escritura en Appwrite, por fases. Se trabaja directamente sobre el proyecto real, sin uno de pruebas: casi nadie usa la v1 ahora, así que no pasa nada si se rompe algo unos días.
+
+**Fase 0. Permisos.** Hecha el 25-12-2026. Cada cosa solo la cambia su autor, y lo privado solo lo lee él. Las reglas están en `src/data/permissions.ts`, y la v2 usará las mismas al guardar. `npm run permissions` las comprueba y las repone. Desde entonces, en la v1:
+- No funcionan los likes ni las visitas, y quien se registra se queda sin perfil
+- Lo que se publica no lo ven los demás, y pasar algo a privado no lo cierra, hasta repetir el script
+
+**Fase 1. Cuentas**
+- [ ] Registro. Si se corta a medias, al volver se pide el nombre de usuario
+- [ ] Verificar el email, y recuperar y cambiar la contraseña
+- [ ] Entrar con GitHub o Google (la v1 no lo tiene: no bloquea el cambio)
+
+**Fase 2. Guardar shaders**
+- [ ] Botón *Save*: sube el shader a tu cuenta, privado por defecto. El navegador sigue guardando solo, como borrador
+- [ ] Editar los tuyos en su sitio, borrar, remix, tags, y cambiar entre público y privado (también en el archivo del código y en la imagen)
+- [ ] Ver tus shaders privados: hoy solo se listan los públicos
+- [ ] Subir con el shader las imágenes propias que usa, como las importadas de Unity
+- [ ] Al actualizar, subir primero lo nuevo y borrar después lo viejo. La v1 lo hacía al revés, y un fallo perdía el código
+
+**Fase 3. Interacción**
+- [ ] Dar likes, comentar, responder, y borrar lo tuyo
+- [ ] Decidir quién cuenta los likes y las visitas. El navegador no puede: necesitaría permiso para cambiar shaders ajenos. Propuesta: una función pequeña dentro de Appwrite, que también compruebe que quien firma es quien dice ser
+
+**Fase 4. Perfil**
 - [ ] Editar tu perfil, avatar y visibilidad
-- [ ] Guardar, actualizar, borrar, remix y visibilidad de los shaders
-- [ ] Dar likes, contar visitas, comentar y responder
-- [ ] Colecciones y tags
+- [ ] Página de *Liked*. La lista sale de los likes, sin guardarla aparte
+- [ ] Colecciones. En la v1 solo las ve quien las crea
 - [ ] Compartir los snippets propios, que ahora solo están en el navegador
 
 ### Diferencias con la v1 al importar shaders
@@ -187,6 +207,10 @@ Unas 30 clases, de cero a PRO, para compañeros que trabajan con gráficos y cas
 
 1. **Comunidad.** Hecho: explorar, perfiles, comentarios (solo lectura) y previews en vivo. También entrar con las cuentas de la v1. También docs y changelog. Falta: crear cuentas y guardar.
 2. **Unity** y modelos propios. Hecho: importar Shader Graph. Falta: modelos. **Es lo siguiente.**
-3. **Cambio:** v2 sustituye a v1 y se retira `legacy/`.
+3. **Cambio:** v2 sustituye a v1 y se retira `legacy/`. Se publica directamente en `shaderhub.dev` cuando esté todo. Para poder hacerlo:
+   - [ ] Terminar Comunidad (sección 3), con el embed incluido
+   - [ ] El subdominio de Appwrite (sección 1)
+   - [ ] `robots.txt` y `sitemap.xml` con las páginas de la v2
+   - Las dos webs comparten la base de datos, y la v1 no entenderá los shaders guardados con el formato de la v2: que pase poco tiempo entre empezar a guardar y hacer el cambio
 
 Lo que ilusiona va primero, y además es lo que más condiciona el diseño del motor.
