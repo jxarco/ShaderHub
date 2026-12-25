@@ -4,6 +4,7 @@ import { DEFAULT_SAMPLES, SAMPLE_COUNTS, type Samples } from '@/engine/antialias
 /** What someone prefers in this browser, with an account or without it. */
 
 export const RESOLUTIONS = [1, 0.75, 0.5] as const;
+export const SIDES = ['left', 'right'] as const;
 
 export interface Settings {
     antialiasing: Samples;
@@ -11,9 +12,11 @@ export interface Settings {
     resolution: (typeof RESOLUTIONS)[number];
     /** Whether cards run their shader under the mouse. */
     previews: boolean;
+    /** Where the editor shows the result, when it fits next to the code. */
+    previewSide: (typeof SIDES)[number];
 }
 
-export const DEFAULTS: Settings = { antialiasing: DEFAULT_SAMPLES, resolution: 1, previews: true };
+export const DEFAULTS: Settings = { antialiasing: DEFAULT_SAMPLES, resolution: 1, previews: true, previewSide: 'left' };
 
 const KEY = 'shaderhub:settings';
 
@@ -28,7 +31,8 @@ export function parseSettings(text: string | null): Settings {
     return {
         antialiasing: SAMPLE_COUNTS.find((count) => count === saved.antialiasing) ?? DEFAULTS.antialiasing,
         resolution: RESOLUTIONS.find((share) => share === saved.resolution) ?? DEFAULTS.resolution,
-        previews: typeof saved.previews === 'boolean' ? saved.previews : DEFAULTS.previews
+        previews: typeof saved.previews === 'boolean' ? saved.previews : DEFAULTS.previews,
+        previewSide: SIDES.find((side) => side === saved.previewSide) ?? DEFAULTS.previewSide
     };
 }
 

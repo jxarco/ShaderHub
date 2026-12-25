@@ -24,7 +24,7 @@ Cerradas el 24-12-2026.
 | D6 | Publicación | v2 en [shaderhub-next.pages.dev](https://shaderhub-next.pages.dev), un proyecto de Cloudflare Pages aparte que compila `refactor`; `main` sigue sirviendo la v1 hasta el cambio |
 | D7 | Idioma | Todo en inglés: web, lecciones, código, comentarios, README, docs y commits. Solo este documento va en castellano |
 | D8 | Tema | Claro y oscuro desde el primer componente |
-| D9 | Editor | Preview a la izquierda y código a la derecha; más adelante, un ajuste para invertirlo |
+| D9 | Editor | Preview a la izquierda y código a la derecha, con un ajuste para invertirlo |
 | D10 | Shader ajeno | Se abre en el mismo editor, con detalles y comentarios en pestañas |
 
 **Por qué CodeMirror y no Monaco** (el que usa `unity-to-glsl`): las lecciones llevan varios editores en la misma página, pesa bastante menos, va mejor en móvil y permite incrustar marcas y valores entre las líneas, justo lo que pide el debug visual. A cambio hay que buscar o escribir el resaltado de WGSL.
@@ -108,8 +108,8 @@ src/
 - [x] Plantillas de textura, texto, ratón, teclado, sonido, webcam, cubemap y compute. La de Animated de la v1 no vuelve: `iTime` ya sale en casi todas
 - [x] Sitio reservado en New shader, bloqueado: modelos 3D e imágenes propias
 - [x] Pausa, reinicio, pantalla completa y FPS
-- [x] Ajustes en el engranaje de la cabecera, guardados en el navegador: tema, antialiasing, resolución y previews de las tarjetas
-- [ ] Ajuste para poner el código a la izquierda y la preview a la derecha (D9)
+- [x] Ajustes en el engranaje de la cabecera, guardados en el navegador: tema, lado de la preview, antialiasing, resolución y previews de las tarjetas
+- [x] Ajuste para poner el código a la izquierda y la preview a la derecha (D9)
 - [x] Ver un pase concreto
 - [ ] Exportar a GIF, PNG y WebM
 - [ ] Explicar líneas con IA: hoy la clave de la API vive en `localStorage`; repensarlo o quitarlo

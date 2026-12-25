@@ -11,6 +11,7 @@ import { Toggle } from '@/components/ui/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { openCommunityShader, type OpenedShader } from '@/data/community';
 import { loadProject, saveThumbnail } from '@/data/local-projects';
+import { useSettings } from '@/data/settings';
 import { Channels } from '@/editor/channels';
 import { CodeEditor, type CodeEditorHandle } from '@/editor/code-editor';
 import { PassTabs } from '@/editor/pass-tabs';
@@ -102,6 +103,7 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
     const [cursor, setCursor] = useState({ line: 1, column: 1, selected: false });
     const { inspecting, toggle: toggleInspecting, target: inspectTarget, setTarget: setInspectTarget } = useInspecting();
     const wide = useMediaQuery('(min-width: 900px)');
+    const { previewSide } = useSettings();
     /** Narrow screens show the code or its inputs, not both. */
     const [showInputs, setShowInputs] = useState(false);
     const [snippets, setSnippets] = useState(false);
@@ -345,6 +347,17 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
         </section>
     );
 
+    // With their keys they can change sides without starting again
+    const panels = [
+        <ResizablePanel key="preview" id="preview" defaultSize={wide ? '48%' : '45%'} minSize="25%">
+            {preview}
+        </ResizablePanel>,
+        <ResizableHandle key="handle" withHandle />,
+        <ResizablePanel key="code" id="code" minSize="25%">
+            {code}
+        </ResizablePanel>
+    ];
+
     return (
         <div className="flex h-dvh flex-col">
             <title>{`${project.name || 'Untitled shader'} - ShaderHub`}</title>
@@ -378,11 +391,7 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
             </header>
             <main className="min-h-0 flex-1">
                 <ResizablePanelGroup key={wide ? 'wide' : 'narrow'} orientation={wide ? 'horizontal' : 'vertical'}>
-                    <ResizablePanel defaultSize={wide ? '48%' : '45%'} minSize="25%">
-                        {preview}
-                    </ResizablePanel>
-                    <ResizableHandle withHandle />
-                    <ResizablePanel minSize="25%">{code}</ResizablePanel>
+                    {wide && previewSide === 'right' ? panels.reverse() : panels}
                 </ResizablePanelGroup>
             </main>
             <SaveSnippetDialog draft={draft} language={language} onClose={() => setDraft(null)} />

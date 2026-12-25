@@ -9,11 +9,11 @@ describe('settings', () => {
     });
 
     it('reads what it wrote', () => {
-        const chosen = { antialiasing: 0, resolution: 0.5, previews: false } as const;
+        const chosen = { antialiasing: 0, resolution: 0.5, previews: false, previewSide: 'right' } as const;
         expect(settings.parseSettings(JSON.stringify(chosen))).toEqual(chosen);
     });
     it('goes back to the default for anything missing or strange', () => {
-        for (const text of [null, '', 'null', '[]', '{', '{"antialiasing":3,"resolution":"1","previews":1}']) expect(settings.parseSettings(text)).toEqual(settings.DEFAULTS);
+        for (const text of [null, '', 'null', '[]', '{', '{"antialiasing":3,"resolution":"1","previews":1,"previewSide":"up"}']) expect(settings.parseSettings(text)).toEqual(settings.DEFAULTS);
         expect(settings.parseSettings('{"antialiasing":2}')).toEqual({ ...settings.DEFAULTS, antialiasing: 2 });
     });
 });

@@ -18,7 +18,7 @@ export const RELEASES: Release[] = [
             ['Inspecting', 'Click a variable, or select an expression, to see it on the canvas and read its value at any pixel.'],
             ['Lessons', 'The first two, with live code and a challenge that measures how close you are.'],
             ['Engine', 'A new one runs the editor, the lessons and the previews. WGSL and GLSL have the same features and draw the same pixels.'],
-            ['Settings', 'Choose the antialiasing and the resolution of shaders, for devices of any speed. The change shows right away.'],
+            ['Settings', 'Choose the antialiasing and the resolution of shaders, for devices of any speed, and the side of the preview. The change shows right away.'],
             ['Editor', 'A new design. Shaders are saved in the browser as you write, without an account, and removing something can be undone. Mistakes in Common are marked in Common, on their line.'],
             ['Remixing', 'Any shader opens in the same editor. The first change makes a copy of your own, with a link to the original.'],
             ['Community', 'Every card runs its shader while the mouse is on it, and Explore has filters by language and by tag. Old links keep working.'],

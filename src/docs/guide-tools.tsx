@@ -133,6 +133,9 @@ const int STEPS = 32;
                             <Term>Theme.</Term> Light, dark, or the one of your system.
                         </li>
                         <li>
+                            <Term>Side of the preview.</Term> At the left or at the right of the code. Narrow screens always have it on top.
+                        </li>
+                        <li>
                             <Term>Antialiasing.</Term> Smooth edges for the models of Mesh passes: off, 2×, 4× or 8×. WebGPU only has 4×, so in WGSL the other numbers are 4× too. In GLSL, it depends on the device.
                         </li>
                         <li>

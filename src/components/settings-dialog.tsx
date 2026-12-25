@@ -1,12 +1,14 @@
-import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
+import { Monitor, Moon, PanelLeft, PanelRight, Sun } from 'lucide-react';
 import { useState } from 'react';
+import { useMatch } from 'react-router';
+import { Choice } from '@/components/choice';
 import { SettingsIcon } from '@/components/settings-icon';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { changeSettings, DEFAULTS, RESOLUTIONS, useSettings, type Settings } from '@/data/settings';
 import { SAMPLE_COUNTS, webglSamples } from '@/engine/antialiasing';
 import { useTheme } from '@/hooks/use-theme';
+import { cn } from '@/lib/utils';
 
 const THEMES = [
     { value: 'light', label: 'Light', Icon: Sun },
@@ -20,6 +22,8 @@ const THEMES = [
  */
 export function SettingsDialog() {
     const [open, setOpen] = useState(false);
+    const { previewSide } = useSettings();
+    const inEditor = useMatch('/shader/:id') !== null;
     return (
         <Dialog open={open} onOpenChange={setOpen} modal={false}>
             <DialogTrigger asChild>
@@ -29,7 +33,10 @@ export function SettingsDialog() {
             </DialogTrigger>
             <DialogContent
                 showCloseButton={false}
-                className="top-auto bottom-4 max-h-[calc(100dvh-5rem)] translate-y-0 overflow-y-auto shadow-xl sm:top-14 sm:right-4 sm:bottom-auto sm:left-auto sm:max-w-md sm:translate-x-0"
+                className={cn(
+                    'top-auto bottom-4 max-h-[calc(100dvh-5rem)] translate-y-0 overflow-y-auto shadow-xl sm:top-14 sm:right-4 sm:bottom-auto sm:left-auto sm:max-w-md sm:translate-x-0',
+                    inEditor && previewSide === 'right' && 'min-[56.25rem]:right-auto min-[56.25rem]:left-4'
+                )}
             >
                 <DialogHeader>
                     <DialogTitle>Settings</DialogTitle>
@@ -51,6 +58,16 @@ function Choices() {
     return (
         <div className="grid gap-6 pt-1">
             <Choice title="Theme" value={theme} options={THEMES} onChange={setTheme} />
+            <Choice
+                title="Side of the preview"
+                text="In the editor, next to the code. Narrow screens have it on top."
+                value={settings.previewSide}
+                options={[
+                    { value: 'left', label: 'Left', Icon: PanelLeft },
+                    { value: 'right', label: 'Right', Icon: PanelRight }
+                ]}
+                onChange={(previewSide) => changeSettings({ previewSide })}
+            />
             <Choice
                 title="Antialiasing"
                 text="Smooth edges for the models of Mesh passes. More is smoother, and more work."
@@ -87,46 +104,6 @@ function Choices() {
             >
                 Back to the defaults
             </Button>
-        </div>
-    );
-}
-
-interface ChoiceProps<T> {
-    title: string;
-    text?: string;
-    note?: string;
-    value: T;
-    options: readonly { value: T; label: string; Icon?: LucideIcon; disabled?: boolean }[];
-    onChange: (value: T) => void;
-}
-
-/** One setting, with all its options in sight. */
-function Choice<T extends string | number | boolean>({ title, text, note, value, options, onChange }: ChoiceProps<T>) {
-    return (
-        <div className="grid gap-2.5">
-            <div>
-                <h3 className="font-medium">{title}</h3>
-                {text && <p className="mt-0.5 text-muted-foreground">{text}</p>}
-            </div>
-            <ToggleGroup
-                type="single"
-                variant="outline"
-                spacing={0}
-                aria-label={title}
-                value={String(value)}
-                onValueChange={(next) => {
-                    const option = options.find((option) => String(option.value) === next);
-                    if (option) onChange(option.value);
-                }}
-            >
-                {options.map((option) => (
-                    <ToggleGroupItem key={String(option.value)} value={String(option.value)} disabled={option.disabled} className="min-w-14 px-3! text-muted-foreground data-[state=on]:bg-accent data-[state=on]:text-foreground">
-                        {option.Icon && <option.Icon />}
-                        {option.label}
-                    </ToggleGroupItem>
-                ))}
-            </ToggleGroup>
-            {note && <p className="text-xs leading-normal text-muted-foreground">{note}</p>}
         </div>
     );
 }
