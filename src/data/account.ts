@@ -1,4 +1,5 @@
-import { DATABASE, ENDPOINT, PROJECT } from './appwrite';
+import { DATABASE } from './appwrite';
+import { getConnection } from './connection';
 import { profilePermissions } from './permissions';
 import { readProfile, type Profile } from './profiles';
 
@@ -53,23 +54,6 @@ function hasHint() {
     } catch {
         return false;
     }
-}
-
-async function connect() {
-    const { Account, Client, ID, Query, TablesDB } = await import('appwrite');
-    const client = new Client().setEndpoint(ENDPOINT).setProject(PROJECT);
-    return { account: new Account(client), tables: new TablesDB(client), ID, Query };
-}
-
-let connection: ReturnType<typeof connect> | null = null;
-
-/** The SDK is only downloaded by who has an account. Its requests carry the session, so they can read what is private. */
-function getConnection() {
-    connection ??= connect().catch((error: unknown) => {
-        connection = null;
-        throw error;
-    });
-    return connection;
 }
 
 const getAccount = async () => (await getConnection()).account;
@@ -220,7 +204,7 @@ const field = (error: unknown, key: 'code' | 'type') => (typeof error === 'objec
 const errorCode = (error: unknown) => field(error, 'code');
 const errorType = (error: unknown) => field(error, 'type');
 
-type Task = 'sign-in' | 'sign-up' | 'handle' | 'send' | 'link' | 'password';
+type Task = 'sign-in' | 'sign-up' | 'handle' | 'send' | 'link' | 'password' | 'save';
 
 /** What went wrong, for whoever was trying. */
 export function accountProblem(error: unknown, task: Task): string {
@@ -233,6 +217,9 @@ export function accountProblem(error: unknown, task: Task): string {
     if (type === 'password_personal_data') return 'The password cannot contain your name or your email.';
     if (code === 429) return 'Too many attempts. Wait a few minutes and try again.';
     if (typeof code === 'number' && code >= 500) return 'The server is not answering. Try again in a moment.';
+    if (task === 'save' && code === 401) return 'Your session is over. Sign out, and sign in again.';
+    if (task === 'save' && code === 404) return 'It is not in your account any more.';
+    if (task === 'save' && code === 400) return 'Something in it is too long to be saved.';
     // Appwrite answers 400 to a password that is too short to be one
     if (task === 'sign-in' && (code === 401 || code === 400)) return 'That email and password do not match any account.';
     if (task === 'password' && code === 401) return 'The current password is not right.';

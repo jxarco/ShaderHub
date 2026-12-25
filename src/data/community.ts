@@ -1,8 +1,8 @@
-import type { Language, Project } from '@/format/project';
+import { parseProject, type Language, type Project } from '@/format/project';
 import { readV1, type V1Asset } from '@/format/v1';
 import { BUCKET, DATABASE, ENDPOINT, PICTURE_PREFIX, pictureName, PROJECT } from './appwrite';
 import { readThreads, type Thread } from './comments';
-import { readProfile } from './profiles';
+import { readProfile, type Profile } from './profiles';
 
 /**
  * The shaders of the community, stored in Appwrite by the first version of ShaderHub.
@@ -23,8 +23,12 @@ export interface CommunityShader {
     likes: number;
     views: number;
     createdAt: string;
-    /** The picture its author saved with it. */
+    /** The address of the picture its author saved with it. Nobody can read the one of a private shader without a session. */
     picture: string | null;
+    pictureId: string | null;
+    isPublic: boolean;
+    /** Whether others can save their own version in their account. */
+    remixable: boolean;
     /** The file with its code. */
     fileId: string;
 }
@@ -77,16 +81,17 @@ const PUBLIC: Query = {
     ]
 };
 
-/** Asks once per visit. A failed attempt can be repeated. */
-function once<T>(load: () => Promise<T>): () => Promise<T> {
+/** Asks once per visit, or until it is told to forget. A failed attempt can be repeated. */
+function once<T>(load: () => Promise<T>) {
     let result: Promise<T> | null = null;
-    return () => {
+    const get = () => {
         result ??= load().catch((error: unknown) => {
             result = null;
             throw error;
         });
         return result;
     };
+    return Object.assign(get, { forget: () => void (result = null) });
 }
 
 const PROFILE_FIELDS: Query = { method: 'select', values: ['user_id', 'user_name', 'display_name', 'description', 'avatar', 'public'] };
@@ -96,33 +101,46 @@ export const listProfiles = once(async () => {
     return rows.map((row) => readProfile(row));
 });
 
+/** Anyone can save something with the name of someone else in it, but only its owner has permission to change it. */
+const isFrom = (row: Row, author: string) => Array.isArray(row.$permissions) && row.$permissions.includes(`update("user:${author}")`);
+
+/** `files` are the pictures it can have. */
+export function readShader(row: Row, files: Map<string, Row>, author: Pick<Profile, 'name' | 'handle' | 'isPublic'> | undefined): CommunityShader {
+    const id = text(row.$id);
+    const authorId = text(row.author_id);
+    const file = files.get(pictureName(id));
+    const pictureId = file && isFrom(file, authorId) ? text(file.$id) : null;
+    // Null means yes in both: the first shaders were saved before there was a choice
+    const isPublic = row.public !== false;
+    return {
+        id,
+        name: text(row.name) || 'Untitled shader',
+        description: text(row.description),
+        author: { id: authorId, name: author?.name || text(row.author_name) || 'Anonymous', handle: author?.isPublic ? author.handle : null },
+        language: row.backend === 'webgl' ? 'glsl' : 'wgsl',
+        tags: Array.isArray(row.tags) ? row.tags.filter((tag) => typeof tag === 'string') : [],
+        likes: count(row.like_count),
+        views: count(row.view_count),
+        createdAt: text(row.$createdAt),
+        picture: pictureId && isPublic ? fileUrl(pictureId) : null,
+        pictureId,
+        isPublic,
+        remixable: row.remixable !== false,
+        fileId: text(row.file_id)
+    };
+}
+
 export const listCommunityShaders = once(async (): Promise<CommunityShader[]> => {
     const [rows, files, profiles] = await Promise.all([
         getAll(documents('shaders'), 'documents', [PUBLIC]),
         getAll(`/storage/buckets/${BUCKET}/files`, 'files', [{ method: 'startsWith', attribute: 'name', values: [PICTURE_PREFIX] }]),
         listProfiles()
     ]);
-    const pictures = new Map(files.map((file) => [text(file.name), text(file.$id)]));
+    // The one of its author wins, whatever others call theirs
+    const authorOf = new Map(rows.map((row) => [pictureName(text(row.$id)), text(row.author_id)]));
+    const pictures = new Map(files.filter((file) => isFrom(file, authorOf.get(text(file.name)) ?? '')).map((file) => [text(file.name), file]));
     const authors = new Map(profiles.map((profile) => [profile.id, profile]));
-    return rows.map((row) => {
-        const id = text(row.$id);
-        const picture = pictures.get(pictureName(id));
-        const authorId = text(row.author_id);
-        const author = authors.get(authorId);
-        return {
-            id,
-            name: text(row.name) || 'Untitled shader',
-            description: text(row.description),
-            author: { id: authorId, name: author?.name || text(row.author_name) || 'Anonymous', handle: author?.isPublic ? author.handle : null },
-            language: row.backend === 'webgl' ? 'glsl' : 'wgsl',
-            tags: Array.isArray(row.tags) ? row.tags.filter((tag) => typeof tag === 'string') : [],
-            likes: count(row.like_count),
-            views: count(row.view_count),
-            createdAt: text(row.$createdAt),
-            picture: picture ? fileUrl(picture) : null,
-            fileId: text(row.file_id)
-        };
-    });
+    return rows.filter((row) => isFrom(row, text(row.author_id))).map((row) => readShader(row, pictures, authors.get(text(row.author_id))));
 });
 
 /** What people say about a shader. Asked again every time, because it is a conversation. */
@@ -147,6 +165,14 @@ export const listAssets = once(async (): Promise<V1Asset[]> => {
 export interface OpenedShader {
     shader: CommunityShader;
     project: Project;
+    /** Whoever opened it is its author, so it is changed in place. */
+    own?: boolean;
+}
+
+/** The file of a shader, from any version. What its row says wins. */
+export function readSaved(file: unknown, shader: CommunityShader, assets: V1Asset[]): Project | null {
+    const current = parseProject(typeof file === 'object' && file !== null ? { ...file, id: shader.id, name: shader.name } : null);
+    return current ?? readV1(file, shader, assets);
 }
 
 /** Null when there is no public shader with this id. */
@@ -155,6 +181,6 @@ export async function openCommunityShader(id: string): Promise<OpenedShader | nu
     if (!shader) return null;
     const [response, assets] = await Promise.all([fetch(fileDataUrl(shader.fileId)), listAssets()]);
     if (!response.ok) throw new Error(`Appwrite answered ${response.status}`);
-    const project = readV1(await response.json(), shader, assets);
+    const project = readSaved(await response.json(), shader, assets);
     return project && { shader, project };
 }

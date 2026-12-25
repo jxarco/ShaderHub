@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { AccountForm, EmailField, Field, HandleField, PasswordField } from '@/components/account-form';
+import { EmailField, HandleField, PasswordField } from '@/components/account-fields';
+import { Field, Form } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { AccountError, accountProblem, sendRecovery, signIn, signUp } from '@/data/account';
@@ -45,7 +46,7 @@ function Views({ onDone }: { onDone: () => void }) {
             </DialogHeader>
             {view === 'sign-in' && (
                 <>
-                    <AccountForm
+                    <Form
                         key={view}
                         submit="Sign in"
                         working="Signing in"
@@ -59,7 +60,7 @@ function Views({ onDone }: { onDone: () => void }) {
                     >
                         <EmailField defaultValue={email} autoFocus />
                         <PasswordField label="Password" name="password" />
-                    </AccountForm>
+                    </Form>
                     <Others>
                         {go('Create an account', 'sign-up')}
                         {go('Forgot your password?', 'recover')}
@@ -68,7 +69,7 @@ function Views({ onDone }: { onDone: () => void }) {
             )}
             {view === 'sign-up' && (
                 <>
-                    <AccountForm
+                    <Form
                         key={view}
                         submit="Create account"
                         working="Creating your account"
@@ -87,13 +88,13 @@ function Views({ onDone }: { onDone: () => void }) {
                         <Field label="Name (optional)" name="name" autoComplete="name" maxLength={64} />
                         <EmailField defaultValue={email} />
                         <PasswordField label="Password" name="password" isNew />
-                    </AccountForm>
+                    </Form>
                     <Others>{go('I already have an account', 'sign-in')}</Others>
                 </>
             )}
             {view === 'recover' && (
                 <>
-                    <AccountForm
+                    <Form
                         key={view}
                         submit="Send the link"
                         working="Sending it"
@@ -105,7 +106,7 @@ function Views({ onDone }: { onDone: () => void }) {
                         }}
                     >
                         <EmailField defaultValue={email} autoFocus />
-                    </AccountForm>
+                    </Form>
                     <Others>{go('Back to sign in', 'sign-in')}</Others>
                 </>
             )}

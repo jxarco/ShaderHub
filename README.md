@@ -17,13 +17,13 @@ A workshop for seeing how a shader works: write it, take it apart, put it on a 3
 - **Explore** the shaders of the first version, with search, filters and sorting. The 51 public ones run here.
 - **Profiles** with the public shaders of each author, at the same address as in the first version (`/user/:name`).
 - **Comments** and replies of the first version, next to the details of each shader.
-- **Accounts**, the same ones as in the first version: sign up, confirm your email, and change or recover your password. For now they only have a profile.
+- **Accounts**, the same ones as in the first version: sign up, confirm your email, and change or recover your password.
 - **Docs** at `/docs`, with every sample in both languages and an index that follows what you read, and a changelog at `/docs/changelog`.
 - **Live previews:** cards run their shader while the mouse rests on them, or when the keyboard reaches them. One at a time, and never when the system asks for less motion.
 - **Inspecting:** see any variable or expression on the canvas, and read its real value at any pixel.
 - **Lessons** that read like a graphics book, at `/learn`: theory with its formulas, figures to drag, live code that shows the value of each line at a pixel, and exercises that check themselves. The first one has this format, and the second one still has the old one.
 - **Errors** marked on the exact line, including the ones that come from Common.
-- Your shaders are saved in the browser, and not in your account yet: opening someone else’s shader and changing it makes a copy of your own.
+- **Saving:** what you write is kept in the browser, and *Save* puts it in your account, private or public. Images of your own never leave the browser. Opening someone else’s shader and changing it makes a copy of your own.
 
 ## Development
 

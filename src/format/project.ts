@@ -129,6 +129,8 @@ export interface Project {
     wide?: true;
     /** The shader this one is a copy of. */
     origin?: Origin;
+    /** The file of the saved version in the account of its author. What is in this browser has changes that are not there. */
+    base?: string;
 }
 
 export interface Origin {
@@ -280,6 +282,7 @@ export function parseProject(value: unknown): Project | null {
         passes,
         updatedAt: typeof value.updatedAt === 'number' ? value.updatedAt : 0,
         ...(value.wide === true && { wide: true }),
+        ...(typeof value.base === 'string' && { base: value.base }),
         ...(copied && { origin: { id: origin.id as string, name: origin.name as string, author: origin.author as string } })
     };
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { AccountForm, PasswordField } from '@/components/account-form';
+import { PasswordField } from '@/components/account-fields';
+import { Form } from '@/components/form';
 import { SignInDialog } from '@/components/sign-in-dialog';
 import { Button } from '@/components/ui/button';
 import { accountProblem, resetPassword } from '@/data/account';
@@ -33,7 +34,7 @@ export function ResetPasswordPage() {
             ) : (
                 <>
                     <h1 className="mb-6 text-xl font-semibold">Choose a new password</h1>
-                    <AccountForm
+                    <Form
                         submit="Change password"
                         working="Changing it"
                         explain={(error) => accountProblem(error, 'link')}
@@ -43,7 +44,7 @@ export function ResetPasswordPage() {
                         }}
                     >
                         <PasswordField label="New password" name="password" isNew />
-                    </AccountForm>
+                    </Form>
                 </>
             )}
         </main>

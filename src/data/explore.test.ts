@@ -13,6 +13,9 @@ const shader = (id: string, changes: Partial<CommunityShader> = {}): CommunitySh
     views: 0,
     createdAt: '2026-01-01',
     picture: null,
+    pictureId: null,
+    isPublic: true,
+    remixable: true,
     fileId: id,
     ...changes
 });

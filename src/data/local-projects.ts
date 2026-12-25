@@ -29,6 +29,29 @@ export function deleteProject(id: string) {
     localStorage.removeItem(THUMBNAIL_PREFIX + id);
 }
 
+/** The images that a saved shader of this browser reads. They are not in the account, so they have to stay here. */
+const IMAGES_PREFIX = 'shaderhub:images:';
+
+const LOCAL_IMAGE = /^local:/;
+export const localImages = ({ passes }: Project) => [...new Set(passes.flatMap(({ channels }) => channels.flatMap((channel) => (channel?.kind === 'texture' && LOCAL_IMAGE.test(channel.asset) ? [channel.asset] : []))))];
+
+export function keepImages(shaderId: string, assets: string[]) {
+    try {
+        if (assets.length) localStorage.setItem(IMAGES_PREFIX + shaderId, assets.join(' '));
+        else localStorage.removeItem(IMAGES_PREFIX + shaderId);
+    } catch {
+        // Then they are as safe as any other data of this browser
+    }
+}
+
+/** Every image that something of this browser needs. */
+export function usedImages(): Set<string> {
+    const kept = Object.keys(localStorage)
+        .filter((key) => key.startsWith(IMAGES_PREFIX))
+        .flatMap((key) => localStorage.getItem(key)!.split(' '));
+    return new Set([...kept, ...listProjects().flatMap(localImages)]);
+}
+
 export function saveThumbnail(id: string, dataUrl: string) {
     try {
         localStorage.setItem(THUMBNAIL_PREFIX + id, dataUrl);

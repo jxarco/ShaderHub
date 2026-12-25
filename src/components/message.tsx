@@ -1,13 +1,15 @@
+import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 
 interface Props {
     title: string;
     text?: string;
     action?: { label: string; onClick: () => void };
+    children?: ReactNode;
 }
 
 /** In place of a list with nothing to show. */
-export function Message({ title, text, action }: Props) {
+export function Message({ title, text, action, children }: Props) {
     return (
         <div className="grid justify-items-center gap-4 py-20 text-center">
             <div>
@@ -19,6 +21,7 @@ export function Message({ title, text, action }: Props) {
                     {action.label}
                 </Button>
             )}
+            {children}
         </div>
     );
 }

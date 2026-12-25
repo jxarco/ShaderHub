@@ -1,7 +1,8 @@
 import { BadgeCheck, CircleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { AccountForm, PasswordField } from '@/components/account-form';
+import { PasswordField } from '@/components/account-fields';
+import { Form } from '@/components/form';
 import { SignInDialog } from '@/components/sign-in-dialog';
 import { Button } from '@/components/ui/button';
 import { accountProblem, changePassword, sendVerification, type User } from '@/data/account';
@@ -81,7 +82,7 @@ function Password() {
     return (
         <section className="grid gap-4">
             <h2 className="text-lg font-semibold">Password</h2>
-            <AccountForm
+            <Form
                 submit="Change password"
                 working="Changing it"
                 explain={(error) => accountProblem(error, 'password')}
@@ -93,7 +94,7 @@ function Password() {
             >
                 <PasswordField label="Current password" name="current" />
                 <PasswordField label="New password" name="next" isNew />
-            </AccountForm>
+            </Form>
         </section>
     );
 }

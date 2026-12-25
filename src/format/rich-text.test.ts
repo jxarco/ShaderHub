@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { plainText, readRichText } from './rich-text';
+import { editableText, plainText, readRichText, writeRichText } from './rich-text';
 
 describe('readRichText', () => {
     it('reads links, marks and line breaks', () => {
@@ -34,5 +34,21 @@ describe('readRichText', () => {
 
     it('has nothing in an empty text', () => {
         expect(readRichText('<br>')).toEqual([]);
+    });
+});
+
+describe('writeRichText', () => {
+    it('saves links and marks, and reads them back', () => {
+        const written = 'Based on [this paper](https://example.com/a?b=1&c=2) and https://example.com/x.\n**Bold** and *italic*, by @ana_cg';
+        const source = writeRichText(written);
+        expect(source).toBe('Based on <a href="https://example.com/a?b=1&amp;c=2">this paper</a> and <a href="https://example.com/x">https://example.com/x</a>.<br><b>Bold</b> and <i>italic</i>, by @ana_cg');
+        expect(editableText(source)).toBe(written);
+    });
+
+    it('does not let anyone write tags', () => {
+        const text = '<b>a</b> & <a href="https://example.com">b</a>';
+        expect(plainText(writeRichText(text))).toBe(text);
+        expect(writeRichText(text)).not.toMatch(/<b>/);
+        expect(readRichText(writeRichText('[x](javascript:alert(1))'))).toEqual([{ kind: 'text', text: '[x](javascript:alert(1))' }]);
     });
 });

@@ -1,5 +1,8 @@
+import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
+import { LocalShaders } from '@/components/local-shaders';
 import { LoadFailed, Message } from '@/components/message';
+import { OwnShaders } from '@/components/own-shaders';
 import { LoadingGrid, ShaderGrid } from '@/components/shader-grid';
 import { SortSelect } from '@/components/sort-select';
 import { UserAvatar } from '@/components/user-avatar';
@@ -21,6 +24,7 @@ export function ProfilePage() {
     const [params, setParams] = useSearchParams();
     const { data, failed, retry } = useRequest(load);
     const { status, user } = useSession();
+    const [deleted, setDeleted] = useState(0);
 
     // Whether a private profile can be seen depends on who is looking
     if (!data || status === 'checking') {
@@ -39,16 +43,29 @@ export function ProfilePage() {
 
     const shaders = data.shaders.filter(({ author }) => author.id === profile.id);
     const sort = readSort(params);
+    const heading = (count: number) => (
+        <div className="mb-5 flex min-h-8 items-center justify-between gap-4">
+            <h2 className="text-xl font-semibold tracking-tight">Shaders</h2>
+            {count > 1 && <SortSelect value={sort} onChange={(sort) => setParams(sort === 'newest' ? {} : { sort }, { preventScrollReset: true })} />}
+        </div>
+    );
     return (
         <main className={MAIN}>
             <title>{`${profile.name} - ShaderHub`}</title>
-            <Header profile={profile} totals={profileTotals(shaders)} />
+            <Header profile={profile} totals={profileTotals(shaders)} own={own !== null} />
+            {/* Deleting a shader also deletes its unsaved changes, so they are read again */}
+            {own && <LocalShaders key={deleted} title="Not saved yet" className="mb-12" />}
             <section>
-                <div className="mb-5 flex min-h-8 items-center justify-between gap-4">
-                    <h2 className="text-xl font-semibold tracking-tight">Shaders</h2>
-                    {shaders.length > 1 && <SortSelect value={sort} onChange={(sort) => setParams(sort === 'newest' ? {} : { sort }, { preventScrollReset: true })} />}
-                </div>
-                {shaders.length ? <ShaderGrid shaders={sortShaders(shaders, sort)} /> : <Message title="No public shaders yet" />}
+                {own ? (
+                    <OwnShaders user={user!} sort={sort} onDeleted={() => setDeleted(deleted + 1)}>
+                        {heading}
+                    </OwnShaders>
+                ) : (
+                    <>
+                        {heading(shaders.length)}
+                        {shaders.length ? <ShaderGrid shaders={sortShaders(shaders, sort)} /> : <Message title="No public shaders yet" />}
+                    </>
+                )}
             </section>
         </main>
     );
@@ -56,7 +73,7 @@ export function ProfilePage() {
 
 const MAIN = 'mx-auto w-full max-w-7xl px-4 pt-10 pb-16 lg:px-10';
 
-function Header({ profile: { handle, name, bio, avatar, isPublic }, totals }: { profile: Profile; totals: ReturnType<typeof profileTotals> }) {
+function Header({ profile: { handle, name, bio, avatar, isPublic }, totals, own }: { profile: Profile; totals: ReturnType<typeof profileTotals>; own: boolean }) {
     return (
         <header className="mb-11 flex flex-wrap items-center gap-x-6 gap-y-5">
             <UserAvatar name={name} picture={avatar} className="size-20 sm:size-24" textClassName="text-2xl font-semibold text-foreground" />
@@ -69,7 +86,7 @@ function Header({ profile: { handle, name, bio, avatar, isPublic }, totals }: { 
             <dl className="flex gap-7">
                 {Object.entries(totals).map(([label, total]) => (
                     <div key={label} className="flex flex-col-reverse">
-                        <dt className="text-sm text-muted-foreground capitalize">{label}</dt>
+                        <dt className="text-sm text-muted-foreground first-letter:uppercase">{own && label === 'shaders' ? 'public shaders' : label}</dt>
                         <dd className="text-xl font-semibold tabular-nums">{total.toLocaleString('en')}</dd>
                     </div>
                 ))}

@@ -1,6 +1,6 @@
-import { BookmarkPlus, Check, CircleAlert, Eye, Library } from 'lucide-react';
+import { BookmarkPlus, Check, CircleAlert, Eye, Library, Lock } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { AccountMenu } from '@/components/account-menu';
 import { SettingsDialog } from '@/components/settings-dialog';
@@ -9,12 +9,15 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/componen
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Toggle } from '@/components/ui/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { openCommunityShader, type OpenedShader } from '@/data/community';
+import type { User } from '@/data/account';
+import { openCommunityShader, type CommunityShader, type OpenedShader } from '@/data/community';
 import { loadProject, saveThumbnail } from '@/data/local-projects';
+import { findOwnShader, openOwnShader } from '@/data/own-shaders';
 import { useSettings } from '@/data/settings';
 import { Channels } from '@/editor/channels';
 import { CodeEditor, type CodeEditorHandle } from '@/editor/code-editor';
 import { PassTabs } from '@/editor/pass-tabs';
+import { SaveControls } from '@/editor/save-controls';
 import { ShaderDetails } from '@/editor/shader-details';
 import { Preview } from '@/editor/preview';
 import { Uniforms } from '@/editor/uniforms';
@@ -26,6 +29,7 @@ import { addPass, DEFAULT_VOLUME_SIZE, isDrawable, MODELS, nextPassName, outputP
 import { createPass } from '@/format/templates';
 import { useLocalProject } from '@/hooks/use-local-project';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { useSession } from '@/hooks/use-session';
 import { cn } from '@/lib/utils';
 import { collect, insertion, readDefinitions } from '@/snippets/definitions';
 import { definitionsOf, fullLibrary, snippetFrom, type LocalSnippet } from '@/snippets/local-snippets';
@@ -33,28 +37,59 @@ import { SaveSnippetDialog } from '@/snippets/save-snippet-dialog';
 import { SnippetPanel } from '@/snippets/snippet-panel';
 
 const THUMBNAIL_DELAY = 1500;
+
+function takePicture(engine: Engine): HTMLCanvasElement {
+    const canvas = document.createElement('canvas');
+    canvas.width = 480;
+    canvas.height = 270;
+    engine.capture(canvas);
+    return canvas;
+}
 const INSPECT_SHORTCUT = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘I' : 'Ctrl+I';
 
 export function EditorPage() {
     const { id = '' } = useParams();
-    const project = useMemo(() => loadProject(id), [id]);
-    return project ? <Editor key={id} initial={project} /> : <CommunityEditor key={id} id={id} />;
+    const [attempt, setAttempt] = useState(0);
+    return <OpenedEditor key={`${id} ${attempt}`} id={id} onAgain={() => setAttempt(attempt + 1)} />;
 }
 
-/** A shader that is not in this browser: it can still be one from the community. */
-function CommunityEditor({ id }: { id: string }) {
+function OpenedEditor({ id, onAgain }: { id: string; onAgain: () => void }) {
+    const [project] = useState(() => loadProject(id));
+    return project ? <Editor initial={project} onAgain={onAgain} /> : <AccountEditor id={id} onAgain={onAgain} />;
+}
+
+/** The shaders of whoever is signed in are changed in place, and the ones of the rest of the community are copied. */
+async function openShader(id: string, user: User | null): Promise<OpenedShader | null> {
+    if (!user) return openCommunityShader(id);
+    // Without an answer about the account, it can still be a public one
+    const [own, shared] = await Promise.allSettled([openOwnShader(user, id), openCommunityShader(id)]);
+    if (own.status === 'fulfilled' && own.value) return own.value;
+    if (shared.status === 'fulfilled' && (shared.value || own.status === 'fulfilled')) return shared.value;
+    throw shared.status === 'rejected' ? shared.reason : (own as PromiseRejectedResult).reason;
+}
+
+/** A shader that is not in this browser: it can still be in an account. */
+function AccountEditor({ id, onAgain }: { id: string; onAgain: () => void }) {
+    const { status, user } = useSession();
+    const found = useRef(false);
     const [opened, setOpened] = useState<OpenedShader | 'loading' | 'failed' | null>('loading');
     const [attempt, setAttempt] = useState(0);
     useEffect(() => {
+        // Signing in while it is open does not start it again
+        if (status === 'checking' || found.current) return;
         let stale = false;
-        openCommunityShader(id).then(
-            (result) => !stale && setOpened(result),
+        openShader(id, user).then(
+            (result) => {
+                if (stale) return;
+                found.current = result !== null;
+                setOpened(result);
+            },
             () => !stale && setOpened('failed')
         );
         return () => {
             stale = true;
         };
-    }, [id, attempt]);
+    }, [id, attempt, status, user]);
 
     if (opened === 'loading') {
         return (
@@ -64,7 +99,7 @@ function CommunityEditor({ id }: { id: string }) {
             </main>
         );
     }
-    if (opened && opened !== 'failed') return <Editor initial={opened.project} opened={opened} />;
+    if (opened && opened !== 'failed') return <Editor initial={opened.project} opened={opened} onAgain={onAgain} />;
     return (
         <main className="grid min-h-dvh place-content-center justify-items-center gap-4 p-6 text-center">
             <title>{opened ? 'Could not open the shader - ShaderHub' : 'Shader not found - ShaderHub'}</title>
@@ -93,9 +128,30 @@ function CommunityEditor({ id }: { id: string }) {
     );
 }
 
-function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }) {
-    const origin = useMemo<Origin | undefined>(() => opened && { id: initial.id, name: opened.shader.name, author: opened.shader.author.name }, [initial, opened]);
-    const { project, update, saved, own } = useLocalProject(initial, origin);
+interface EditorProps {
+    initial: Project;
+    /** Nothing when it comes from this browser. */
+    opened?: OpenedShader;
+    /** Opens it again from the start. */
+    onAgain: () => void;
+}
+
+function Editor({ initial, opened, onAgain }: EditorProps) {
+    const inAccount = opened?.own ?? false;
+    const origin = useMemo<Origin | undefined>(() => (opened && !opened.own ? { id: initial.id, name: opened.shader.name, author: opened.shader.author.name } : undefined), [initial, opened]);
+    const { project, update, settle, rename, drop, saved, own, changed } = useLocalProject(initial, { origin, inAccount });
+    const { user } = useSession();
+    const navigate = useNavigate();
+    /** Saving can end after leaving, when the address is already the one of another page. */
+    const open = useRef(true);
+    useEffect(() => {
+        open.current = true;
+        return () => {
+            open.current = false;
+        };
+    }, []);
+    /** What the account of its author has. */
+    const [shader, setShader] = useState<CommunityShader | null>(opened?.own ? opened.shader : null);
     const [selectedId, setSelectedId] = useState(() => (project.passes.find(isDrawable) ?? project.passes[0]).id);
     const [viewPass, setViewPass] = useState(false);
     const [diagnostics, setDiagnostics] = useState<Diagnostic[]>([]);
@@ -115,23 +171,31 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
 
     // The copy gets its own address. The router would start the editor again, and lose the cursor and the undo history
     useEffect(() => {
-        if (!opened || !own) return;
+        if (!opened || inAccount || !own || project.base) return;
         history.replaceState(history.state, '', `/shader/${project.id}`);
         toast('This is now your own copy', { description: `It is saved in this browser. The one by ${opened.shader.author.name} stays as it was.` });
-    }, [opened, own, project.id]);
+    }, [opened, inAccount, own, project.id, project.base]);
+
+    // A draft of a shader that is in the account
+    const missing = project.base && !shader ? project.id : null;
+    useEffect(() => {
+        if (!user || !missing) return;
+        let stale = false;
+        findOwnShader(user, missing).then(
+            (found) => !stale && setShader(found),
+            () => {}
+        );
+        return () => {
+            stale = true;
+        };
+    }, [user, missing]);
 
     useEffect(() => {
         // Keep the last good picture while the code has errors
-        if (!own || !engine || diagnostics.length) return;
-        const timer = setTimeout(() => {
-            const canvas = document.createElement('canvas');
-            canvas.width = 480;
-            canvas.height = 270;
-            engine.capture(canvas);
-            saveThumbnail(project.id, canvas.toDataURL('image/jpeg', 0.8));
-        }, THUMBNAIL_DELAY);
+        if (!own || !changed || !engine || diagnostics.length) return;
+        const timer = setTimeout(() => saveThumbnail(project.id, takePicture(engine).toDataURL('image/jpeg', 0.8)), THUMBNAIL_DELAY);
         return () => clearTimeout(timer);
-    }, [own, engine, project, diagnostics]);
+    }, [own, changed, engine, project, diagnostics]);
 
     const changeCode = useCallback((passId: string, code: string) => update((current) => updatePass(current, passId, { code })), [update]);
 
@@ -392,17 +456,46 @@ function Editor({ initial, opened }: { initial: Project; opened?: OpenedShader }
                         className="field-sizing-content max-w-full min-w-24 rounded-md px-1.5 py-1 text-sm font-semibold outline-none hover:bg-secondary focus-visible:bg-secondary focus-visible:ring-2 focus-visible:ring-ring/50"
                     />
                 </h1>
-                <span className="rounded-md border px-1.5 py-0.5 font-mono text-xs text-muted-foreground uppercase">{project.language}</span>
+                <span className={cn('rounded-md border px-1.5 py-0.5 font-mono text-xs text-muted-foreground uppercase', own && 'max-sm:hidden')}>{project.language}</span>
                 {opened && !own && <ShaderDetails shader={opened.shader} />}
+                {own && shader && <ShaderDetails shader={shader} own />}
+                {own && shader && !shader.isPublic && <Lock role="img" aria-label="Private" className="size-3.5 shrink-0 text-muted-foreground" />}
                 {project.origin && (
                     <Link to={`/shader/${project.origin.id}`} className="hidden min-w-0 truncate text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground md:inline">
                         Copy of {project.origin.name} by {project.origin.author}
                     </Link>
                 )}
                 <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
-                    {!own ? 'Edit it to make your own copy' : saved ? 'Saved on this device' : 'Could not be saved in this browser'}
+                    {!own ? 'Edit it to make your own copy' : !saved ? 'Could not be saved in this browser' : !project.base ? 'Only on this device' : changed && 'Unsaved changes'}
                 </span>
                 <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+                    {own && (
+                        <SaveControls
+                            project={project}
+                            changed={changed}
+                            shader={shader}
+                            takePicture={async () => (engine && !diagnostics.length ? new Promise<Blob | null>((resolve) => takePicture(engine).toBlob(resolve, 'image/png')) : null)}
+                            onSaved={(sent, shader) => {
+                                settle(sent, { id: shader.id, base: shader.fileId, name: shader.name });
+                                setShader(shader);
+                                if (open.current) history.replaceState(history.state, '', `/shader/${shader.id}`);
+                            }}
+                            onDetails={(shader) => {
+                                rename(shader.name);
+                                setShader(shader);
+                            }}
+                            onDiscard={() => {
+                                drop();
+                                // The address can be a newer one than what the router knows
+                                void navigate(`/shader/${project.id}`, { replace: true });
+                                onAgain();
+                            }}
+                            onDeleted={() => {
+                                drop();
+                                void navigate('/', { replace: true });
+                            }}
+                        />
+                    )}
                     <SettingsDialog />
                     <AccountMenu />
                 </div>

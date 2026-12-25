@@ -48,4 +48,35 @@ export function readRichText(source: string): Span[] {
     return spans;
 }
 
+/** What someone writes: links as [text](address) or alone, **bold** and *italic*. */
+const MARKDOWN = /\[([^\]\n]+)\]\((https?:\/\/[^\s)"]+)\)|(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)])|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*/g;
+
+const encode = (text: string) => text.replace(/[&<>"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[character]!);
+
+/** From what someone writes to what is saved, which the first version also reads. */
+export function writeRichText(markdown: string): string {
+    const link = (label: string, href: string) => `<a href="${encode(href)}">${encode(label)}</a>`;
+    let source = '';
+    let from = 0;
+    for (const match of markdown.trim().matchAll(MARKDOWN)) {
+        const [whole, label, href, address, bold, italic] = match;
+        source += encode(markdown.trim().slice(from, match.index));
+        source += href ? link(label, href) : address ? link(address, address) : bold ? `<b>${encode(bold)}</b>` : `<i>${encode(italic)}</i>`;
+        from = match.index + whole.length;
+    }
+    return (source + encode(markdown.trim().slice(from))).replace(/\r?\n/g, '<br>');
+}
+
+/** The way back, to change it. */
+export const editableText = (source: string) =>
+    readRichText(source)
+        .map((span) => {
+            if (span.kind === 'link') return span.text === span.href ? span.href : `[${span.text}](${span.href})`;
+            // Spaces at the ends do not count as part of the mark
+            const [, before, inside, after] = /^(\s*)([^]*?)(\s*)$/.exec(span.text)!;
+            const mark = span.bold ? '**' : span.italic ? '*' : '';
+            return inside ? before + mark + inside + mark + after : span.text;
+        })
+        .join('');
+
 export const plainText = (source: string) => readRichText(source).map(({ text }) => text).join('');

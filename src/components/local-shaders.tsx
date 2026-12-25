@@ -12,8 +12,8 @@ import { useLivePreview } from '@/hooks/use-live-preview';
 /** How many to show before asking for all of them. */
 const FIRST = 4;
 
-/** The shaders saved in this browser. Nothing at all when there are none. */
-export function LocalShaders({ className }: { className?: string }) {
+/** What is only in this browser: shaders that are in no account, and changes that were not saved in it. Nothing at all when there are none. */
+export function LocalShaders({ title = 'On this device', className }: { title?: string; className?: string }) {
     const [projects, setProjects] = useState(listProjects);
     const [all, setAll] = useState(false);
     // The editor saves its last changes as it closes, just after this first renders
@@ -23,7 +23,7 @@ export function LocalShaders({ className }: { className?: string }) {
         const thumbnail = loadThumbnail(project.id);
         deleteProject(project.id);
         setProjects(listProjects());
-        toast(`${project.name || 'Untitled shader'} deleted`, {
+        toast(project.base ? `Changes in ${project.name} discarded` : `${project.name || 'Untitled shader'} deleted`, {
             action: {
                 label: 'Undo',
                 onClick: () => {
@@ -39,7 +39,7 @@ export function LocalShaders({ className }: { className?: string }) {
     return (
         <section className={className}>
             <div className="mb-5 flex items-baseline justify-between gap-4">
-                <h2 className="text-xl font-semibold tracking-tight">On this device</h2>
+                <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
                 {projects.length > FIRST && (
                     <button type="button" aria-expanded={all} className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground" onClick={() => setAll(!all)}>
                         {all ? 'Show fewer' : `Show all ${projects.length}`}
@@ -67,10 +67,10 @@ function ProjectCard({ project, onDelete }: { project: Project; onDelete: () => 
             <div className="flex items-center gap-2">
                 <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{name}</p>
-                    <p className="text-sm text-muted-foreground">{new Date(project.updatedAt).toLocaleDateString('en', { dateStyle: 'medium' })}</p>
+                    <p className="text-sm text-muted-foreground">{project.base ? 'Unsaved changes' : new Date(project.updatedAt).toLocaleDateString('en', { dateStyle: 'medium' })}</p>
                 </div>
                 <span className="rounded-md border px-1.5 py-0.5 font-mono text-xs text-muted-foreground uppercase">{project.language}</span>
-                <Button variant="ghost" size="icon" aria-label={`Delete ${name}`} onClick={onDelete}>
+                <Button variant="ghost" size="icon" aria-label={project.base ? `Discard the changes in ${name}` : `Delete ${name}`} onClick={onDelete}>
                     <Trash2 />
                 </Button>
             </div>

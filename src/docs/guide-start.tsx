@@ -63,7 +63,7 @@ export const START: Section = {
                             <Term>Restart, pause, export and full screen</Term> are right below the canvas, next to the time and the frames per second.
                         </li>
                     </List>
-                    <Note>Your shaders are saved in this browser as you write, without an account. Clearing the data of the site deletes them.</Note>
+                    <Note>Your shaders are saved in this browser as you write, without an account. Clearing the data of the site deletes them, unless you save them in your account.</Note>
                 </>
             )
         },

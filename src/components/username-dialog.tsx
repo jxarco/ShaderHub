@@ -1,5 +1,6 @@
 import { toast } from 'sonner';
-import { AccountForm, HandleField } from '@/components/account-form';
+import { HandleField } from '@/components/account-fields';
+import { Form } from '@/components/form';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { AccountError, accountProblem, chooseHandle } from '@/data/account';
 import { handleProblem } from '@/data/profiles';
@@ -13,7 +14,7 @@ export function UsernameDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                     <DialogTitle>Choose your username</DialogTitle>
                     <DialogDescription>It is the last step to finish your account.</DialogDescription>
                 </DialogHeader>
-                <AccountForm
+                <Form
                     submit="Finish"
                     working="Saving it"
                     explain={(error) => accountProblem(error, 'handle')}
@@ -26,7 +27,7 @@ export function UsernameDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                     }}
                 >
                     <HandleField />
-                </AccountForm>
+                </Form>
             </DialogContent>
         </Dialog>
     );

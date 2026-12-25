@@ -10,10 +10,11 @@ import { countComments } from '@/data/comments';
 import { listComments, type CommunityShader } from '@/data/community';
 import { plainText } from '@/format/rich-text';
 import { useRequest } from '@/hooks/use-request';
+import { cn } from '@/lib/utils';
 import { Comments } from './comments';
 
 /** Who made a shader, what they say about it, and what others answer. */
-export function ShaderDetails({ shader }: { shader: CommunityShader }) {
+export function ShaderDetails({ shader, own = false }: { shader: CommunityShader; own?: boolean }) {
     const { id, author } = shader;
     const load = useCallback(() => listComments(id), [id]);
     const { data: threads, failed, retry } = useRequest(load);
@@ -22,7 +23,7 @@ export function ShaderDetails({ shader }: { shader: CommunityShader }) {
         <Popover>
             <PopoverTrigger asChild>
                 <Button variant="ghost" size="sm" className="min-w-0 text-muted-foreground">
-                    <Info /> <span className="truncate">by {author.name}</span>
+                    <Info /> <span className={cn('truncate', own && 'max-sm:sr-only')}>{own ? 'Details' : `by ${author.name}`}</span>
                     {count > 0 && (
                         <span className="flex items-center gap-1 pl-1 tabular-nums">
                             <MessageCircle aria-hidden /> {count}
@@ -56,7 +57,7 @@ export function ShaderDetails({ shader }: { shader: CommunityShader }) {
 function Details({ shader: { author, description, createdAt, likes, views, tags } }: { shader: CommunityShader }) {
     return (
         <>
-            {plainText(description) ? <RichText source={description} /> : <p>Its author did not write a description.</p>}
+            {plainText(description) ? <RichText source={description} /> : <p>It has no description.</p>}
             <p className="text-muted-foreground">
                 {new Date(createdAt).toLocaleDateString('en', { dateStyle: 'medium' })} · {likes} {likes === 1 ? 'like' : 'likes'} · {views} {views === 1 ? 'view' : 'views'}
             </p>

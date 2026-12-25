@@ -1,6 +1,6 @@
 import type { BuiltinImage } from '@/format/project';
 import { fileDataUrl } from './community';
-import { listProjects } from './local-projects';
+import { usedImages } from './local-projects';
 
 /** Every image that a channel can read: the ones of the library, the basic ones, and the ones kept in this browser. */
 
@@ -51,7 +51,7 @@ export async function loadImage(asset: string): Promise<LocalImage | null> {
 
 /** Forgets the images that no shader of this browser reads. */
 export async function forgetSpareImages() {
-    const used = new Set(listProjects().flatMap(({ passes }) => passes.flatMap(({ channels }) => channels.flatMap((channel) => (channel?.kind === 'texture' ? [channel.asset] : [])))));
+    const used = usedImages();
     const images = (await finished((await store('readonly')).getAll())) as LocalImage[];
     const spare = images.filter(({ asset, savedAt }) => !used.has(asset) && Date.now() - savedAt > SPARE_TIME);
     if (!spare.length) return;
