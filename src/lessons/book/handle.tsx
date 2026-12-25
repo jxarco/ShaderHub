@@ -1,0 +1,85 @@
+import type { KeyboardEvent, PointerEvent, SVGProps } from 'react';
+
+export interface Point {
+    x: number;
+    y: number;
+}
+
+/** A place of the page in the units of a drawing. */
+function toDrawing(event: PointerEvent<SVGElement>): Point {
+    const svg = event.currentTarget.ownerSVGElement!;
+    const { x, y } = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM()!.inverse());
+    return { x, y };
+}
+
+interface Props {
+    label: string;
+    /** For screen readers, such as "45 degrees". */
+    text: string;
+    value: number;
+    min: number;
+    max: number;
+    at: Point;
+    color: string;
+    onDrag: (to: Point) => void;
+    /** With the arrows of the keyboard: 1 or -1. */
+    onStep: (direction: number) => void;
+}
+
+/** The part of a drawing that can be moved, with the pointer or with the keyboard. */
+export function Handle({ label, text, value, min, max, at, color, onDrag, onStep }: Props) {
+    const drag = (event: PointerEvent<SVGGElement>) => event.currentTarget.hasPointerCapture(event.pointerId) && onDrag(toDrawing(event));
+    const press = (event: KeyboardEvent) => {
+        const direction = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[event.key];
+        if (!direction) return;
+        event.preventDefault();
+        onStep(direction);
+    };
+    return (
+        <g
+            role="slider"
+            tabIndex={0}
+            aria-label={label}
+            aria-valuetext={text}
+            aria-valuenow={Math.round(value)}
+            aria-valuemin={min}
+            aria-valuemax={max}
+            transform={`translate(${at.x} ${at.y})`}
+            className="group cursor-grab touch-none outline-none active:cursor-grabbing"
+            onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
+            onPointerMove={drag}
+            onKeyDown={press}
+        >
+            <circle r={22} fill="transparent" />
+            <circle r={13} className="fill-current opacity-0 transition-opacity group-hover:opacity-20 group-focus-visible:opacity-35 group-active:opacity-30" style={{ color }} />
+            <circle r={7.5} fill={color} stroke="var(--card)" strokeWidth={2} />
+        </g>
+    );
+}
+
+/** An arrow between two points. */
+export function Arrow({ from, to, color, width = 3, ...rest }: { from: Point; to: Point; color: string; width?: number } & Omit<SVGProps<SVGGElement>, 'from' | 'to' | 'color' | 'width'>) {
+    const [dx, dy] = [to.x - from.x, to.y - from.y];
+    const length = Math.hypot(dx, dy);
+    if (length < 0.5) return null;
+    const head = Math.min(length, 4 * width);
+    const [ux, uy] = [dx / length, dy / length];
+    const base = { x: to.x - ux * head, y: to.y - uy * head };
+    const half = head * 0.42;
+    return (
+        <g {...rest}>
+            <line x1={from.x} y1={from.y} x2={base.x} y2={base.y} stroke={color} strokeWidth={width} strokeLinecap="round" />
+            <path d={`M${to.x} ${to.y} L${base.x - uy * half} ${base.y + ux * half} L${base.x + uy * half} ${base.y - ux * half} Z`} fill={color} />
+        </g>
+    );
+}
+
+/** The name of something in a drawing. */
+export const Label = ({ at, color, children, anchor = 'middle' }: { at: Point; color?: string; children: string; anchor?: 'start' | 'middle' | 'end' }) => (
+    <text x={at.x} y={at.y} textAnchor={anchor} dominantBaseline="central" className="pointer-events-none text-[13px] font-medium select-none" fill={color ?? 'var(--muted-foreground)'}>
+        {children}
+    </text>
+);
+
+export const NORMAL = 'var(--inspect)';
+export const LIGHT = 'var(--light)';

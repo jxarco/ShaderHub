@@ -14,6 +14,7 @@ import { joinsLast, snippetCompletion } from '@/snippets/completion';
 import { controlExtension } from './control-extension';
 import { inspectExtension, inspectField, setInspecting } from './inspect-extension';
 import { shaderLanguage } from './shader-language';
+import { setLineValues, valuesExtension, type LineValue } from './values-extension';
 
 const theme = EditorView.theme({
     '&': { height: '100%', fontSize: '13px', color: 'var(--foreground)', backgroundColor: 'transparent' },
@@ -70,10 +71,12 @@ interface Props {
     onToggleInspecting: (on?: boolean) => void;
     /** Selects this part of the code. Pass a new object to select it again. */
     selection?: { from: number; to: number } | null;
+    /** What each line gives, written after it. */
+    values?: LineValue[] | null;
 }
 
 /** One view for every pass. Each pass keeps its own cursor and undo history. */
-export function CodeEditor({ ref, pass, language, diagnostics, inspecting, present, onChange, onCursor, onInspect, onToggleInspecting, selection }: Props) {
+export function CodeEditor({ ref, pass, language, diagnostics, inspecting, present, onChange, onCursor, onInspect, onToggleInspecting, selection, values = null }: Props) {
     const host = useRef<HTMLDivElement>(null);
     const view = useRef<EditorView>(null);
     const shown = useRef('');
@@ -160,6 +163,7 @@ export function CodeEditor({ ref, pass, language, diagnostics, inspecting, prese
                         inspectExtension({ onStart: () => callbacks.current.onToggleInspecting(true) }),
                         shaderLanguage(language),
                         controlExtension(language),
+                        valuesExtension,
                         suggesting ? snippetCompletion(language, () => callbacks.current.present ?? new Set()) : [],
                         theme,
                         EditorView.contentAttributes.of({ 'aria-label': `${name} pass code` }),
@@ -196,6 +200,8 @@ export function CodeEditor({ ref, pass, language, diagnostics, inspecting, prese
         const editor = view.current;
         if (editor && selection && selection.to <= editor.state.doc.length) editor.dispatch({ selection: { anchor: selection.from, head: selection.to }, scrollIntoView: false });
     }, [selection]);
+
+    useEffect(() => view.current?.dispatch({ effects: setLineValues.of(values ?? []) }), [values, id]);
 
     useEffect(() => {
         const editor = view.current;

@@ -1,0 +1,126 @@
+import katex from 'katex';
+import 'katex/dist/katex.min.css';
+import { ChevronRight } from 'lucide-react';
+import { useMemo, type ReactNode } from 'react';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { cn } from '@/lib/utils';
+
+/** The blocks of a lesson that are there to be read: text, formulas, figures and notes. */
+
+/** The vectors have the same color in the formulas and in the figures. */
+const MACROS = {
+    '\\N': '\\htmlClass{text-inspect}{\\mathbf{N}}',
+    '\\L': '\\htmlClass{text-light}{\\mathbf{L}}',
+    '\\V': '\\htmlClass{text-view}{\\mathbf{V}}'
+};
+
+function useMath(tex: string, displayMode: boolean) {
+    // Our own text, never what someone else wrote
+    return useMemo(() => ({ __html: katex.renderToString(tex, { displayMode, macros: { ...MACROS }, trust: true, strict: false }) }), [tex, displayMode]);
+}
+
+/** Math in the middle of a sentence. */
+export function M({ children }: { children: string }) {
+    return <span className="whitespace-nowrap" dangerouslySetInnerHTML={useMath(children, false)} />;
+}
+
+/** A formula on its own line. The ones that the text comes back to have a number. */
+export function Formula({ children, n }: { children: string; n?: number }) {
+    return (
+        <div className="flex items-center gap-4 overflow-x-auto overflow-y-hidden py-1">
+            <div className="min-w-0 flex-1" dangerouslySetInnerHTML={useMath(children, true)} />
+            {n && <span className="shrink-0 text-sm text-muted-foreground">({n})</span>}
+        </div>
+    );
+}
+
+export const Prose = ({ children, className }: { children: ReactNode; className?: string }) => (
+    <div className={cn('flex max-w-[680px] flex-col gap-4.5 text-[17px] leading-[1.7]', className)}>{children}</div>
+);
+
+export const H3 = ({ children }: { children: ReactNode }) => <h3 className="mt-3 text-xl font-semibold tracking-tight">{children}</h3>;
+
+/** A technical word, where the text explains it. */
+export const Term = ({ children }: { children: ReactNode }) => <dfn className="font-semibold not-italic">{children}</dfn>;
+
+/** Something to look at or to play with. The caption says what it shows. */
+export function Figure({ n, caption, children }: { n: number; caption: ReactNode; children: ReactNode }) {
+    return (
+        <figure className="my-3 max-w-[760px] overflow-hidden rounded-xl border bg-card">
+            {children}
+            <figcaption className="border-t px-5 py-3.5 text-sm leading-relaxed text-muted-foreground">
+                <span className="font-semibold text-foreground">Figure {n}.</span> {caption}
+            </figcaption>
+        </figure>
+    );
+}
+
+/** The sentence to remember, if there is only one. */
+export function KeyIdea({ children }: { children: ReactNode }) {
+    return (
+        <aside className="my-1 max-w-[680px] rounded-xl bg-secondary px-5 py-4 text-[17px] leading-[1.6]">
+            <p className="mb-1 text-sm font-semibold">Key idea</p>
+            {children}
+        </aside>
+    );
+}
+
+/** For who wants to know more. The lesson works without it. */
+export function Deeper({ title, children }: { title: string; children: ReactNode }) {
+    return (
+        <Collapsible className="max-w-[680px] rounded-xl border">
+            <CollapsibleTrigger className="group flex w-full items-center gap-2.5 rounded-xl px-5 py-3.5 text-left outline-none hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50">
+                <ChevronRight className="size-4 shrink-0 transition-transform group-data-[state=open]:rotate-90 motion-reduce:transition-none" />
+                <span>
+                    <span className="text-sm text-muted-foreground">Going deeper</span>
+                    <span className="block font-medium">{title}</span>
+                </span>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="flex flex-col gap-4 px-5 pt-2 pb-5 text-base leading-[1.7]">{children}</CollapsibleContent>
+        </Collapsible>
+    );
+}
+
+export function Table({ head, rows }: { head: ReactNode[]; rows: ReactNode[][] }) {
+    return (
+        <div className="max-w-[760px] overflow-x-auto rounded-xl border">
+            <table className="w-full text-left text-[15px] leading-relaxed">
+                <thead className="border-b bg-card">
+                    <tr>
+                        {head.map((cell, i) => (
+                            <th key={i} className="px-4 py-2.5 font-medium">
+                                {cell}
+                            </th>
+                        ))}
+                    </tr>
+                </thead>
+                <tbody className="divide-y">
+                    {rows.map((row, i) => (
+                        <tr key={i}>
+                            {row.map((cell, j) => (
+                                <td key={j} className="min-w-40 px-4 py-2.5 align-top">
+                                    {cell}
+                                </td>
+                            ))}
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
+}
+
+/** The numbers of a figure, as they change. */
+export function Readout({ items }: { items: { label: ReactNode; value: ReactNode; note?: ReactNode }[] }) {
+    return (
+        <dl className="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-x-5 gap-y-3 border-t px-5 py-3.5">
+            {items.map(({ label, value, note }, i) => (
+                <div key={i}>
+                    <dt className="text-xs text-muted-foreground">{label}</dt>
+                    <dd className="font-mono text-base font-medium tabular-nums">{value}</dd>
+                    {note && <dd className="text-xs text-muted-foreground">{note}</dd>}
+                </div>
+            ))}
+        </dl>
+    );
+}

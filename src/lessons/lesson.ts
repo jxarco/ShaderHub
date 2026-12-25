@@ -2,16 +2,17 @@ import type { ReactNode } from 'react';
 import { emptyChannels, type Language, type ModelName, type Pass, type Project } from '@/format/project';
 import { MESH_VERTEX, type Sources } from '@/format/templates';
 
-/** Lessons are data: the text and the code. `lesson-page.tsx` knows how to run any of them. */
-export interface Lesson {
+/** What the code of a lesson runs on. */
+export interface Scene {
+    /** Of the lesson. */
     slug: string;
     title: string;
-    /** For the list of lessons. */
-    summary: string;
-    /** Four pictures: the steps and the challenge. */
-    images: string[];
-    intro: ReactNode;
     model: ModelName;
+}
+
+/** The first kind of lesson, which is only data: some steps and a challenge. `classic-lesson.tsx` runs them. */
+export interface Lesson extends Scene {
+    intro: ReactNode;
     steps: LessonStep[];
     challenge: LessonChallenge;
 }
@@ -43,12 +44,12 @@ export const READER_PASS = 'reader';
 /** What the engine runs before the code of the reader. */
 export const hiddenCode = (language: Language) => MESH_VERTEX[language];
 
-function meshPass(lesson: Lesson, language: Language, id: string, code: string): Pass {
-    return { id, type: 'mesh', name: 'Mesh', code: hiddenCode(language) + code, channels: emptyChannels(), model: lesson.model };
+function meshPass(scene: Scene, language: Language, id: string, code: string): Pass {
+    return { id, type: 'mesh', name: 'Mesh', code: hiddenCode(language) + code, channels: emptyChannels(), model: scene.model };
 }
 
 /** A project whose result is the code of the reader. The others only run to compare with it. */
-export function lessonProject(lesson: Lesson, language: Language, code: string, others: Record<string, string> = {}): Project {
-    const passes = Object.entries({ ...others, [READER_PASS]: code }).map(([id, code]) => meshPass(lesson, language, id, code));
-    return { version: 2, id: lesson.slug, name: lesson.title, language, passes, updatedAt: 0 };
+export function lessonProject(scene: Scene, language: Language, code: string, others: Record<string, string> = {}): Project {
+    const passes = Object.entries({ ...others, [READER_PASS]: code }).map(([id, code]) => meshPass(scene, language, id, code));
+    return { version: 2, id: scene.slug, name: scene.title, language, passes, updatedAt: 0 };
 }

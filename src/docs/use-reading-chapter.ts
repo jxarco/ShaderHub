@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router';
-import { readingChapter, type Section } from './contents';
+import { readingChapter } from './contents';
 
 /** Everything that can start scrolling by hand, the scroll bar included. */
 const MOVES = ['wheel', 'touchmove', 'keydown', 'pointerdown'] as const;
 
 /** The chapter on screen. One opened by its link stays current until the page moves away from it. */
-export function useReadingChapter(sections: Section[]): string | null {
+export function useReadingChapter(sections: { chapters: { id: string }[] }[]): string | null {
     const ids = useMemo(() => sections.flatMap(({ chapters }) => chapters.map(({ id }) => id)), [sections]);
     const [current, setCurrent] = useState<string | null>(ids[0] ?? null);
     const { hash, key } = useLocation();

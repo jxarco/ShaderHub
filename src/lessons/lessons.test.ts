@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { statementsIn } from '@/engine/trace';
+import { LESSONS } from '.';
+import { readNumber, writeNumber } from './book/numbers';
+import * as code from './normals-to-light/code';
+import { uvsToStripes } from './uvs-to-stripes';
+
+describe('the list of lessons', () => {
+    it('has ids that do not repeat', () => {
+        expect(new Set(LESSONS.map(({ slug }) => slug)).size).toBe(LESSONS.length);
+        for (const { parts } of LESSONS) expect(new Set(parts.map(({ id }) => id)).size).toBe(parts.length);
+    });
+
+    it('names the parts as the lesson does', () => {
+        const { parts } = LESSONS.find(({ slug }) => slug === uvsToStripes.slug)!;
+        expect(parts).toEqual([...uvsToStripes.steps, uvsToStripes.challenge].map(({ id, title }) => ({ id, title })));
+    });
+});
+
+describe('the numbers of a line', () => {
+    const wgsl = 'let light  = normalize(vec3f(0.8, 0.5, -0.4));\nlet ambient = 0.08;';
+
+    it('are read without the ones of a type', () => {
+        expect([0, 1, 2, 3].map((i) => readNumber(wgsl, 'light', i))).toEqual([0.8, 0.5, -0.4, null]);
+        expect(readNumber('vec3 light = vec3(1.0, 2, .5);', 'light', 2)).toBe(0.5);
+        expect(readNumber(wgsl, 'albedo', 0)).toBeNull();
+    });
+
+    it('are written in their place', () => {
+        const edit = writeNumber(wgsl, 'light', 2, 0.25, 0.01)!;
+        expect(wgsl.slice(0, edit.from) + edit.insert + wgsl.slice(edit.to)).toContain('vec3f(0.8, 0.5, 0.25)');
+        expect(writeNumber(wgsl, 'ambient', 0, -0.0001, 0.01)!.insert).toBe('0.00');
+        expect(writeNumber(wgsl, 'ambient', 0, 3, 1)!.insert).toBe('3.0');
+        expect(writeNumber(wgsl, 'missing', 0, 1, 0.01)).toBeNull();
+    });
+});
+
+describe('what each line gives', () => {
+    const names = (source: string) => statementsIn(source).map(({ line, from, to }) => [line, source.slice(from, to)]);
+
+    it('finds what a line sets or returns', () => {
+        expect(names('fn f(a : f32) -> f32 {\n    let b : f32 = a * 2.0; // twice\n    var c = b;\n    c += 1.0;\n    if (c == b) { return 0.0; }\n    return c + b;\n}')).toEqual([[2, 'b'], [3, 'c'], [4, 'c'], [6, 'c + b']]);
+        expect(names('vec4 f() {\n    vec3  n = vec3(1.0);\n    n.x = 0.0;\n    return vec4(n, 1.0);\n}')).toEqual([[2, 'n'], [3, 'n'], [4, 'vec4(n, 1.0)']]);
+    });
+
+    it('is the same in both languages of a lesson', () => {
+        for (const { wgsl, glsl } of [code.SHOW_NORMAL, code.DIFFUSE, code.LAMBERT, code.BROKEN, code.FIXED, code.RIM_START, code.RIM_TARGET]) {
+            const [inWgsl, inGlsl] = [wgsl, glsl].map((source) => names(source).map(([line, name]) => `${line} ${String(name).replace(/vec(\d)f/g, 'vec$1')}`));
+            expect(inWgsl).toEqual(inGlsl);
+        }
+    });
+});

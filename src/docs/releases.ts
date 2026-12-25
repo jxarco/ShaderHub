@@ -17,7 +17,7 @@ export const RELEASES: Release[] = [
             ['Uniforms and images in the code', 'Declare a uniform and its comment gives it a value, a range and a control, right on its line. Images work the same way, from any address, and so do cubemaps, from a panorama or from their six faces.'],
             ['Snippets', 'A new library, with a live picture of each one. Write the name of a function and it is added with everything it needs. You can also save your own.'],
             ['Inspecting', 'Click a variable, or select an expression, to see it on the canvas and read its value at any pixel.'],
-            ['Lessons', 'The first two, with live code and a challenge that measures how close you are.'],
+            ['Lessons', 'The first two. “From normals to light” reads like a chapter of a graphics book: theory and formulas, figures to drag, code that shows the value of each line at any pixel, and exercises that check themselves.'],
             ['Engine', 'A new one runs the editor, the lessons and the previews. WGSL and GLSL have the same features and draw the same pixels.'],
             ['Exporting', 'Save a PNG in up to 4K, a GIF, or a video in MP4 or WebM. Each frame is drawn at its exact moment, so it is smooth on any device, or you can record live, with sound.'],
             ['Settings', 'Choose the antialiasing and the resolution of shaders, for devices of any speed, and the side of the preview. The change shows right away.'],

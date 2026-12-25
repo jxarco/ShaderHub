@@ -1,12 +1,6 @@
 import type { Probe } from '@/engine/engine';
 import type { ValueType } from '@/engine/inspect';
-
-function format(value: number, kind: ValueType['kind']): string {
-    if (kind === 'bool') return value ? 'true' : 'false';
-    if (kind !== 'float' || !Number.isFinite(value)) return String(value);
-    const size = Math.abs(value);
-    return size >= 1e5 || (size > 0 && size < 1e-3) ? value.toExponential(2) : value.toFixed(3);
-}
+import { formatValue } from './format-value';
 
 interface Props {
     probe: Probe;
@@ -33,7 +27,7 @@ export function ValueProbe({ probe, type, pinned }: Props) {
                 }}
             >
                 <p className="flex gap-3 font-mono text-sm font-medium tabular-nums">
-                    {probe.values ? probe.values.slice(0, type.components).map((value, i) => <span key={i}>{format(value, type.kind)}</span>) : <span className="font-sans">Not run here</span>}
+                    {probe.values ? probe.values.slice(0, type.components).map((value, i) => <span key={i}>{formatValue(value, type.kind)}</span>) : <span className="font-sans">Not run here</span>}
                 </p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                     pixel {probe.x}, {height - 1 - probe.y}

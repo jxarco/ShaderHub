@@ -207,6 +207,11 @@ export class Engine {
         this.dirty ??= 'inspection';
     }
 
+    /** The inspected value at a pixel of the last frame. Null where the code did not run. */
+    valueAt({ x, y }: Pixel): Promise<number[] | null> {
+        return this.backend.readInspection(Math.min(this.canvas.width - 1, x), Math.max(0, this.canvas.height - 1 - y));
+    }
+
     /** Which pixel to read while inspecting. */
     setProbe(pixel: Pixel | null) {
         this.probe = pixel;

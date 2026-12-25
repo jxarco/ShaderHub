@@ -1,7 +1,3 @@
-import bands from '@/assets/lessons/torus-bands.jpg';
-import stripes from '@/assets/lessons/torus-stripes.jpg';
-import twist from '@/assets/lessons/torus-twist.jpg';
-import uv from '@/assets/lessons/torus-uv.jpg';
 import type { Lesson } from './lesson';
 import { Code, Look } from './look';
 
@@ -37,8 +33,6 @@ const striped = (position: string) => ({
 export const uvsToStripes: Lesson = {
     slug: 'uvs-to-stripes',
     title: 'From UVs to stripes',
-    summary: 'Three steps to paint a pattern on a torus without any texture, then a twist to match by yourself.',
-    images: [uv, bands, stripes, twist],
     model: 'torus',
     intro: 'Every point of a model carries two numbers that say where it is on the surface, like a street and a house number. They are called UVs, and with a bit of arithmetic they turn into patterns.',
     steps: [

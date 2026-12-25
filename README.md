@@ -21,7 +21,7 @@ A workshop for seeing how a shader works: write it, take it apart, put it on a 3
 - **Docs** at `/docs`, with every sample in both languages and an index that follows what you read, and a changelog at `/docs/changelog`.
 - **Live previews:** cards run their shader while the mouse rests on them, or when the keyboard reaches them. One at a time, and never when the system asks for less motion.
 - **Inspecting:** see any variable or expression on the canvas, and read its real value at any pixel.
-- **Lessons** with live code, a list at `/learn`, and a challenge in each one that measures how close you are.
+- **Lessons** that read like a graphics book, at `/learn`: theory with its formulas, figures to drag, live code that shows the value of each line at a pixel, and exercises that check themselves. The first one has this format, and the second one still has the old one.
 - **Errors** marked on the exact line, including the ones that come from Common.
 - Your shaders are saved in the browser. The database is only read, never written: opening someone else’s shader and changing it makes a copy of your own.
 
@@ -54,7 +54,7 @@ src/
   data/        Where projects are stored
   editor/      Code editor, preview, passes and channels
   export/      Pictures, GIFs and videos of a shader
-  lessons/     The lessons, as data, and the blocks that run them
+  lessons/     The lessons, and the blocks they are made of
   docs/        The guide and the changelog, by chapters, and their index
   pages/       One file per route
   components/  shadcn/ui components and shared pieces
@@ -147,12 +147,28 @@ The functions are in [`src/snippets/code/`](src/snippets/code/), once in each la
 
 ## Adding a lesson
 
-A lesson is a `Lesson` object: see [`src/lessons/normals-to-light.tsx`](src/lessons/normals-to-light.tsx). Add yours to the list in `src/lessons/index.ts` and it shows up at `/learn`, with its own page at `/learn/<slug>`.
+A lesson is a chapter of a graphics book that you can touch. [`src/lessons/normals-to-light/`](src/lessons/normals-to-light/index.tsx) is the model for the rest. It teaches one idea, and takes it from zero to what engines do.
 
-- Every piece of code comes in WGSL and in GLSL. Write only `mainFragment`: the vertex code is added for you.
-- `images` are four small pictures for the list, one per step and one for the challenge.
-- In the text, `<Look>normal</Look>` makes a name or an expression clickable, to see its value on the model. It has to appear in the code exactly like that.
-- The match of a challenge goes from 0%, the starting code, to 100%, the target. It counts as solved from 95%.
+These are its parts, in this order:
+
+1. **What you will build.** The final result, big and alive, with switches to take away what the lesson teaches.
+2. **What do you think?** A question before explaining anything. Every answer gets its reason.
+3. **The theory**, in as many parts as it needs. Each one explains a concept with its real name and its formula, has a figure to play with that shows exactly that, and ends with one key idea. What is only for the curious goes in a `Deeper`.
+4. **Build it.** Three to five steps, with a few new lines each and a task that checks itself. The text points to the numbers of the figures and the formulas.
+5. **Fix it.** A shader with the mistake that everyone makes.
+6. **Your turn.** A picture to match, with hints that go from a nudge to the solution.
+7. **Check yourself.** Some questions about the ideas, not about the code.
+8. **Take it with you.** What to remember, code to copy, when to use it, what it costs, what it is called in other engines, what usually goes wrong, and where to read more.
+
+The list of lessons is in [`src/lessons/index.ts`](src/lessons/index.ts), with what each one teaches and the names of its parts. The lesson itself loads apart. The blocks are in [`src/lessons/book/`](src/lessons/book/):
+
+- `Figure`, `Formula` and `Table` have a number or a title, so the text can come back to them. Formulas are LaTeX, where `\N`, `\L` and `\V` are the normal, the light and the view, with the same color as in the figures.
+- `Handle` is what can be dragged in a drawing, also with the keyboard. `LiveFigure` is a shader in a figure, and `Picture` one that does not move.
+- `BuildSteps` keeps the picture in sight and writes what each line gives at one pixel. The task of a step looks at those values, or at the picture.
+- In its text, `<Look>normal</Look>` shows the value of a name or an expression, and `<Scrub name="ambient" />` moves a number of the code. Both have to be in the code exactly like that.
+- `LessonChallenge` is for what has to match a picture. It goes from 0%, the starting code, to 100%, the target, and counts as solved from 95%.
+
+Every piece of code comes in WGSL and in GLSL, with the same names and on the same lines.
 
 ## Adding a chapter to the docs
 

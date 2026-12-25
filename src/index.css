@@ -12,6 +12,8 @@
     --font-mono: 'Geist Mono Variable', ui-monospace, Menlo, monospace;
     --color-success: var(--success);
     --color-inspect: var(--inspect);
+    --color-light: var(--light);
+    --color-view: var(--view);
     --color-ring: var(--ring);
     --color-input: var(--input);
     --color-border: var(--border);
@@ -63,6 +65,9 @@
     /* Only for inspecting: the color of a normal that faces you */
     --inspect: #5c59d1;
     --inspect-foreground: #ffffff;
+    /* In the figures of the lessons, with the color of a normal for the normals */
+    --light: #b45309;
+    --view: #0b6e99;
     /* Code */
     --code-keyword: #7a3fb0;
     --code-type: #0b6e99;
@@ -95,6 +100,8 @@
     --ring: #a9a7ff;
     --inspect: #a9a7ff;
     --inspect-foreground: #0e0e10;
+    --light: #ffb454;
+    --view: #7cc7e8;
     /* Code */
     --code-keyword: #c4a7e7;
     --code-type: #7cc7e8;

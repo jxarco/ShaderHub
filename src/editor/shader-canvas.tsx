@@ -25,6 +25,8 @@ interface Props {
     inPage?: boolean;
     /** Pass to show instead of the final result. */
     viewedPassId?: string | null;
+    /** How long to wait for a pause in typing, in milliseconds. */
+    patience?: number;
     inspecting: boolean;
     inspectTarget: InspectTarget | null;
     onStopInspecting: () => void;
@@ -35,7 +37,7 @@ interface Props {
 }
 
 /** Runs a project, shows errors that stop it from running, and the value being inspected. */
-export function ShaderCanvas({ ref, project, label, className, inPage = false, viewedPassId = null, inspecting, inspectTarget, onStopInspecting, onDiagnostics, onEngine, onStats, onFrame }: Props) {
+export function ShaderCanvas({ ref, project, label, className, inPage = false, viewedPassId = null, patience = COMPILE_DELAY, inspecting, inspectTarget, onStopInspecting, onDiagnostics, onEngine, onStats, onFrame }: Props) {
     const frame = useRef<HTMLDivElement>(null);
     const [engine, setEngine] = useState<Engine | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
@@ -108,12 +110,12 @@ export function ShaderCanvas({ ref, project, label, className, inPage = false, v
             const diagnostics = await engine.setProject(project);
             if (!stale) onDiagnostics(diagnostics);
         };
-        const timer = setTimeout(() => void compile(), compiled.current === engine ? COMPILE_DELAY : 0);
+        const timer = setTimeout(() => void compile(), compiled.current === engine ? patience : 0);
         return () => {
             stale = true;
             clearTimeout(timer);
         };
-    }, [engine, project, onDiagnostics, antialiasing]);
+    }, [engine, project, onDiagnostics, antialiasing, patience]);
 
     // Moving a control should not wait for the compiler
     useEffect(() => engine?.setValues(project), [engine, project]);

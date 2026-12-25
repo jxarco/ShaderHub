@@ -1,17 +1,25 @@
 import { CircleAlert, Eye } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Toggle } from '@/components/ui/toggle';
-import { CodeEditor } from '@/editor/code-editor';
+import { CodeEditor, type CodeEditorHandle } from '@/editor/code-editor';
 import type { useInspecting } from '@/editor/use-inspecting';
+import type { LineValue } from '@/editor/values-extension';
 import type { Diagnostic } from '@/engine/types';
+import type { Edit } from '@/format/declarations';
 import { createId, emptyChannels, type Language, type Pass } from '@/format/project';
 import { useOpenProject } from '@/hooks/use-open-project';
-import { hiddenCode, lessonProject, READER_PASS, type Lesson } from './lesson';
+import { hiddenCode, lessonProject, READER_PASS, type Scene } from './lesson';
+
+export interface LessonCodeHandle {
+    /** Changes the code as if someone wrote it, so it can be undone. */
+    edit: (change: (code: string) => Edit | null) => void;
+}
 
 interface Props {
-    lesson: Lesson;
+    ref?: Ref<LessonCodeHandle>;
+    scene: Scene;
     language: Language;
     /** Identifies this code: each one keeps its own cursor and undo history. */
     id: string;
@@ -23,14 +31,16 @@ interface Props {
     diagnostics: Diagnostic[];
     inspection: ReturnType<typeof useInspecting>;
     selection: { from: number; to: number } | null;
+    values?: LineValue[] | null;
     /** The main action. */
     children?: ReactNode;
 }
 
 /** A code editor for the visible part of a lesson pass, with its actions. */
-export function LessonCode({ lesson, language, id, code, onChange, changed, diagnostics, inspection, selection, children }: Props) {
+export function LessonCode({ ref, scene, language, id, code, onChange, changed, diagnostics, inspection, selection, values, children }: Props) {
     // The editor owns its text, so replacing it from outside needs a new one
     const [revision, setRevision] = useState(0);
+    const editor = useRef<CodeEditorHandle>(null);
     const open = useOpenProject();
     const hidden = hiddenCode(language);
     const hiddenLines = hidden.split('\n').length - 1;
@@ -42,6 +52,7 @@ export function LessonCode({ lesson, language, id, code, onChange, changed, diag
         [diagnostics, passId, hiddenLines]
     );
     const error = visible[0];
+    useImperativeHandle(ref, () => ({ edit: (change) => void editor.current?.edit(passId, change) }), [passId]);
 
     const replace = (next: string | null) => {
         onChange(next);
@@ -52,7 +63,7 @@ export function LessonCode({ lesson, language, id, code, onChange, changed, diag
         toast('Code reset', { action: { label: 'Undo', onClick: () => replace(code) } });
     };
     const openInEditor = () => {
-        const project = lessonProject(lesson, language, code);
+        const project = lessonProject(scene, language, code);
         open({ ...project, id: createId(), updatedAt: Date.now() }, { reuse: true });
     };
 
@@ -60,11 +71,13 @@ export function LessonCode({ lesson, language, id, code, onChange, changed, diag
         <div className="flex min-w-0 flex-col">
             <div className="min-h-40 flex-1">
                 <CodeEditor
+                    ref={editor}
                     pass={pass}
                     language={language}
                     diagnostics={visible}
                     inspecting={inspection.inspecting}
                     selection={selection}
+                    values={values}
                     onChange={(_, next) => onChange(next)}
                     onCursor={ignore}
                     onInspect={(target) => inspection.setTarget(target && { passId: READER_PASS, from: target.from + hidden.length, to: target.to + hidden.length })}

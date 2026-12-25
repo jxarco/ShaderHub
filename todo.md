@@ -207,6 +207,17 @@ Hecho desde cero en `src/format/unity/`, sin reutilizar el código de `unity-to-
 - [x] Primera lección: de la normal a la luz
 - [x] Segunda lección: de las UV a las rayas
 - [x] Página *Learn* con la lista y el progreso de cada una
+- [x] Formato nuevo, probado con *From normals to light*: teoría con fórmulas, figuras que se arrastran, pasos con la imagen a la vista y el valor de cada línea en un píxel, un fallo que arreglar, preguntas y resumen para llevarse. La receta está en el README
+- [ ] Probar la clase piloto con alguien del equipo y ajustar el formato antes de escribir más
+- [ ] Pasar *From UVs to stripes* al formato nuevo
+- [ ] Llevar "sigue a este píxel" al editor normal
+- [ ] Página *Learn* por niveles, cuando haya más clases
+- [ ] El temario, unas 25 clases de cero a PRO. Para compañeros que trabajan con gráficos y casi no tienen experiencia:
+  - Desde cero: primer píxel · formas con distancias · movimiento · patrones
+  - Superficies: UVs · normales y luz (hecha) · mover vértices · espacios y matrices · texturas y mipmaps · normal maps · Fresnel y reflejos · PBR
+  - Efectos: ruido · disolver · toon · holograma · blur y bloom · gamma, HDR y tone mapping
+  - Escenas sin modelos: SDF · ray marching · nubes
+  - PRO: feedback y simulación · shadow maps · partículas con compute · rendimiento (falta medir el coste de cada pase)
 
 ### Por explorar
 - [ ] Historial de versiones de un shader

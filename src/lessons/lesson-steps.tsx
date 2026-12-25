@@ -72,7 +72,7 @@ export function LessonSteps({ lesson, language, progress, stepId, onStep, onFini
                         onDiagnostics={setDiagnostics}
                     />
                     <LessonCode
-                        lesson={lesson}
+                        scene={lesson}
                         language={language}
                         id={key}
                         code={code}
