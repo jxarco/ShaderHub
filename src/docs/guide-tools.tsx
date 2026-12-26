@@ -182,6 +182,30 @@ const int STEPS = 32;
             )
         },
         {
+            id: 'shader-settings',
+            title: 'The aspect of a shader',
+            keywords: 'shader settings shape ratio 16:9 square vertical 9:16 1:1 fill size resolution',
+            Body: () => (
+                <>
+                    <p>
+                        The sliders below the canvas open the settings of that shader, which are saved with it. There you can choose its shape, and see how many pixels it is drawing.
+                    </p>
+                    <List>
+                        <li>
+                            <Term>Fill</Term> takes all the space there is. It is how new shaders start, and <C>iResolution</C> tells the code what shape that is.
+                        </li>
+                        <li>
+                            <Term>16:9, 1:1 and 9:16</Term> stay the same everywhere: in the editor, in full screen, in other pages, and as the first choice when you export it.
+                        </li>
+                        <li>
+                            <Term>Cards are always 16:9.</Term> Their picture is the center of yours, and the whole shape appears when it runs.
+                        </li>
+                    </List>
+                    <p>If the shader is in your account, you can also go from there to its details, to choose who can see it and whether others can save copies.</p>
+                </>
+            )
+        },
+        {
             id: 'exporting',
             title: 'Exporting',
             keywords: 'download record recording PNG GIF MP4 WebM video image 4K screenshot',

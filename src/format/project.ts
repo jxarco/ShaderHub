@@ -117,6 +117,11 @@ export interface Pass {
     uniforms?: Uniform[];
 }
 
+/** The shapes that the result of a shader can have, as its width over its height. */
+export const ASPECTS = { wide: 16 / 9, square: 1, tall: 9 / 16 } as const;
+export type Aspect = keyof typeof ASPECTS;
+export const ASPECT_NAMES: Record<Aspect, string> = { wide: '16:9', square: '1:1', tall: '9:16' };
+
 export interface Project {
     version: 2;
     id: string;
@@ -125,8 +130,8 @@ export interface Project {
     /** In execution order. The last pass that draws is the final result. */
     passes: Pass[];
     updatedAt: number;
-    /** Always 16:9, which is what shaders of the first version were written for. */
-    wide?: true;
+    /** The only shape it is drawn in. Without one, it fills the space it has. */
+    aspect?: Aspect;
     /** The shader this one is a copy of. */
     origin?: Origin;
     /** The file of the saved version in the account of its author. What is in this browser has changes that are not there. */
@@ -208,11 +213,12 @@ export function updatePass(project: Project, passId: string, changes: Partial<Om
 
 /** Whether two projects are the same shader, whatever their ids and dates. */
 export function sameContent(a: Project, b: Project): boolean {
-    const content = ({ name, language, passes }: Project) => {
+    const content = ({ name, language, aspect, passes }: Project) => {
         const index = (id: string) => passes.findIndex((pass) => pass.id === id);
         return JSON.stringify([
             name,
             language,
+            aspect,
             passes.map(({ type, name, code, model, size, channels, uniforms = [] }) => [type, name, code, model, size, uniforms, channels.map((channel) => (channel?.kind === 'pass' ? [index(channel.passId), channel.filter, channel.wrap] : channel))])
         ]);
     };
@@ -273,6 +279,8 @@ export function parseProject(value: unknown): Project | null {
     if (!passes.some(isDrawable)) return null;
 
     const { origin } = value;
+    // Before there were others, 16:9 was the only shape to choose
+    const aspect = value.wide === true ? 'wide' : value.aspect;
     const copied = isRecord(origin) && typeof origin.id === 'string' && typeof origin.name === 'string' && typeof origin.author === 'string';
     return {
         version: 2,
@@ -281,7 +289,7 @@ export function parseProject(value: unknown): Project | null {
         language: value.language,
         passes,
         updatedAt: typeof value.updatedAt === 'number' ? value.updatedAt : 0,
-        ...(value.wide === true && { wide: true }),
+        ...(typeof aspect === 'string' && Object.hasOwn(ASPECTS, aspect) && { aspect: aspect as Aspect }),
         ...(typeof value.base === 'string' && { base: value.base }),
         ...(copied && { origin: { id: origin.id as string, name: origin.name as string, author: origin.author as string } })
     };

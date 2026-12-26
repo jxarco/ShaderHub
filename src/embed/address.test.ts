@@ -23,6 +23,14 @@ describe('the code of the iframe', () => {
         expect(embedCode({ id: 'abc', controls: false }, page)).toContain('height="360"');
     });
 
+    it('has the shape of the shader, also where there is less room', () => {
+        const square = embedCode({ id: 'abc', controls: true }, { ...page, aspect: 'square' });
+        expect(square).toContain('width="480" height="525"');
+        expect(square).toContain('height: auto; aspect-ratio: 480 / 525');
+        expect(embedCode({ id: 'abc', controls: false }, { ...page, aspect: 'tall' })).toContain('width="360" height="640"');
+        expect(embedCode({ id: 'abc', controls: true }, page)).not.toContain('aspect-ratio');
+    });
+
     it('cannot be broken by a name', () => {
         const code = embedCode({ id: 'abc', controls: false }, { ...page, title: '"><script>alert(1)</script>' });
         expect(code).toContain('title="&quot;&gt;&lt;script&gt;');

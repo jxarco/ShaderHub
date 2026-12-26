@@ -6,7 +6,7 @@ import { getSettings, useSettings } from '@/data/settings';
 import { Engine, type EngineStats } from '@/engine/engine';
 import type { InspectMode, InspectTarget } from '@/engine/inspect';
 import type { Diagnostic } from '@/engine/types';
-import { DEFAULT_VOLUME_SIZE, hasCamera, outputPass, type Project } from '@/format/project';
+import { ASPECTS, DEFAULT_VOLUME_SIZE, hasCamera, outputPass, type Project } from '@/format/project';
 import { cn } from '@/lib/utils';
 import { useBlocked } from '@/hooks/use-player';
 import { InspectBar } from './inspect-bar';
@@ -48,6 +48,7 @@ export function ShaderCanvas({ ref, project, label, className, inPage = false, p
     const [mode, setMode] = useState<InspectMode>('direct');
     const { outcome, probe, pinned, setProbe, handlers } = useInspection(engine, project, inspecting ? inspectTarget : null, mode);
     const { language } = project;
+    const aspect = project.aspect && ASPECTS[project.aspect];
     const { antialiasing, resolution } = useSettings();
     const blocked = useBlocked(engine);
     const [depth, setDepth] = useState(0.5);
@@ -135,7 +136,7 @@ export function ShaderCanvas({ ref, project, label, className, inPage = false, p
     return (
         <div ref={ref} className={cn('@container relative overflow-hidden bg-black', inspecting ? 'cursor-crosshair' : hasCamera(project) && !volume && 'cursor-grab active:cursor-grabbing', className)} {...handlers}>
             <div className="absolute inset-0 grid place-items-center [container-type:size]">
-                <div ref={frame} className={cn('relative', project.wide ? 'aspect-video w-[min(100cqw,177.78cqh)]' : 'size-full')}>
+                <div ref={frame} className={cn('relative', !aspect && 'size-full')} style={aspect ? { aspectRatio: aspect, width: `min(100cqw, ${aspect * 100}cqh)` } : undefined}>
                     {inspecting && probe && outcome?.status === 'shown' && <ValueProbe probe={probe} type={outcome.type} pinned={pinned} />}
                 </div>
             </div>

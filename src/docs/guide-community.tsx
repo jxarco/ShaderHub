@@ -33,7 +33,7 @@ export const COMMUNITY: Section = {
                     <p>They run here too, with a few differences:</p>
                     <List>
                         <li>
-                            <Term>They are always 16:9,</Term> as they were then. New shaders fill the space they have.
+                            <Term>They start in 16:9,</Term> as they were then. Their author can choose another aspect. New shaders fill the space they have.
                         </li>
                         <li>
                             <Term>Pixels start at 0.5.</Term> <C>fragCoord</C> used to be half a pixel further.
@@ -158,7 +158,7 @@ export const COMMUNITY: Section = {
                             <Term>With controls,</Term> it has a bar to restart it, pause it and see it in full screen, and a link to the shader with its name and its author. Without them, there is only the shader.
                         </li>
                         <li>
-                            <Term>Its size is the one of the iframe.</Term> Change <C>width</C> and <C>height</C> in the code. The bar takes 45 pixels of the height.
+                            <Term>Its size is the one of the iframe.</Term> Change <C>width</C> and <C>height</C> in the code. The bar takes 45 pixels of the height. A shader with an aspect only needs the <C>width</C>, and if the iframe has another shape, the page is seen around it.
                         </li>
                         <li>
                             <Term>Sound, the microphone and the webcam wait for a click.</Term> For the last two, the other page has to allow them, and the code already says so.

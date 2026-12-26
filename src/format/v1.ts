@@ -111,7 +111,7 @@ export function readV1(file: unknown, info: { id: string; name: string; language
         };
     });
 
-    return { version: 2, id: info.id, name: info.name, language: info.language, passes, updatedAt: 0, wide: true };
+    return { version: 2, id: info.id, name: info.name, language: info.language, passes, updatedAt: 0, aspect: 'wide' };
 }
 
 const BASE62 = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';

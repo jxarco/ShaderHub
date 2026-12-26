@@ -62,7 +62,7 @@ export const START: Section = {
                             <Term>Channels and uniforms</Term> of the open pass are under the result, or in Inputs on a narrow screen.
                         </li>
                         <li>
-                            <Term>Restart, pause, export and full screen</Term> are right below the canvas, next to the time and the frames per second.
+                            <Term>Restart, pause, export, share and full screen</Term> are right below the canvas, next to the time and the frames per second.
                         </li>
                     </List>
                     <Note>Your shaders are saved in this browser as you write, without an account. Clearing the data of the site deletes them, unless you save them in your account.</Note>

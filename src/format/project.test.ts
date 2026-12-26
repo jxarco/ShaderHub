@@ -20,6 +20,13 @@ describe('parseProject', () => {
         expect(parseProject({ ...project, origin })).toEqual({ ...project, origin });
         expect(parseProject({ ...project, origin: { id: 'a' } })).toEqual(project);
     });
+
+    it('keeps the aspect when it knows it, and reads how 16:9 was saved before', () => {
+        const project = createProject('mesh', 'glsl');
+        expect(parseProject({ ...project, aspect: 'tall' })).toEqual({ ...project, aspect: 'tall' });
+        expect(parseProject({ ...project, aspect: 'toString' })).toEqual(project);
+        expect(parseProject({ ...project, wide: true })).toEqual({ ...project, aspect: 'wide' });
+    });
 });
 
 describe('sameContent', () => {
@@ -29,6 +36,7 @@ describe('sameContent', () => {
         expect(sameContent(project, { ...createProject('post', 'wgsl', 'Candy torus'), updatedAt: 0 })).toBe(true);
         expect(sameContent(project, createProject('post', 'glsl', 'Candy torus'))).toBe(false);
         expect(sameContent(project, { ...project, name: 'Mine' })).toBe(false);
+        expect(sameContent(project, { ...project, aspect: 'square' })).toBe(false);
         expect(sameContent(project, updatePass(project, mesh.id, { code: `${mesh.code} ` }))).toBe(false);
         expect(sameContent(project, updatePass(project, project.passes[2].id, { channels: mesh.channels }))).toBe(false);
     });

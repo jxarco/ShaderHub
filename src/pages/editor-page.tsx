@@ -21,6 +21,7 @@ import { LikeButton } from '@/editor/like-button';
 import { PassTabs } from '@/editor/pass-tabs';
 import { SaveControls } from '@/editor/save-controls';
 import { ShaderDetails } from '@/editor/shader-details';
+import { ShaderSettings } from '@/editor/shader-settings';
 import { ShareDialog } from '@/editor/share-dialog';
 import { Preview } from '@/editor/preview';
 import { Uniforms } from '@/editor/uniforms';
@@ -161,6 +162,8 @@ function Editor({ initial, opened, onAgain }: EditorProps) {
     const [shader, setShader] = useState<CommunityShader | null>(opened?.own ? opened.shader : null);
     const [selectedId, setSelectedId] = useState(() => (project.passes.find(isDrawable) ?? project.passes[0]).id);
     const [viewPass, setViewPass] = useState(false);
+    /** The details of the shader, not its code. */
+    const [editing, setEditing] = useState(false);
     const [diagnostics, setDiagnostics] = useState<Diagnostic[]>([]);
     const [engine, setEngine] = useState<Engine | null>(null);
     const [cursor, setCursor] = useState({ line: 1, column: 1, selected: false });
@@ -299,7 +302,18 @@ function Editor({ initial, opened, onAgain }: EditorProps) {
                 onStopInspecting={() => toggleInspecting(false)}
                 onDiagnostics={setDiagnostics}
                 onEngine={setEngine}
-                actions={<ShareDialog project={project} shader={own ? shader : (opened?.shader ?? null)} changed={own && changed} />}
+                actions={(size) => (
+                    <>
+                        <ShaderSettings
+                            aspect={project.aspect}
+                            size={size}
+                            shader={own ? shader : null}
+                            onAspect={(aspect) => update((current) => ({ ...current, aspect }))}
+                            onDetails={() => setEditing(true)}
+                        />
+                        <ShareDialog project={project} shader={own ? shader : (opened?.shader ?? null)} changed={own && changed} />
+                    </>
+                )}
             />
             {wide && inputs && <div className="flex max-h-[45%] min-h-0 shrink-0 flex-col">{inputs}</div>}
         </div>
@@ -488,6 +502,8 @@ function Editor({ initial, opened, onAgain }: EditorProps) {
                             changed={changed}
                             shader={shader}
                             takePicture={async () => (engine && !diagnostics.length ? new Promise<Blob | null>((resolve) => takePicture(engine).toBlob(resolve, 'image/png')) : null)}
+                            editing={editing}
+                            onEditing={setEditing}
                             onSaved={(sent, shader) => {
                                 settle(sent, { id: shader.id, base: shader.fileId, name: shader.name });
                                 setShader(shader);

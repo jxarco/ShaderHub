@@ -26,6 +26,9 @@ interface Props {
     /** The picture of what is on the canvas, or null when there is nothing good to show. */
     takePicture: () => Promise<Blob | null>;
     /** `sent` is what is now in the account. */
+    /** Whether its details are being edited, which can start from somewhere else. */
+    editing: boolean;
+    onEditing: (editing: boolean) => void;
     onSaved: (sent: Project, shader: CommunityShader) => void;
     onDetails: (shader: CommunityShader) => void;
     onDiscard: () => void;
@@ -33,14 +36,13 @@ interface Props {
 }
 
 /** Saving a shader in the account of its author, and what can be done with it once it is there. */
-export function SaveControls({ project, changed, shader, takePicture, onSaved, onDetails, onDiscard, onDeleted }: Props) {
+export function SaveControls({ project, changed, shader, takePicture, editing, onEditing, onSaved, onDetails, onDiscard, onDeleted }: Props) {
     const { user } = useSession();
     const [busy, setBusy] = useState(false);
     /** Saving continues after signing in. */
     const [signingIn, setSigningIn] = useState(false);
     const [first, setFirst] = useState<Details | null>(null);
     const [conflict, setConflict] = useState(false);
-    const [editing, setEditing] = useState<Details | null>(null);
     const [deleting, setDeleting] = useState<CommunityShader | null>(null);
     const images = localImages(project).length;
 
@@ -110,7 +112,7 @@ export function SaveControls({ project, changed, shader, takePicture, onSaved, o
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-52">
-                        <DropdownMenuItem disabled={!shader} onSelect={() => shader && setEditing(detailsOf(shader))}>
+                        <DropdownMenuItem disabled={!shader} onSelect={() => onEditing(true)}>
                             <PencilLine /> Edit details
                         </DropdownMenuItem>
                         <DropdownMenuItem disabled={!changed} onSelect={onDiscard}>
@@ -149,8 +151,8 @@ export function SaveControls({ project, changed, shader, takePicture, onSaved, o
                 text="They change right away, without saving the code."
                 submit="Save details"
                 working="Saving them"
-                details={editing}
-                onClose={() => setEditing(null)}
+                details={editing && shader ? detailsOf(shader) : null}
+                onClose={() => onEditing(false)}
                 onSubmit={async (details) => onDetails(await updateDetails(user!, shader!, details))}
             />
             <DeleteShaderDialog shader={deleting} onDeleted={onDeleted} onClose={() => setDeleting(null)} />

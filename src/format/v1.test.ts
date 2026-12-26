@@ -15,7 +15,7 @@ const read = (...passes: unknown[]) => readV1({ passes }, info, assets);
 describe('readV1', () => {
     it('gives a project that this version can store', () => {
         const project = read(pass('image', 'MainImage'), pass('common', 'Common'))!;
-        expect(project.wide).toBe(true);
+        expect(project.aspect).toBe('wide');
         expect(project.passes.map(({ type, name, code }) => [type, name, code])).toEqual([
             ['common', 'Common', '// a\n// b\n'],
             ['image', 'Image', '// a\n// b\n']

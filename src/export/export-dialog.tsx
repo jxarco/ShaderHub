@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { Engine } from '@/engine/engine';
 import type { Project } from '@/format/project';
-import { FORMATS, hasOwnPace, LONGEST, RATES, SHAPES, sizeLike, sizeOf, SIZES, type Format, type MovieFormat, type Shape } from './formats';
+import { FORMATS, hasOwnPace, LONGEST, RATES, SHAPE_NAMES, SHAPES, sizeLike, sizeOf, SIZES, type Format, type MovieFormat, type Shape } from './formats';
 import type { Order } from './use-export';
 
 interface Props {
@@ -53,7 +53,6 @@ const chosen = {
     from: 0
 };
 
-const SHAPE_NAMES: Record<Shape, string> = { wide: '16:9', square: '1:1', tall: '9:16', preview: 'Preview' };
 const sideName = (format: Format, side: number) => (format === 'gif' ? `${side} px` : side === 2160 ? '4K' : `${side}p`);
 
 /** A number from a text field, or null while it is not one that works. */
@@ -69,6 +68,8 @@ function Options({ project, engine, broken, onExport }: Props & { engine: Engine
         setChoice({ ...chosen });
     };
     const { format } = choice;
+    /** The one of the shader comes first, when it has one. */
+    const [shape, setShape] = useState<Shape>(project.aspect ?? choice.shape);
     const [duration, setDuration] = useState(() => (format === 'png' ? '' : String(choice.duration[format])));
     const [from, setFrom] = useState(String(choice.from));
 
@@ -79,7 +80,7 @@ function Options({ project, engine, broken, onExport }: Props & { engine: Engine
     const side = choice.side[format];
 
     const view = engine.size;
-    const size = asIs ? view : live ? sizeLike(format, side, view) : sizeOf(format, side, SHAPES[choice.shape] ?? view.width / view.height);
+    const size = asIs ? view : live ? sizeLike(format, side, view) : sizeOf(format, side, SHAPES[shape] ?? view.width / view.height);
     const seconds = movie ? numberIn(duration, 0.1, LONGEST[movie]) : 0;
     const start = movie && !live ? numberIn(from, 0, 3600) : 0;
 
@@ -123,7 +124,15 @@ function Options({ project, engine, broken, onExport }: Props & { engine: Engine
                 />
             )}
             {!asIs && !live && (
-                <Choice title="Shape" value={choice.shape} options={(Object.keys(SHAPES) as Shape[]).map((value) => ({ value, label: SHAPE_NAMES[value] }))} onChange={(shape) => change({ shape })} />
+                <Choice
+                    title="Shape"
+                    value={shape}
+                    options={(Object.keys(SHAPES) as Shape[]).map((value) => ({ value, label: SHAPE_NAMES[value] }))}
+                    onChange={(shape) => {
+                        setShape(shape);
+                        change({ shape });
+                    }}
+                />
             )}
             {(!live || format === 'gif') && (
                 <Choice

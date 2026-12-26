@@ -3,9 +3,18 @@
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="color-scheme" content="light dark" />
         <meta name="robots" content="noindex" />
         <title>ShaderHub</title>
+        <style>
+            /* What the shape of the shader leaves empty shows the other page. With another color scheme than its iframe, browsers would fill it */
+            html,
+            html.dark {
+                color-scheme: normal;
+            }
+            body {
+                background: none !important;
+            }
+        </style>
         <link rel="icon" href="/favicon.png" />
         <script>
             // Set the theme before the first paint

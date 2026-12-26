@@ -40,7 +40,7 @@ export function EmbedPage({ id, controls }: Embedded) {
 
 function Notice({ text, busy = false, children }: { text: string; busy?: boolean; children?: ReactNode }) {
     return (
-        <main aria-busy={busy} className="grid h-dvh place-content-center justify-items-center gap-3 p-4 text-center text-sm">
+        <main aria-busy={busy} className="grid h-dvh place-content-center justify-items-center gap-3 bg-background p-4 text-center text-sm">
             <p role="status" className={busy ? 'text-muted-foreground' : undefined}>
                 {text}
             </p>
@@ -70,7 +70,7 @@ function EmbeddedShader({ opened: { shader, project }, controls }: { opened: Ope
                     project={project}
                     label={title}
                     advice={project.language === 'wgsl' ? 'It needs WebGPU. Try another browser.' : undefined}
-                    className="min-h-0 flex-1"
+                    className="min-h-0 flex-1 bg-transparent"
                     inspecting={false}
                     inspectTarget={null}
                     onStopInspecting={ignore}
@@ -82,7 +82,7 @@ function EmbeddedShader({ opened: { shader, project }, controls }: { opened: Ope
                 <Cover picture={shader.picture} waitsFor={waitsFor} onStart={() => setStarted(true)} />
             )}
             {controls && (
-                <div className="@container shrink-0" style={{ height: BAR_HEIGHT }}>
+                <div className="@container shrink-0 bg-background" style={{ height: BAR_HEIGHT }}>
                     <div className="flex h-full items-center gap-1 border-t px-2">
                         <IconButton label="Restart" disabled={!engine} onClick={() => engine?.restart()}>
                             <SkipBack />

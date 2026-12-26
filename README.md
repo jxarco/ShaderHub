@@ -60,7 +60,7 @@ It uses the real community, so there is nothing else to set up. There is no sepa
 | `npm test` | Unit tests |
 | `npm run build` | Type-check and build to `dist/` |
 | `npm run legacy` | Serve the first version |
-| `npm run function` | Upload `functions/community` to Appwrite. Needed every time it changes |
+| `npm run function` | Upload `functions/community` to Appwrite. Needed every time it changes, or what it uses from `src/`: it writes again each project that is saved, and leaves out what it does not know |
 | `npm run permissions` | Check who can read what is saved in Appwrite, and fix it |
 
 The last two are only for who runs the site. They ask for an Appwrite API key, which is never saved, and say what the key has to be able to do.
@@ -139,6 +139,7 @@ Commenting, and making a shader or a collection public, need a confirmed email. 
 | **The importer of Unity is new** | It does not use the code of `unity-to-glsl`. Each node is written once in HLSL, and a translator turns it into both languages |
 | **The search runs in the browser** | The lists it needs are small, so it answers at once, keeps working for lessons and docs without Appwrite, and uses none of the limits of the free plan. With thousands of shaders, it would have to change |
 | **An embedded shader is a page apart**, [`embed/index.html`](embed/index.html) | Whoever visits a blog should not download the whole site. It has no router, no editor and no accounts. Its views do not count, because a page with many visits would use up the limits of the free plan |
+| **The aspect of a shader is in its file**, not in the database | It is part of the shader, like its passes. It works without an account, in copies and inside of other pages, and nothing has to be asked for apart |
 | **Snippets are copied into the shader** | There they can be changed and inspected, which a package with `#include` would not allow |
 | **Lessons have no quizzes** | They are to enjoy learning, not to feel examined |
 | **Preview on the left, code on the right** | Phones have the preview on top. A setting swaps the sides |
@@ -155,7 +156,7 @@ Its links `/view/…` and `/user/…` still work, and so do the shaders that wer
 
 Its shaders open here, with these differences:
 
-- They are always 16:9, as they were. New ones fill the space they have.
+- They start in 16:9, as they were, because their code can count on it. New ones fill the space they have, and any of them can choose an aspect.
 - `fragCoord` starts at 0.5, as in Shadertoy. It used to start at 1.
 - `iMouse` uses the real pixels of the canvas. It used to mix them with the ones of CSS, which are different on screens with a high density.
 - Their cubemaps are upside down, because their code makes up for it. In new shaders, the sky is up.

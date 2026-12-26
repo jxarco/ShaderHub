@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { imageUrl } from '@/data/images';
 import { getSettings } from '@/data/settings';
 import type { Engine } from '@/engine/engine';
-import type { Project } from '@/format/project';
+import { ASPECTS, type Project } from '@/format/project';
 import { cn } from '@/lib/utils';
 
 interface Props {
@@ -37,6 +37,8 @@ export function LivePicture({ picture, active, load }: Props) {
             // The engine is only downloaded by who uses it
             const [{ Engine, intrusions }, project] = await Promise.all([import('@/engine/engine'), loading]);
             if (!project || cancelled || intrusions(project).length) return;
+            // Cards are 16:9, and nothing is wider than that
+            if (project.aspect) Object.assign(canvas.style, { width: 'auto', aspectRatio: ASPECTS[project.aspect] });
             frame.current!.append(canvas);
             const { antialiasing, resolution } = getSettings();
             const created = await Engine.create(canvas, project.language, { onFrame: () => setDrawn(true), onLost: stop }, { ignoreWheel: true, textureUrl: imageUrl, samples: antialiasing, resolution });
@@ -53,7 +55,7 @@ export function LivePicture({ picture, active, load }: Props) {
     return (
         <span className="relative block aspect-video w-full overflow-hidden rounded-xl bg-secondary">
             {picture && <img src={picture} alt="" loading="lazy" className="size-full object-cover" />}
-            {active && <span ref={frame} aria-hidden className={cn('pointer-events-none absolute inset-0 transition-opacity duration-200', !drawn && 'opacity-0')} />}
+            {active && <span ref={frame} aria-hidden className={cn('pointer-events-none absolute inset-0 flex justify-center bg-black transition-opacity duration-200', !drawn && 'opacity-0')} />}
         </span>
     );
 }

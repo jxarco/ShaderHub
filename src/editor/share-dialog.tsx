@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import type { CommunityShader } from '@/data/community';
 import { BAR_HEIGHT, embedCode, embedPath } from '@/embed/address';
 import { intrusions, type Intrusion } from '@/engine/engine';
-import type { Project } from '@/format/project';
+import { ASPECTS, type Project } from '@/format/project';
 
 interface Props {
     project: Project;
@@ -53,18 +53,19 @@ function Ways({ project, shader: { id, name, author } }: { project: Project; sha
     const embedded = { id, controls };
     const allow = intrusions(project).flatMap((what) => POLICIES[what] ?? []);
     const title = `${name} by ${author.name}`;
+    const ratio = ASPECTS[project.aspect ?? 'wide'];
     return (
         <div className="grid min-w-0 gap-5 pt-1">
             <CopyField label="Link" text={`${location.origin}/shader/${encodeURIComponent(id)}`} />
             <div className="grid min-w-0 gap-3">
-                <CopyField label="Put it in another page" long text={embedCode(embedded, { origin: location.origin, title, allow })} />
+                <CopyField label="Put it in another page" long text={embedCode(embedded, { origin: location.origin, title, allow, aspect: project.aspect })} />
                 <Label className="justify-self-start font-normal">
                     <input type="checkbox" className="size-4 accent-foreground" checked={controls} onChange={(event) => setControls(event.target.checked)} />
                     Show controls, its name and its author
                 </Label>
-                {/* 16:9 as in the code, whatever the width is, and the bar below */}
-                <div className="relative box-content aspect-video" style={{ paddingBottom: controls ? BAR_HEIGHT : 0 }}>
-                    <iframe key={String(controls)} src={embedPath(embedded)} title={`Preview of ${title}`} allow={allow.join('; ')} allowFullScreen className="absolute inset-0 size-full rounded-lg ring-1 ring-border" />
+                {/* The shape in the code, whatever the width is, and the bar below */}
+                <div className="relative mx-auto box-content" style={{ aspectRatio: ratio, width: `min(100%, ${ratio * 24}rem)`, paddingBottom: controls ? BAR_HEIGHT : 0 }}>
+                    <iframe key={String(controls)} src={embedPath(embedded)} title={`Preview of ${title}`} allow={allow.join('; ')} allowFullScreen className="absolute inset-0 size-full rounded-lg scheme-light ring-1 ring-border" />
                 </div>
             </div>
         </div>
@@ -95,7 +96,7 @@ function CopyField({ label, text, long = false }: { label: string; text: string;
                     ref={field}
                     id={id}
                     readOnly
-                    rows={long ? 4 : 1}
+                    rows={long ? 5 : 1}
                     value={text}
                     onFocus={(event) => event.target.select()}
                     className={`min-w-0 flex-1 resize-none rounded-lg border border-input bg-transparent px-2.5 py-1.5 font-mono text-xs leading-5 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 ${long ? 'break-all' : 'overflow-hidden whitespace-nowrap'}`}

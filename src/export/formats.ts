@@ -1,14 +1,15 @@
 import type { Size } from '@/engine/engine';
 import { resolveProject } from '@/engine/declared';
-import type { Project } from '@/format/project';
+import { ASPECT_NAMES, ASPECTS, type Project } from '@/format/project';
 
 export const FORMATS = { png: 'PNG', gif: 'GIF', mp4: 'MP4', webm: 'WebM' } as const;
 export type Format = keyof typeof FORMATS;
 export type MovieFormat = Exclude<Format, 'png'>;
 
 /** From wide to tall, or as the preview is right now. */
-export const SHAPES = { wide: 16 / 9, square: 1, tall: 9 / 16, preview: null } as const;
+export const SHAPES = { ...ASPECTS, preview: null } as const;
 export type Shape = keyof typeof SHAPES;
+export const SHAPE_NAMES: Record<Shape, string> = { ...ASPECT_NAMES, preview: 'Preview' };
 
 /** The short side of pictures and videos, and the long side of GIFs, which get heavy very soon. */
 export const SIZES = { png: [1080, 2160], mp4: [720, 1080, 2160], webm: [720, 1080, 2160], gif: [320, 480, 640] } as const;

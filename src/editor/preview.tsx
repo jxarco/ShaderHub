@@ -2,7 +2,7 @@ import { Maximize, Pause, Play, SkipBack, Square } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { IconButton } from '@/components/icon-button';
 import { Button } from '@/components/ui/button';
-import type { Engine, EngineStats } from '@/engine/engine';
+import type { Engine, EngineStats, Size } from '@/engine/engine';
 import type { Diagnostic } from '@/engine/types';
 import type { InspectTarget } from '@/engine/inspect';
 import { ExportDialog } from '@/export/export-dialog';
@@ -22,8 +22,8 @@ interface Props {
     onStopInspecting: () => void;
     onDiagnostics: (diagnostics: Diagnostic[]) => void;
     onEngine: (engine: Engine | null) => void;
-    /** What else can be done with the shader. */
-    actions: ReactNode;
+    /** What else can be done with the shader. `size` is the one of the canvas, in pixels. */
+    actions: (size: Size | null) => ReactNode;
 }
 
 export function Preview({ engine, broken, actions, ...canvas }: Props) {
@@ -51,14 +51,11 @@ export function Preview({ engine, broken, actions, ...canvas }: Props) {
                     <p className="flex min-w-0 flex-wrap gap-x-5 px-2 font-mono text-xs text-muted-foreground tabular-nums">
                         <span>{stats.time.toFixed(2)} s</span>
                         <span>{stats.fps} fps</span>
-                        <span>
-                            {stats.width} × {stats.height}
-                        </span>
                     </p>
                 )}
                 <div className="ml-auto flex shrink-0 gap-1">
                     {!job && <ExportDialog project={canvas.project} engine={engine} broken={broken} onExport={(order) => void start(order)} />}
-                    {!job && actions}
+                    {!job && actions(stats)}
                     <IconButton label="Full screen" onClick={() => void frame.current?.requestFullscreen()}>
                         <Maximize />
                     </IconButton>
