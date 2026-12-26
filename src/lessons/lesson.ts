@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { emptyChannels, type Language, type ModelName, type Pass, type Project } from '@/format/project';
+import { emptyChannels, type Channel, type Language, type ModelName, type Pass, type Project } from '@/format/project';
 import { MESH_VERTEX, type Sources } from '@/format/templates';
 
 /** What the code of a lesson runs on. */
@@ -7,23 +7,10 @@ export interface Scene {
     /** Of the lesson. */
     slug: string;
     title: string;
-    model: ModelName;
-}
-
-/** The first kind of lesson, which is only data: some steps and a challenge. `classic-lesson.tsx` runs them. */
-export interface Lesson extends Scene {
-    intro: ReactNode;
-    steps: LessonStep[];
-    challenge: LessonChallenge;
-}
-
-/** Only the fragment code. The vertex code is the same everywhere, and readers do not see it. */
-export interface LessonStep {
-    id: string;
-    title: string;
-    code: Sources;
-    /** Shown under the code. Use `Look` for names that the reader can click to inspect. */
-    text: ReactNode;
+    /** Without one, the code fills the whole picture. */
+    model?: ModelName;
+    /** What it reads through iChannel0 and the next ones. */
+    channels?: Channel[];
 }
 
 export interface LessonChallenge {
@@ -41,15 +28,23 @@ export interface LessonChallenge {
 /** The pass with the code of the reader. */
 export const READER_PASS = 'reader';
 
-/** What the engine runs before the code of the reader. */
-export const hiddenCode = (language: Language) => MESH_VERTEX[language];
+/** What the engine runs before the code of the reader: the vertex function of a model, which is the same everywhere. */
+export const hiddenCode = ({ model }: Scene, language: Language) => (model ? MESH_VERTEX[language] : '');
 
-function meshPass(scene: Scene, language: Language, id: string, code: string): Pass {
-    return { id, type: 'mesh', name: 'Mesh', code: hiddenCode(language) + code, channels: emptyChannels(), model: scene.model };
+/** The name of what is drawn, for the texts that talk about it. */
+export const subjectOf = ({ model }: Scene) => model ?? 'picture';
+
+export function scenePass(scene: Scene, language: Language, id: string, code: string): Pass {
+    const { model } = scene;
+    const channels = emptyChannels().map((empty, i) => scene.channels?.[i] ?? empty);
+    const pass = { id, code: hiddenCode(scene, language) + code, channels };
+    if (model) return { ...pass, type: 'mesh', name: 'Mesh', model };
+    // There can only be one Image, and it is the one of the reader
+    return id === READER_PASS ? { ...pass, type: 'image', name: 'Image' } : { ...pass, type: 'buffer', name: 'Buffer' };
 }
 
 /** A project whose result is the code of the reader. The others only run to compare with it. */
 export function lessonProject(scene: Scene, language: Language, code: string, others: Record<string, string> = {}): Project {
-    const passes = Object.entries({ ...others, [READER_PASS]: code }).map(([id, code]) => meshPass(scene, language, id, code));
+    const passes = Object.entries({ ...others, [READER_PASS]: code }).map(([id, code]) => scenePass(scene, language, id, code));
     return { version: 2, id: scene.slug, name: scene.title, language, passes, updatedAt: 0 };
 }

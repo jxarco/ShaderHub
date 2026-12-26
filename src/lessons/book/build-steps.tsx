@@ -6,7 +6,7 @@ import type { Engine } from '@/engine/engine';
 import type { Diagnostic } from '@/engine/types';
 import type { Sources } from '@/format/templates';
 import { cn } from '@/lib/utils';
-import { hiddenCode, lessonProject, READER_PASS, type Scene } from '../lesson';
+import { hiddenCode, lessonProject, READER_PASS, subjectOf, type Scene } from '../lesson';
 import { LessonCode, type LessonCodeHandle } from '../lesson-code';
 import { LookContext } from '../look';
 import { useLook } from '../use-look';
@@ -45,10 +45,10 @@ const CHECK_INTERVAL = 200;
 const CHECK_WIDTH = 64;
 
 /** Goes line by line while the picture stays in sight, with what each line gives at one pixel. */
-export function BuildSteps({ partId, model, steps }: { partId: string; model: Scene['model']; steps: BuildStep[] }) {
+export function BuildSteps({ partId, model, channels, steps }: { partId: string; steps: BuildStep[] } & Pick<Scene, 'model' | 'channels'>) {
     const { info, language, progress } = useBook();
     const { done, complete, setCode } = progress;
-    const scene = useMemo<Scene>(() => ({ slug: info.slug, title: info.title, model }), [info, model]);
+    const scene = useMemo<Scene>(() => ({ slug: info.slug, title: info.title, model, channels }), [info, model, channels]);
     const [activeId, setActiveId] = useState(steps[0].id);
     const active = steps.find(({ id }) => id === activeId)!;
     const doneId = (id: string) => `${partId}-${id}`;
@@ -94,7 +94,7 @@ export function BuildSteps({ partId, model, steps }: { partId: string; model: Sc
     /** Rises when the camera turns: the same pixel shows another place. */
     const [turns, setTurns] = useState(0);
     const traced = useTrace(engine, project, READER_PASS, pixel, turns);
-    const hiddenLines = hiddenCode(language).split('\n').length - 1;
+    const hiddenLines = hiddenCode(scene, language).split('\n').length - 1;
     const values = useMemo(() => traced?.filter(({ line }) => line > hiddenLines).map((value) => ({ ...value, line: value.line - hiddenLines })) ?? null, [traced, hiddenLines]);
 
     const press = useRef<{ x: number; y: number } | null>(null);
@@ -151,7 +151,7 @@ export function BuildSteps({ partId, model, steps }: { partId: string; model: Sc
                         ref={canvas}
                         inPage
                         patience={40}
-                        label={`A ${model} drawn with the code of this step`}
+                        label={`A ${subjectOf(scene)} drawn with the code of this step`}
                         className="aspect-[16/9] rounded-xl lg:aspect-square"
                         project={project}
                         inspecting={inspection.inspecting}
@@ -166,7 +166,7 @@ export function BuildSteps({ partId, model, steps }: { partId: string; model: Sc
                     )}
                 </div>
                 <p className="mt-2 text-sm text-muted-foreground max-lg:hidden">
-                    The numbers after each line are its value at the pixel in the circle. Click the picture to follow another one, or drag it to turn the {model}.
+                    The numbers after each line are its value at the pixel in the circle. Click the picture to follow another one{model && `, or drag it to turn the ${model}`}.
                 </p>
             </div>
             <div className="flex min-w-0 flex-col gap-16 lg:pb-[20vh]">

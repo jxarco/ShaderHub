@@ -8,9 +8,9 @@ import type { useInspecting } from '@/editor/use-inspecting';
 import type { LineValue } from '@/editor/values-extension';
 import type { Diagnostic } from '@/engine/types';
 import type { Edit } from '@/format/declarations';
-import { createId, emptyChannels, type Language, type Pass } from '@/format/project';
+import { createId, type Language, type Pass } from '@/format/project';
 import { useOpenProject } from '@/hooks/use-open-project';
-import { hiddenCode, lessonProject, READER_PASS, type Scene } from './lesson';
+import { hiddenCode, lessonProject, READER_PASS, scenePass, type Scene } from './lesson';
 
 export interface LessonCodeHandle {
     /** Changes the code as if someone wrote it, so it can be undone. */
@@ -42,11 +42,11 @@ export function LessonCode({ ref, scene, language, id, code, onChange, changed, 
     const [revision, setRevision] = useState(0);
     const editor = useRef<CodeEditorHandle>(null);
     const open = useOpenProject();
-    const hidden = hiddenCode(language);
+    const hidden = hiddenCode(scene, language);
     const hiddenLines = hidden.split('\n').length - 1;
 
     const passId = `${id}:${revision}`;
-    const pass = useMemo<Pass>(() => ({ id: passId, type: 'mesh', name: 'Lesson', code, channels: emptyChannels() }), [passId, code]);
+    const pass = useMemo<Pass>(() => ({ ...scenePass(scene, language, READER_PASS, ''), id: passId, code }), [scene, language, passId, code]);
     const visible = useMemo(
         () => diagnostics.filter((diagnostic) => diagnostic.passId === READER_PASS).map((diagnostic) => ({ ...diagnostic, passId, line: Math.max(1, diagnostic.line - hiddenLines) })),
         [diagnostics, passId, hiddenLines]

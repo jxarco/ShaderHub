@@ -119,7 +119,13 @@ function Circle() {
                     What if you want to turn an arrow that is already pointing somewhere? Turn its two components apart. The horizontal part becomes <M>{'(\\cos\\theta, \\sin\\theta)'}</M> times <M>x</M>. The vertical one was already a quarter of a turn ahead, so it becomes <M>{'(-\\sin\\theta, \\cos\\theta)'}</M> times <M>y</M>. Add them:
                 </p>
                 <Formula>{"x' = x\\cos\\theta - y\\sin\\theta \\qquad y' = x\\sin\\theta + y\\cos\\theta"}</Formula>
-                <p>This is a rotation, and those four numbers in a table are a rotation matrix. There will be a whole lesson about them.</p>
+                <p>
+                    This is a rotation, and those four numbers in a table are a rotation matrix. There is{' '}
+                    <Link to="/learn/transformations" className={LINK}>
+                        a whole lesson
+                    </Link>{' '}
+                    about them.
+                </p>
             </Deeper>
         </>
     );
@@ -354,7 +360,7 @@ function Takeaway() {
                     <Link to="/learn/uvs-to-stripes" className={LINK}>
                         From UVs to stripes
                     </Link>
-                    , with your first lines of code. And with vectors and angles you already have the tools to understand light: a cosine is the reason why a ball looks round.
+                    . And with vectors and angles you already have the tools to understand light: a cosine is the reason why a ball looks round.
                 </p>
                 <H3>To read more</H3>
                 <ul className={LIST}>
@@ -403,7 +409,7 @@ export default function AnglesAndWaves({ info }: { info: LessonInfo }) {
                         <Link to="/learn/vectors" className={LINK}>
                             Vectors
                         </Link>
-                        . There is no code here, only figures to play with.
+                        .
                     </p>
                 </>
             }

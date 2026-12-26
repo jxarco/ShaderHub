@@ -12,7 +12,7 @@ export const RELEASES: Release[] = [
             ['Mesh passes', 'Vertex and fragment code on a 3D model, with an orbit camera.'],
             ['Volume passes', '3D textures with memory, for voxels and clouds.'],
             ['Unity', 'Import a Shader Graph, in WGSL or in GLSL.'],
-            ['Lessons', 'The first four, from the graphics pipeline to your first lines of code, with figures to play with.'],
+            ['Lessons', 'The first eight, from the graphics pipeline to your own shaders and a 3D camera, with figures to play with.'],
             ['Inspecting', 'Click a variable to see it on the canvas, and read its value at any pixel.'],
             ['Uniforms', 'Declare one in the code and its control appears on its line. Images and cubemaps work the same way.'],
             ['Inputs', 'The microphone, the webcam, and files from any address.'],

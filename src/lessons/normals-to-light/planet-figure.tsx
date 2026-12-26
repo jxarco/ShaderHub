@@ -1,12 +1,10 @@
-import { ExternalLink } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { createId, type Language, type Project, type Uniform } from '@/format/project';
+import type { Language, Project, Uniform } from '@/format/project';
 import { createPass, MESH_VERTEX } from '@/format/templates';
-import { useOpenProject } from '@/hooks/use-open-project';
 import { useBook } from '../book/context';
 import { LiveFigure } from '../book/live-figure';
 import { OnOff } from '../book/on-off';
+import { OpenFigure } from '../book/open-figure';
 import { PLANET, STARS } from './code';
 
 const TERMS = [
@@ -24,7 +22,6 @@ function planet(language: Language): Project {
 export function PlanetFigure() {
     const { language } = useBook();
     const [on, setOn] = useState([true, true, true]);
-    const open = useOpenProject();
     const base = useMemo(() => planet(language), [language]);
     const project = useMemo(() => {
         const uniforms = TERMS.map(({ name }, i): Uniform => ({ name, type: 'float', value: [Number(on[i])], min: 0, max: 1 }));
@@ -38,9 +35,7 @@ export function PlanetFigure() {
                         {label}
                     </OnOff>
                 ))}
-                <Button variant="ghost" className="ml-auto text-muted-foreground" onClick={() => open({ ...project, id: createId(), updatedAt: Date.now() }, { reuse: true })}>
-                    Open in editor <ExternalLink />
-                </Button>
+                <OpenFigure project={project} />
             </div>
         </LiveFigure>
     );

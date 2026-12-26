@@ -119,8 +119,7 @@ function LessonCard({ number, followed }: { number: number; followed: Followed }
                 </Link>
             </h3>
             <p className="mb-2.5 text-sm leading-relaxed text-muted-foreground">{lesson.summary}</p>
-            <p className="mt-auto flex items-center justify-between gap-3 text-xs text-muted-foreground">
-                <span>{lesson.withoutCode ? 'Only figures' : 'With code'}</span>
+            <p className="mt-auto text-xs text-muted-foreground">
                 {isFinished(followed) ? (
                     <span className="flex items-center gap-1 text-foreground">
                         <CircleCheck className="size-4 text-success" /> Done

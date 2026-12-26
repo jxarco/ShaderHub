@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { statementsIn } from '@/engine/trace';
 import { ALL_LESSONS, BLOCKS, LESSONS, lessonPath } from '.';
 import { readNumber, writeNumber } from './book/numbers';
-import * as code from './normals-to-light/code';
-import { uvsToStripes } from './uvs-to-stripes';
+import * as firstShader from './first-shader/code';
+import * as normals from './normals-to-light/code';
+import * as textures from './textures/code';
+import * as stripes from './uvs-to-stripes/code';
 
 describe('the list of lessons', () => {
     it('has ids that do not repeat', () => {
@@ -22,14 +24,9 @@ describe('the list of lessons', () => {
         expect(pages.filter((path) => path.startsWith('/learn/'))).toEqual(LESSONS.map(lessonPath));
     });
 
-    it.each(LESSONS.filter(({ withoutCode }) => withoutCode))('has no link from $slug to a lesson that is hidden or gone', ({ slug }) => {
+    it.each(LESSONS)('has no link from $slug to a lesson that is hidden or gone', ({ slug }) => {
         const links = [...readFileSync(`src/lessons/${slug}/index.tsx`, 'utf8').matchAll(/"(\/learn\/[\w-]+)/g)].map(([, path]) => path);
         expect(LESSONS.map(lessonPath)).toEqual(expect.arrayContaining(links));
-    });
-
-    it('names the parts as the lesson does', () => {
-        const { parts } = LESSONS.find(({ slug }) => slug === uvsToStripes.slug)!;
-        expect(parts).toEqual([...uvsToStripes.steps, uvsToStripes.challenge].map(({ id, title }) => ({ id, title })));
     });
 });
 
@@ -59,10 +56,12 @@ describe('what each line gives', () => {
         expect(names('vec4 f() {\n    vec3  n = vec3(1.0);\n    n.x = 0.0;\n    return vec4(n, 1.0);\n}')).toEqual([[2, 'n'], [3, 'n'], [4, 'vec4(n, 1.0)']]);
     });
 
-    it('is the same in both languages of a lesson', () => {
-        for (const { wgsl, glsl } of [code.SHOW_NORMAL, code.DIFFUSE, code.LAMBERT, code.BROKEN, code.FIXED, code.RIM_START, code.RIM_TARGET]) {
-            const [inWgsl, inGlsl] = [wgsl, glsl].map((source) => names(source).map(([line, name]) => `${line} ${String(name).replace(/vec(\d)f/g, 'vec$1')}`));
-            expect(inWgsl).toEqual(inGlsl);
-        }
+    /** Whole shaders of a figure, which nobody reads next to each other. */
+    const apart = ['CANDY', 'OLD_PAINT', 'PLANET'];
+    const sources = Object.entries({ firstShader, stripes, textures, normals }).flatMap(([lesson, code]) => Object.entries(code).flatMap(([name, value]) => (!apart.includes(name) && value && typeof value === 'object' && 'glsl' in value ? [{ name: `${lesson}.${name}`, ...value }] : [])));
+
+    it.each(sources)('is the same in both languages of $name', ({ wgsl, glsl }) => {
+        const [inWgsl, inGlsl] = [wgsl, glsl].map((source) => names(source).map(([line, name]) => `${line} ${String(name).replace(/vec(\d)f/g, 'vec$1')}`));
+        expect(inWgsl).toEqual(inGlsl);
     });
 });

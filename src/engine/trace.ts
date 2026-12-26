@@ -1,5 +1,6 @@
 import type { Language, Project } from '@/format/project';
 import { Engine, type Size } from './engine';
+import type { TextureUrl } from './textures';
 import { maskComments, type Range, type ValueType } from './inspect';
 
 /** Follows one pixel through its code: what every line gives there. */
@@ -36,8 +37,8 @@ export interface Traced {
 
 /** Has an engine of its own, so nobody sees it going from one value to the next. */
 export class Tracer {
-    static async create(language: Language, size: Size): Promise<Tracer> {
-        return new Tracer(await Engine.create(document.createElement('canvas'), language, {}, { size, samples: 0 }));
+    static async create(language: Language, size: Size, textureUrl?: TextureUrl): Promise<Tracer> {
+        return new Tracer(await Engine.create(document.createElement('canvas'), language, {}, { size, samples: 0, textureUrl }));
     }
 
     private constructor(private readonly engine: Engine) {}

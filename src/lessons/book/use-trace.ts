@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { imageUrl } from '@/data/images';
 import type { Engine } from '@/engine/engine';
 import { statementsIn, Tracer, type Traced } from '@/engine/trace';
 import type { Project } from '@/format/project';
@@ -28,7 +29,7 @@ export function useTrace(source: Engine | null, project: Project, passId: string
             const key = `${project.language} ${size.height}`;
             if (tracer.current?.key !== key) {
                 close();
-                tracer.current = { key, opening: Tracer.create(project.language, size) };
+                tracer.current = { key, opening: Tracer.create(project.language, size, imageUrl) };
             }
             const opened = await tracer.current.opening;
             if (abort.signal.aborted) return;

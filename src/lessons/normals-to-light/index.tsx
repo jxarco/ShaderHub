@@ -2,13 +2,11 @@ import { Link } from 'react-router';
 import { Code as Sample } from '@/docs/blocks';
 import { BookLesson } from '../book/book-lesson';
 import { BuildSteps, type BuildStep } from '../book/build-steps';
-import { useBook } from '../book/context';
+import { Exercise } from '../book/exercise';
 import { Scrub } from '../book/scrub';
 import { Deeper, Figure, Formula, H3, KeyIdea, M, Prose, Table, Term } from '../book/text';
-import { WhenNear } from '../book/when-near';
 import type { LessonInfo } from '../info';
-import { type LessonChallenge as Challenge, type Scene } from '../lesson';
-import { LessonChallenge } from '../lesson-challenge';
+import type { LessonChallenge as Challenge } from '../lesson';
 import { Code, Look } from '../look';
 import { BeamFigure } from './beam-figure';
 import { BROKEN, DIFFUSE, FIXED, LAMBERT, RIM_START, RIM_TARGET, SHOW_NORMAL, SNIPPET } from './code';
@@ -17,7 +15,6 @@ import { PlanetFigure } from './planet-figure';
 import { SunFigure } from './sun-figure';
 import { SurfaceFigure } from './surface-figure';
 
-const BALL: Scene = { slug: 'normals-to-light', title: 'From normals to light', model: 'sphere' };
 const LINK = 'underline underline-offset-4 hover:no-underline';
 
 function See() {
@@ -432,16 +429,8 @@ vec3  color = albedo * (ambient + diffuse) + blue * rim;`
         'It matches, and that was the atmosphere of the planet. The 3 is not physics, it only looks good. But the idea is: real surfaces reflect more when you look at them at an angle, which is called the Fresnel effect. Try other colors and other powers, or open it in the editor and make it yours.'
 };
 
-function Exercise({ challenge }: { challenge: Challenge }) {
-    const { language, progress } = useBook();
-    return (
-        <WhenNear className="min-h-[50rem]">
-            <LessonChallenge scene={BALL} challenge={challenge} language={language} progress={progress} heading="h3" />
-        </WhenNear>
-    );
-}
-const Fix = () => <Exercise challenge={FIX} />;
-const Rim = () => <Exercise challenge={RIM} />;
+const Fix = () => <Exercise challenge={FIX} model="sphere" />;
+const Rim = () => <Exercise challenge={RIM} model="sphere" />;
 
 function Takeaway() {
     return (
@@ -548,7 +537,7 @@ export default function NormalsToLight({ info }: { info: LessonInfo }) {
                     </p>
                     <p className="mt-3 text-muted-foreground">
                         You only need to know that a shader runs once for every pixel, and returns its color. If that is new, start with{' '}
-                        <Link to="/docs#first-shader" className={LINK}>
+                        <Link to="/learn/first-shader" className={LINK}>
                             Your first shader
                         </Link>
                         . And if you are not friends with vectors yet, with{' '}

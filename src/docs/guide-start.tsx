@@ -41,6 +41,12 @@ export const START: Section = {
                         </li>
                     </List>
                     <p>The origin is the bottom left corner, in both languages. Colors go from 0 to 1.</p>
+                    <p>
+                        <Link to="/learn/first-shader" className={LINK}>
+                            Its lesson
+                        </Link>{' '}
+                        starts here and ends with a sunset over the sea.
+                    </p>
                 </>
             )
         },

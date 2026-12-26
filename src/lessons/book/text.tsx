@@ -139,9 +139,9 @@ export function Table({ head, rows }: { head: ReactNode[]; rows: ReactNode[][] }
 }
 
 /** The numbers of a figure, as they change. */
-export function Readout({ items }: { items: { label: ReactNode; value: ReactNode; note?: ReactNode }[] }) {
+export function Readout({ items, className }: { items: { label: ReactNode; value: ReactNode; note?: ReactNode }[]; className?: string }) {
     return (
-        <dl className="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-x-5 gap-y-3 border-t px-5 py-3.5">
+        <dl className={cn('grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-x-5 gap-y-3 border-t px-5 py-3.5', className)}>
             {items.map(({ label, value, note }, i) => (
                 <div key={i}>
                     <dt className="text-xs text-muted-foreground">{label}</dt>

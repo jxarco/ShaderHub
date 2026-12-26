@@ -32,7 +32,7 @@ It does not compete with other shader sites. An idea goes in when it is fun, or 
 
 **To learn**
 
-- **Lessons** that read like a graphics book that you can touch, at `/learn`. There are four, all in the first of five blocks, and one more that is hidden until its block has company.
+- **Lessons** that read like a graphics book that you can touch, at `/learn`. There are eight, which fill the first of five blocks, and one more that is hidden until its block has company.
 - **Docs** with every sample in both languages, at `/docs`, and a changelog at `/docs/changelog`.
 - **Search** with `⌘K` or `Ctrl K`, in the whole site. Lessons are found by the concepts that they explain.
 
@@ -198,10 +198,14 @@ The list of lessons is in [`src/lessons/index.ts`](src/lessons/index.ts), in the
 The pieces to write it are in [`src/lessons/book/`](src/lessons/book/):
 
 - `Figure`, `Formula` and `Table` have a number or a title, so the text can come back to them. Formulas are LaTeX, where `\N`, `\L` and `\V` are the normal, the light and the view, with the same color as in the figures. `\va`, `\vb` and `\vc` are three vectors without a job. On a phone, what `\qquad` keeps apart goes one below the other.
-- `Handle` is what can be dragged in a drawing, also with the keyboard. It calls for attention until someone moves it, and the `hint` of the `Figure` says it in words. `OnOff` takes away a part of a figure. `Plane` is a grid with numbers, with its arrows and its points to drag, and `useClock` is for what moves, always with a `PlayButton`. `LiveFigure` is a shader in a figure.
+- `Handle` is what can be dragged in a drawing, also with the keyboard. It calls for attention until someone moves it, and the `hint` of the `Figure` says it in words. `OnOff` takes away a part of a figure. `Plane` is a grid with numbers, with its arrows and its points to drag, and `useClock` is for what moves, always with a `PlayButton`. `Choice` is a few buttons where only one is on. `LiveFigure` is a shader in a figure, and `OpenFigure` takes it to the editor.
 - `BuildSteps` keeps the picture in sight and writes what each line gives at one pixel. The task of a step looks at those values, or at the picture.
 - In its text, `<Look>normal</Look>` shows the value of a name or an expression, and `<Scrub name="ambient" />` moves a number of the code. Both have to be in the code exactly like that.
-- `LessonChallenge` is for what has to match a picture. It goes from 0%, the starting code, to 100%, the target, and counts as solved from 95%.
+- `Exercise` is for what has to match a picture, and both *Fix it* and *Your turn* use it. It goes from 0%, the starting code, to 100%, the target, and counts as solved from 95%.
+
+Code runs on a model, or fills the whole picture if `BuildSteps` and `Exercise` do not get a `model`. `channels` are the images that it reads: the basic ones, or the ones of the library by their id.
+
+For figures in 3D there is a small rasterizer in [`src/lessons/car/raster.ts`](src/lessons/car/raster.ts), and [`src/lessons/space/`](src/lessons/space/) has what goes around it: matrices, cameras, models, a `drawStage` that draws several of them, and arrows over the picture.
 
 Every piece of code comes in WGSL and in GLSL, with the same names and on the same lines.
 

@@ -13,6 +13,9 @@
         <loc>https://shaderhub.dev/learn/triangle-to-pixel</loc>
     </url>
     <url>
+        <loc>https://shaderhub.dev/learn/first-shader</loc>
+    </url>
+    <url>
         <loc>https://shaderhub.dev/learn/vectors</loc>
     </url>
     <url>
@@ -20,6 +23,15 @@
     </url>
     <url>
         <loc>https://shaderhub.dev/learn/uvs-to-stripes</loc>
+    </url>
+    <url>
+        <loc>https://shaderhub.dev/learn/textures</loc>
+    </url>
+    <url>
+        <loc>https://shaderhub.dev/learn/transformations</loc>
+    </url>
+    <url>
+        <loc>https://shaderhub.dev/learn/3d-camera</loc>
     </url>
     <url>
         <loc>https://shaderhub.dev/snippets</loc>

@@ -369,7 +369,7 @@ function Takeaway() {
             </Figure>
             <Prose>
                 <H3>What you want, and how to ask for it</H3>
-                <p>There is no code in this lesson, but these are the names that you will find when you get there. They are the same in WGSL and in GLSL.</p>
+                <p>These are the names that you will use in a shader. They are the same in WGSL and in GLSL.</p>
             </Prose>
             <Table
                 head={['You want', 'You write']}
@@ -451,7 +451,7 @@ export default function Vectors({ info }: { info: LessonInfo }) {
                     <p>
                         Where is it, how far, which way does it look, and what is on its left? Graphics asks these questions millions of times per second, and it answers all of them with arrows. This is the mathematics that you will use every day, and there is less of it than you may fear.
                     </p>
-                    <p className="mt-3 text-muted-foreground">You only need to add, subtract and multiply. There is no code here, only figures to play with.</p>
+                    <p className="mt-3 text-muted-foreground">You only need to add, subtract and multiply.</p>
                 </>
             }
         />

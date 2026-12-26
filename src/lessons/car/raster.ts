@@ -96,27 +96,56 @@ export const shade = (paint: Vec3, light: number): Vec3 => [paint[0] * light, pa
 /** So the pixels exactly on an edge are not lost between two triangles. */
 const ROUNDING = 1e-9;
 
-interface Options {
-    offset?: Vec3;
+/** Closer than this there is nothing to divide by. */
+const NEAREST = 0.02;
+
+interface ViewOptions {
     /** Without it, the last triangle always wins. */
     depthTest?: boolean;
+    /** Only what is between both planes is drawn. */
+    near?: number;
+    far?: number;
+    /** Towards the light, as the camera sees it: to its right, up, and towards it. */
+    light?: Vec3;
+    /** What the depth buffer keeps of each distance. All of it, unless it says something else. */
+    keep?: (distance: number) => number;
+}
+
+/** What is left of a triangle in front of a plane: nothing, a triangle, or a piece with four corners. */
+function clip(corners: Vec3[], near: number): Vec3[] {
+    return corners.flatMap((corner, i) => {
+        const next = corners[(i + 1) % corners.length];
+        const inside = corner[2] >= near;
+        if (inside === next[2] >= near) return inside ? [corner] : [];
+        const t = (near - corner[2]) / (next[2] - corner[2]);
+        const cut: Vec3 = [corner[0] + (next[0] - corner[0]) * t, corner[1] + (next[1] - corner[1]) * t, near];
+        return inside ? [corner, cut] : [cut];
+    });
 }
 
 /** Draws a model over what the buffers already have. */
-export function draw(buffers: Buffers, { vertices, triangles, colors }: Mesh, camera: Camera, { offset, depthTest = true }: Options = {}) {
-    const { width, height } = buffers;
+export function draw(buffers: Buffers, mesh: Mesh, camera: Camera, { offset, depthTest }: { offset?: Vec3; depthTest?: boolean } = {}) {
     // The vertex shader: once for each vertex
-    const view = vertices.map((vertex) => toView(vertex, camera, offset));
-    const screen = view.map((vertex) => toScreen(vertex, camera.focal, width, height));
+    return drawView(buffers, mesh, mesh.vertices.map((vertex) => toView(vertex, camera, offset)), camera.focal, { depthTest });
+}
 
+/** The same, from where the camera sees each vertex. */
+export function drawView(buffers: Buffers, { triangles, colors }: Pick<Mesh, 'triangles' | 'colors'>, view: Vec3[], focal: number, { depthTest = true, near = NEAREST, far = Infinity, light: towardsLight = LIGHT, keep = (distance) => distance }: ViewOptions = {}) {
+    const { width, height } = buffers;
     triangles.forEach((corners, index) => {
-        const [a, b, c] = corners.map((i) => screen[i]);
-        if (Math.abs(edge(a, b, c)) < 1e-9) return;
-        const [va, vb, vc] = corners.map((i) => view[i]);
+        const whole = corners.map((i) => view[i]);
         // The other way around than in the world, because here the third number grows away from you
-        const normal = normalize(cross(subtract(vc, va), subtract(vb, va)));
-        const light = AMBIENT + 0.85 * Math.max(0, dot([normal[0], normal[1], -normal[2]], LIGHT));
+        const normal = normalize(cross(subtract(whole[2], whole[0]), subtract(whole[1], whole[0])));
+        const light = AMBIENT + 0.85 * Math.max(0, dot([normal[0], normal[1], -normal[2]], towardsLight));
         const color = shade(colors[index], light);
+        const piece = whole.every(([, , z]) => z >= near) ? whole : clip(whole, Math.max(near, NEAREST));
+        for (let i = 2; i < piece.length; i++) fill([piece[0], piece[i - 1], piece[i]], index, light, color);
+    });
+    return buffers;
+
+    function fill([va, vb, vc]: Vec3[], index: number, light: number, color: Vec3) {
+        const [a, b, c] = [va, vb, vc].map((vertex) => toScreen(vertex, focal, width, height));
+        if (Math.abs(edge(a, b, c)) < 1e-9) return;
 
         // The rasterizer: the pixels with their center inside, looking only around the triangle
         const left = Math.max(0, Math.floor(Math.min(a.x, b.x, c.x)));
@@ -140,7 +169,9 @@ export function draw(buffers: Buffers, { vertices, triangles, colors }: Mesh, ca
                 const wc = start[2] + column * stepC + row * downC;
                 if (wa < -ROUNDING || wb < -ROUNDING || wc < -ROUNDING) continue;
                 const i = y * width + x;
-                const depth = 1 / (wa * nearA + wb * nearB + wc * nearC);
+                const distance = 1 / (wa * nearA + wb * nearB + wc * nearC);
+                if (distance > far) continue;
+                const depth = keep(distance);
                 if (depthTest && depth >= buffers.depth[i]) continue;
                 buffers.depth[i] = depth;
                 buffers.triangle[i] = index;
@@ -150,8 +181,7 @@ export function draw(buffers: Buffers, { vertices, triangles, colors }: Mesh, ca
                 buffers.color[i * 4 + 2] = color[2] * 255;
             }
         }
-    });
-    return buffers;
+    }
 }
 
 export const render = (width: number, height: number, mesh: Mesh, camera: Camera) => draw(createBuffers(width, height), mesh, camera);

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { cn } from '@/lib/utils';
+import { Choice } from '../book/choice';
 import { PlayButton, useClock } from '../book/clock';
 import { Controls } from '../book/control';
 import { C } from '../book/handle';
@@ -46,19 +46,7 @@ export function BlinkFigure() {
                 <circle cx={plotX(PLOT, now)} cy={plotY(PLOT, level)} r={6.5} fill={C} stroke="var(--card)" strokeWidth={2} />
             </svg>
             <Controls>
-                <div role="group" aria-label="Function" className="flex flex-wrap gap-2">
-                    {SHAPES.map(({ name }, i) => (
-                        <button
-                            key={name}
-                            type="button"
-                            aria-pressed={i === chosen}
-                            onClick={() => setChosen(i)}
-                            className={cn('h-8 rounded-lg border px-2.5 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50', i === chosen ? 'border-foreground bg-foreground text-background' : 'hover:bg-secondary')}
-                        >
-                            {name}
-                        </button>
-                    ))}
-                </div>
+                <Choice label="Function" options={SHAPES.map(({ name }, i) => ({ value: i, name }))} value={chosen} onChange={setChosen} />
                 <PlayButton clock={clock} />
             </Controls>
             <Readout

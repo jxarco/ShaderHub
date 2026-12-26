@@ -7,7 +7,7 @@ import type { Engine } from '@/engine/engine';
 import type { Diagnostic } from '@/engine/types';
 import type { Language } from '@/format/project';
 import { cn } from '@/lib/utils';
-import { lessonProject, READER_PASS, type LessonChallenge as Challenge, type Scene } from './lesson';
+import { lessonProject, READER_PASS, subjectOf, type LessonChallenge as Challenge, type Scene } from './lesson';
 import { LessonCode } from './lesson-code';
 import { LookContext } from './look';
 import { matchScore } from './match';
@@ -27,11 +27,9 @@ interface Props {
     challenge: Challenge;
     language: Language;
     progress: LessonProgress;
-    /** Under what it goes. */
-    heading?: 'h2' | 'h3';
 }
 
-export function LessonChallenge({ scene, challenge, language, progress, heading: Heading = 'h2' }: Props) {
+export function LessonChallenge({ scene, challenge, language, progress }: Props) {
     const key = `${challenge.id}:${language}`;
     const code = progress.code[key] ?? challenge.start[language];
 
@@ -57,19 +55,19 @@ export function LessonChallenge({ scene, challenge, language, progress, heading:
         <LookContext value={look}>
             <div className="flex flex-col gap-4">
                 <div className="max-w-[660px]">
-                    <Heading className={cn('mb-1.5 font-semibold tracking-tight', Heading === 'h2' ? 'text-2xl' : 'text-xl')}>{challenge.title}</Heading>
+                    <h3 className="mb-1.5 text-xl font-semibold tracking-tight">{challenge.title}</h3>
                     <div className="text-[17px] leading-[1.65]">{challenge.task}</div>
                 </div>
                 <div className="grid grid-cols-2 gap-3 sm:gap-4">
                     <figure className="min-w-0">
-                        <TargetView canvas={target} engine={engine} label={`The ${scene.model} to match`} />
+                        <TargetView canvas={target} engine={engine} label={`The ${subjectOf(scene)} to match`} turns={scene.model !== undefined} />
                         <figcaption className="mt-2 text-sm text-muted-foreground">Target</figcaption>
                     </figure>
                     <figure className="min-w-0">
                         <ShaderCanvas
                             ref={canvas}
                             inPage
-                            label={`Your ${scene.model}`}
+                            label={`Your ${subjectOf(scene)}`}
                             className="aspect-square rounded-xl sm:aspect-14/9"
                             project={project}
                             inspecting={inspection.inspecting}
@@ -158,7 +156,7 @@ function useMatch() {
 }
 
 /** Drawn by the engine of the other canvas, so both always share the camera. */
-function TargetView({ canvas, engine, label }: { canvas: Ref<HTMLCanvasElement>; engine: Engine | null; label: string }) {
+function TargetView({ canvas, engine, label, turns }: { canvas: Ref<HTMLCanvasElement>; engine: Engine | null; label: string; turns: boolean }) {
     const last = useRef<{ x: number; y: number } | null>(null);
     const release = () => (last.current = null);
     return (
@@ -166,7 +164,7 @@ function TargetView({ canvas, engine, label }: { canvas: Ref<HTMLCanvasElement>;
             ref={canvas}
             role="img"
             aria-label={label}
-            className="block aspect-square w-full cursor-grab touch-pan-y rounded-xl bg-black active:cursor-grabbing sm:aspect-14/9"
+            className={cn('block aspect-square w-full touch-pan-y rounded-xl bg-black sm:aspect-14/9', turns && 'cursor-grab active:cursor-grabbing')}
             onPointerDown={(event) => {
                 event.currentTarget.setPointerCapture(event.pointerId);
                 last.current = { x: event.clientX, y: event.clientY };

@@ -33,7 +33,7 @@ function See() {
                 <p>
                     The machine that does it is the <Term>GPU</Term>, the graphics processor. Doing this trip again for every picture is called <Term>rendering</Term>, and each finished picture is a <Term>frame</Term>. To look smooth you need about 60 frames per second, so the whole trip has to fit in 16 milliseconds.
                 </p>
-                <p>This lesson stops once at each station. There is no code in it. At the end you will know what each part does, and what it is called when you hear about it at work.</p>
+                <p>This lesson stops once at each station. At the end you will know what each part does, and what it is called when you hear about it at work.</p>
             </Prose>
         </>
     );
@@ -153,7 +153,11 @@ function Projection() {
                     On a GPU, a small program does this for every vertex. A program that runs on the GPU is called a <Term>shader</Term>, and this one is the <Term>vertex shader</Term>. It gets one vertex, and returns where it goes. It knows nothing about the others.
                 </p>
                 <p>
-                    Before projecting, it has to place the car in the world, and then see that world from the camera. All of this is done with <Term>matrices</Term>, which are tables of numbers that move, turn and scale points. For now, it is enough to know what they are for.
+                    Before projecting, it has to place the car in the world, and then see that world from the camera. All of this is done with <Term>matrices</Term>, which are tables of numbers that move, turn and scale points. For now, it is enough to know what they are for. They have{' '}
+                    <Link to="/learn/transformations" className={LINK}>
+                        their own lesson
+                    </Link>
+                    .
                 </p>
             </Prose>
             <KeyIdea>
@@ -402,12 +406,8 @@ function Takeaway() {
                 </ul>
                 <H3>Where to go now</H3>
                 <p>
-                    Positions, directions and which way a surface faces: most of what goes through this trip are arrows with numbers. The next lesson,{' '}
-                    <Link to="/learn/vectors" className={LINK}>
-                        Vectors
-                    </Link>
-                    , is about them. If you would rather write something right away, start with{' '}
-                    <Link to="/docs#first-shader" className={LINK}>
+                    You know the whole trip. Now it is time to stop at one of its stations, the one where each pixel gets its color, and to write what happens there. The next lesson is{' '}
+                    <Link to="/learn/first-shader" className={LINK}>
                         Your first shader
                     </Link>
                     .
@@ -463,7 +463,7 @@ export default function TriangleToPixel({ info }: { info: LessonInfo }) {
                     <p>
                         How does a 3D car end up as light on a screen? This is the first lesson, and the map for all the others: what happens from the model to the pixel, who does each part, and what each thing is called.
                     </p>
-                    <p className="mt-3 text-muted-foreground">You do not need to know anything before starting. There is no code here, only figures to play with.</p>
+                    <p className="mt-3 text-muted-foreground">You do not need to know anything before starting.</p>
                 </>
             }
         />
