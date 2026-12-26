@@ -35,21 +35,23 @@ export function DocsLayout({ title, intro, sections, controls }: Props) {
             <SmallIndex sections={sections} current={current} />
             <div className={cn('lg:grid lg:gap-14 lg:transition-[grid-template-columns] lg:duration-200 motion-reduce:transition-none', shown ? 'lg:grid-cols-[minmax(0,1fr)_250px]' : 'lg:grid-cols-[minmax(0,1fr)_32px]')}>
                 <main className={cn('w-full max-w-[760px] min-w-0 pt-8 pb-32 lg:pt-10', !shown && 'lg:mx-auto')}>
-                    <SupportLink className="mb-5 text-xs [&_svg]:size-3.5">Support ShaderHub on Ko-fi</SupportLink>
-                    <nav aria-label="Docs" className="mb-7 flex gap-5 text-sm">
-                        {PAGES.map(({ to, label }) => (
-                            <NavLink
-                                key={to}
-                                to={to}
-                                end
-                                className={({ isActive }) =>
-                                    cn('rounded-sm border-b-2 pb-1 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50', isActive ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground')
-                                }
-                            >
-                                {label}
-                            </NavLink>
-                        ))}
-                    </nav>
+                    <div className="mb-7 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                        <nav aria-label="Docs" className="flex gap-5 text-sm">
+                            {PAGES.map(({ to, label }) => (
+                                <NavLink
+                                    key={to}
+                                    to={to}
+                                    end
+                                    className={({ isActive }) =>
+                                        cn('rounded-sm outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50', !isActive && 'text-muted-foreground')
+                                    }
+                                >
+                                    {label}
+                                </NavLink>
+                            ))}
+                        </nav>
+                        <SupportLink className="text-xs [&_svg]:size-3.5">Support ShaderHub on Ko-fi</SupportLink>
+                    </div>
                     <h1 className="mb-3.5 text-[clamp(32px,4vw,40px)] leading-[1.1] font-semibold tracking-[-0.025em]">{title}</h1>
                     <div className="max-w-[660px] text-[17px] leading-[1.65]">{intro}</div>
                     {controls && <div className="mt-6">{controls}</div>}
