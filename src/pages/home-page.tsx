@@ -24,14 +24,14 @@ export function HomePage() {
                 <title>ShaderHub - WebGPU and WebGL shader playground</title>
                 <section className={`${WIDTH} flex flex-col gap-x-10 gap-y-10 pt-10 pb-12 md:flex-row md:items-center lg:gap-x-16`}>
                     <div className="min-w-0 flex-1">
-                        <h1 className="mb-4.5 text-[clamp(38px,4.4vw,60px)] leading-[1.04] font-semibold tracking-[-0.035em] text-balance">See what your shader is doing</h1>
-                        <p className="mb-7 max-w-[430px] text-lg leading-[1.55]">Write WGSL or GLSL, run it on a 3D model or the whole screen, and click any variable to see it.</p>
+                        <h1 className="mb-4.5 text-[clamp(38px,4.4vw,60px)] leading-[1.04] font-semibold tracking-[-0.035em] text-balance">Learn shaders by playing with them</h1>
+                        <p className="mb-7 max-w-[430px] text-lg leading-[1.55]">Start from zero with interactive lessons, or open the editor and write your own in WGSL or GLSL.</p>
                         <div className="flex flex-wrap gap-3">
                             <Button asChild size="lg" className="px-3.5">
-                                <Link to="/new">New shader</Link>
+                                <Link to={lessonPath(FIRST_LESSON)}>Start the first lesson</Link>
                             </Button>
                             <Button asChild size="lg" variant="outline" className="px-3.5">
-                                <Link to={lessonPath(FIRST_LESSON)}>Start the first lesson</Link>
+                                <Link to="/new">New shader</Link>
                             </Button>
                         </div>
                     </div>
