@@ -6,13 +6,14 @@ import { LocalShaders } from '@/components/local-shaders';
 import { GRID } from '@/components/shader-grid';
 import { SupportLink } from '@/components/support-link';
 import { Button } from '@/components/ui/button';
+import { sortShaders } from '@/data/explore';
 import { useCommunity } from '@/hooks/use-community';
 import { LESSONS, lessonPath } from '@/lessons';
 
 const [FIRST_LESSON] = LESSONS;
 
-/** The most liked ones of the community that run here. */
-const FEATURED = ['68e8fe051bad6fe6b68f', '69989cdf43b33a8977e7', '69442f35840c4389dd53'];
+/** A full row on a wide screen. */
+const FEATURED = 4;
 
 const WIDTH = 'mx-auto w-full max-w-7xl px-4 lg:px-10';
 
@@ -80,16 +81,18 @@ export function HomePage() {
     );
 }
 
+/** The most liked shaders of the community, and between equals, the most viewed. */
 function Featured() {
     const { shaders, failed } = useCommunity();
+    // Without a connection, the rest of the page is still useful
+    if (failed) return null;
     return (
         <ul className={GRID}>
-            {FEATURED.map((id) => {
-                const shader = shaders?.find((shader) => shader.id === id);
-                if (shader) return <CommunityCard key={id} shader={shader} />;
-                // Without a connection, the rest of the page is still useful
-                return shaders || failed ? null : <li key={id} aria-hidden className="aspect-video rounded-xl bg-secondary motion-safe:animate-pulse" />;
-            })}
+            {shaders
+                ? sortShaders(shaders, 'likes')
+                      .slice(0, FEATURED)
+                      .map((shader) => <CommunityCard key={shader.id} shader={shader} />)
+                : Array.from({ length: FEATURED }, (_, i) => <li key={i} aria-hidden className="aspect-video rounded-xl bg-secondary motion-safe:animate-pulse" />)}
         </ul>
     );
 }
