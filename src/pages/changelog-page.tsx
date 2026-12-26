@@ -18,7 +18,7 @@ export function ChangelogPage() {
 
 function Changes({ changes }: Pick<Release, 'changes'>) {
     return (
-        <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-[110px_minmax(0,1fr)] sm:gap-y-2.5">
+        <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-[130px_minmax(0,1fr)] sm:gap-y-2.5">
             {changes.map(([topic, text]) => (
                 <div key={topic} className="contents">
                     <dt className="font-medium max-sm:mt-2">{topic}</dt>
