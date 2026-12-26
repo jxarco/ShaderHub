@@ -1,18 +1,12 @@
 import { Link } from 'react-router';
-import candyTorus from '@/assets/home/candy-torus.jpg';
 import hero from '@/assets/home/hero.avif';
 import { CommunityCard } from '@/components/community-card';
 import { LessonRow } from '@/components/lesson-row';
-import { LivePicture } from '@/components/live-picture';
 import { LocalShaders } from '@/components/local-shaders';
 import { GRID } from '@/components/shader-grid';
 import { SupportLink } from '@/components/support-link';
 import { Button } from '@/components/ui/button';
-import { createProject } from '@/format/templates';
 import { useCommunity } from '@/hooks/use-community';
-import { preferredLanguage } from '@/hooks/use-language';
-import { useLivePreview } from '@/hooks/use-live-preview';
-import { useOpenProject } from '@/hooks/use-open-project';
 import { LESSONS, lessonPath } from '@/lessons';
 
 const [FIRST_LESSON] = LESSONS;
@@ -90,7 +84,6 @@ function Featured() {
     const { shaders, failed } = useCommunity();
     return (
         <ul className={GRID}>
-            <CandyTorus />
             {FEATURED.map((id) => {
                 const shader = shaders?.find((shader) => shader.id === id);
                 if (shader) return <CommunityCard key={id} shader={shader} />;
@@ -98,30 +91,5 @@ function Featured() {
                 return shaders || failed ? null : <li key={id} aria-hidden className="aspect-video rounded-xl bg-secondary motion-safe:animate-pulse" />;
             })}
         </ul>
-    );
-}
-
-/** Made from a template, so it opens in either language and without a connection. */
-function CandyTorus() {
-    const open = useOpenProject();
-    const { active, handlers } = useLivePreview();
-    const create = () => createProject('post', preferredLanguage(), 'Candy torus');
-    return (
-        <li {...handlers}>
-            <button
-                type="button"
-                onClick={() => open(create(), { reuse: true })}
-                className="group flex w-full flex-col gap-2.5 rounded-xl text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-                <LivePicture picture={candyTorus} active={active} load={create} />
-                <span className="flex w-full items-center gap-2">
-                    <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium group-hover:underline group-hover:underline-offset-4">Candy torus</span>
-                        <span className="text-sm text-muted-foreground">ShaderHub</span>
-                    </span>
-                    <span className="rounded-md border px-1.5 py-0.5 font-mono text-xs text-muted-foreground">Mesh</span>
-                </span>
-            </button>
-        </li>
     );
 }

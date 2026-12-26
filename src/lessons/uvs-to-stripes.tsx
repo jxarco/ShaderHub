@@ -130,6 +130,6 @@ export const uvsToStripes: Lesson = {
                 }
             }
         ],
-        solved: 'It matches, and both ends of every stripe meet because 2 is a whole number. This is the Candy torus from the home page without its rim light, and you already know how to add that.'
+        solved: 'It matches, and both ends of every stripe meet because 2 is a whole number. This is the torus of the Mesh + post-process template without its rim light, and you already know how to add that.'
     }
 };
